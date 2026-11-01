@@ -1,0 +1,224 @@
+# Decision Record — Schema v0 (draft, 2026-11-02)
+
+Status: **draft for dogfooding**. Expect breaking changes until v1. Every record is versioned; the store must replay v0 forever.
+
+## 1. Purpose
+
+One append-only stream of **events** per owner. Events describe decision points, how they were resolved, what happened after, what the engine predicted, which principles exist, and every owner edit. The engine's working state (active decisions, active principles, confidence) is **derived by replay**, never stored as truth.
+
+Design sources: `docs/research/2026-11-02-*.md`. Key borrowed ideas: provenance decides admissibility at write time (build-your-users-mind ledger spec); separate evidence and premise links, two-speed pipeline, contradiction as first-class (Honcho); allow/deny/ask surface and inference of the human's choice (Claude Code hooks); in-toto/DSSE envelope, JCS canonicalization, Ed25519, Rekor/SCITT anchoring (decision 006).
+
+## 2. Envelope
+
+Each event is an in-toto Statement v1, canonicalized with RFC 8785 (JCS), optionally wrapped in DSSE and signed with the owner's device key.
+
+```json
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{ "name": "evt_01J...", "digest": { "sha256": "<sha256 of canonical predicate>" } }],
+  "predicateType": "https://<project-domain>/decision-record/v0",
+  "predicate": { ...Event... }
+}
+```
+
+Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical bytes (hex). Genesis event has `prev = null`. Anchoring events (§6.9) periodically commit the head hash externally.
+
+## 3. Common header (every event)
+
+```jsonc
+"header": {
+  "event_id": "evt_01JBX...",          // UUIDv7; sortable, unique
+  "kind": "decision_point.opened",     // see §6
+  "schema_version": "0.1.0",
+  "principal": { "type": "person" | "team" | "org" | "role", "id": "prn_owner_…" },   // whose judgment this record is about
+  "observer":  { "type": "person" | "agent" | "service", "id": "…" },                   // who captured it; (observer, principal) scopes all inference
+  "occurred_at": "2026-11-02T10:15:30.123Z",  // when the thing happened
+  "recorded_at": "2026-11-02T10:15:30.400Z",  // when written to the store
+  "prev": "9f2c...",                   // hash chain
+  "actor": {                            // who wrote this event
+    "type": "adapter" | "engine" | "owner_ui" | "cli" | "system",
+    "id": "claude-code-hooks@0.1.0"
+  },
+  "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill",
+  "correlation": {                      // optional; for joining events from one surface
+    "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "sha256:…"
+  },
+  "payload_key_id": "key_7f3a…",        // key that encrypts content-bearing fields; null if none
+  "redaction": "none" | "summarized" | "hashed_only"
+}
+```
+
+### Provenance → admissibility (fixed table, enforced at write time)
+
+| provenance | meaning | admissible as evidence for principles |
+|---|---|---|
+| human_explicit | owner acted in the UI, answered a question, approved a plan, wrote a rationale | full |
+| human_observed | owner's choice observed through a surface (tool ran after a permission prompt) | full |
+| human_inferred | owner's choice inferred (no tool ran → deny) | weak (counts at 0.5, never alone sufficient) |
+| engine | the engine predicted or acted | never |
+| platform | vendor classifier / policy denied or allowed | never |
+| backfill | owner-entered past decision without captured context | full for statement, weak for circumstances |
+
+"Silence is not assent": absence of a choice is never recorded as a choice; it is `human_inferred` with its own confidence.
+
+## 4. Content-bearing fields and forgetting
+
+Fields that may contain personal content are listed per event as `content_fields`. They are encrypted at rest with `payload_key_id`. Hashes of the same content are stored in clear so chain verification and deduplication survive forgetting. A `decision.forgotten` event destroys the key; the record remains, the content does not.
+
+## 5. Core objects
+
+### 5.1 Circumstances
+```jsonc
+"circumstances": {
+  "surface": "claude_code.permission_request" | "claude_code.ask_user_question" | "claude_code.plan_approval" | "mcp.tool_call" | "ui.manual" | "ui.question",
+  "domain_tags": ["coding", "git", "filesystem"],   // engine- or owner-assigned, editable
+  "project": { "path_hash": "sha256:…", "name": "ai-brain" },
+  "subject": {                                       // the thing being decided about
+    "type": "tool_call" | "plan" | "question" | "free",
+    "tool_name": "Bash",
+    "input_hash": "sha256:…",                        // canonical tool_input
+    "input_ref": "blob:sha256:…",                    // content-addressed, encrypted
+    "summary": "Run `npm test` in project root"      // content field, redacted
+  },
+  "context_refs": [ { "type": "prompt" | "file" | "message", "hash": "sha256:…", "ref": "blob:…" } ],
+  "environment": { "permission_mode": "default", "agent": "claude-code", "agent_version": "…" },
+  "summary": "Agent wants to run tests after editing parser"   // content field
+}
+```
+
+### 5.2 Options
+```jsonc
+"options": [
+  { "id": "allow", "label": "Allow once", "kind": "allow" },
+  { "id": "allow_always", "label": "Always allow npm test", "kind": "allow_persist" },
+  { "id": "deny", "label": "Deny", "kind": "deny" },
+  { "id": "opt_a", "label": "Use SQLite", "kind": "choice" },
+  { "id": "custom", "label": null, "kind": "custom" }
+]
+```
+`kind ∈ {allow, allow_persist, deny, choice, defer, custom}`. Surfaces with implicit options (permission prompts) still enumerate them so predictions have a target space.
+
+### 5.3 Stakes
+```jsonc
+"stakes": {
+  "reversibility": "reversible" | "partially_reversible" | "irreversible",
+  "reach": "local" | "shared" | "external",            // own machine / team-visible / third parties
+  "blast_radius": "low" | "medium" | "high",
+  "categories": ["filesystem_write", "network", "money", "credentials", "deletion", "communication"],
+  "source": "declared" | "inferred" | "owner_set",
+  "confidence": 0.8                                     // of the stakes inference
+}
+```
+Stakes are a separate axis from prediction confidence. Autonomy policy consults both.
+
+### 5.4 Choice
+```jsonc
+"choice": {
+  "option_id": "allow" | null,
+  "custom_text": null,                                  // content field, when option kind = custom
+  "decider": "human" | "engine" | "platform",
+  "choice_source": "observed" | "inferred" | "stated",
+  "inference_confidence": 1.0,                          // 1.0 for observed/stated
+  "rationale": { "text": "…", "source": "human_stated" | "engine_generated" | "none" },  // content field
+  "prediction_id": "evt_…"                              // if engine decided or a prediction existed
+}
+```
+
+### 5.5 Principle
+```jsonc
+"principle": {
+  "principle_id": "prn_01J…",
+  "statement": "When a tool wants to run the project's own test command, allow it without asking.",
+  "when": { "domain_tags": ["coding"], "surfaces": ["claude_code.permission_request"], "subject_match": { "tool_name": "Bash", "pattern": "^(npm|pnpm|cargo) test" } },
+  "then": { "option_kind": "allow", "autonomy_hint": "act" | "act_notify" | "ask" },
+  "scope": { "projects": ["*"], "valid_from": "…", "valid_to": null },
+  "authored_by": "engine" | "owner",
+  "confidence": {
+    "predictive_accuracy": 0.92,     // fraction of admissible past decisions this principle predicts correctly
+    "support": 11, "contradictions": 1, "weak_support": 2,
+    "evaluated_at": "…", "evaluation_set_hash": "sha256:…"
+  },
+  "evidence": [ { "event_id": "evt_…", "weight": 1.0 } ],      // decision_point.resolved events
+  "premises": [ "prn_…" ],                                        // parent principles (inductive)
+  "flags": { "pinned": false, "always_ask": false, "excluded": false },
+  "supersedes": "prn_…" | null
+}
+```
+Confidence is **computed**, never authored. Owner-authored principles start with `predictive_accuracy = null` until evaluated. `always_ask` overrides any autonomy.
+
+### 5.6 Prediction
+```jsonc
+"prediction": {
+  "decision_point_id": "evt_…",
+  "probabilities": { "allow": 0.86, "allow_always": 0.04, "deny": 0.10 },
+  "likely_option": "allow",
+  "confidence": 0.86,
+  "method": {
+    "principles_applied": [ { "principle_id": "prn_…", "weight": 0.7 } ],
+    "neighbors": [ { "event_id": "evt_…", "similarity": 0.91, "choice": "allow" } ],
+    "consensus": true                 // all admissible principles agree
+  },
+  "abstain": false,
+  "abstain_reason": null | "low_confidence" | "no_consensus" | "out_of_distribution" | "stakes_gate" | "always_ask",
+  "autonomy": { "level_applied": "approver", "would_act": true },
+  "model": { "provider": "…", "name": "…", "version": "…", "prompt_hash": "sha256:…" },
+  "execution_authorized": false      // constant; actions are separate events
+}
+```
+
+## 6. Event kinds
+
+| kind | provenance allowed | payload | notes |
+|---|---|---|---|
+| 6.1 `decision_point.opened` | human_observed, backfill, engine (for ui.question) | circumstances, options, stakes, `state: "pending"` | adapters open; engine opens when it needs to ask |
+| 6.2 `decision_point.resolved` | human_explicit, human_observed, human_inferred, engine, platform | `decision_point_id`, choice | one or more per point (later supersedes earlier if provenance stronger) |
+| 6.3 `outcome.observed` | human_explicit, human_observed, engine | `decision_point_id`, `status: success\|failure\|blocked\|unknown`, `explicit_user_feedback: bool`, `feedback: {kind: praise\|correction\|reissue\|none, text}` (content) | lexicon-derived feedback must set `explicit_user_feedback=false` |
+| 6.4 `prediction.created` | engine | prediction | always before any engine action |
+| 6.5 `action.taken` | engine | `decision_point_id`, `prediction_id`, `option_id`, `surface_response` (what was returned to the hook) | engine acting on the owner's behalf |
+| 6.6 `principle.introduced` / `principle.revised` / `principle.retired` | engine, human_explicit | principle (full snapshot) | revised carries `supersedes`; retired carries `reason` |
+| 6.7 `principle.evaluated` | engine | `principle_id`, confidence block | periodic re-scoring; keeps history of accuracy |
+| 6.8 `contradiction.noted` | engine | `principle_ids: [a, b]`, `example_event_ids`, `summary` | never auto-resolved; surfaced to owner |
+| 6.9 `anchor.published` | system | `head_hash`, `anchor: {type: rekor\|scitt\|tsa\|file, ref, receipt}` | external commitment of the chain head |
+| 6.10 `decision.amended` | human_explicit | `decision_point_id`, `patch` (JSON Merge Patch on circumstances/choice/stakes), `reason` | original stays; replay applies patch |
+| 6.11 `decision.excluded` / `decision.included` | human_explicit | `decision_point_id`, `reason` | engine ignores excluded in principle extraction |
+| 6.12 `decision.retracted` | human_explicit | `decision_point_id`, `reason` | hidden from all views; still in chain |
+| 6.13 `decision.forgotten` | human_explicit | `decision_point_id`, `payload_key_ids_destroyed: [...]` | content destroyed; hashes remain |
+| 6.14 `question.answered` | human_explicit | alias of `decision_point.resolved` for `ui.question` surfaces | kept distinct for UI filtering |
+| 6.15 `autonomy.policy_set` | human_explicit | `category`, `level: operator\|collaborator\|consultant\|approver\|observer`, `stakes_override` | per-category autonomy configuration is itself an event |
+| 6.16 `calibration.computed` | engine | window, `multiclass_brier`, `top1_accuracy`, `log_loss`, `n`, `excluded_custom` | shown in Health |
+
+Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine acts, no notice) · **collaborator** (acts and notifies) · **consultant** (recommends, owner decides) · **approver** (asks, acts on yes) · **observer** (records only).
+
+## 7. Replay rules (derived state)
+
+- A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest.
+- `excluded`/`retracted`/`forgotten` set flags; `included` clears `excluded`.
+- `amended` patches are applied in order on top of the original.
+- A principle's effective state is its latest `introduced|revised` snapshot plus the latest `evaluated` confidence, unless `retired`.
+- Admissible evidence set for extraction = resolved decision points with provenance in {human_explicit, human_observed} at weight 1.0, {human_inferred, backfill-circumstances} at 0.5, not excluded/retracted, not engine/platform decided.
+- Nothing is ever deleted from the chain. Verification = recompute every `prev`, check every subject digest, check signatures if present, check anchors if present.
+
+## 8. Minimal worked example (Claude Code permission prompt)
+
+1. Hook `PermissionRequest` → `decision_point.opened` (provenance human_observed, surface claude_code.permission_request, options allow/allow_always/deny, stakes inferred: reversible/local/low, categories [filesystem_write]).
+2. Engine → `prediction.created` (p_allow 0.86, consensus true, autonomy level for category "filesystem_write" = approver → would_act false because approver requires asking).
+3. Hook returns nothing; human sees the prompt. `PostToolUse` arrives with matching input_hash → `decision_point.resolved` (choice allow, decider human, choice_source observed, inference_confidence 1.0).
+4. `outcome.observed` (status success, explicit_user_feedback false).
+5. Nightly: `principle.evaluated` updates accuracy of the "allow own test command" principle; `calibration.computed` updates Brier.
+
+If the owner later sets `autonomy.policy_set {category: filesystem_write, level: collaborator}`, step 3 becomes `action.taken` with `surface_response.permissionDecision = "allow"` and the owner gets a notification.
+
+## 9. Open questions for v0.2
+
+- Multi-principal: can a decision point have several principals (a team decision)? Proposal: one principal per record, with a `delegation` link to the group principal.
+- Embedders: which header fields are mandatory for an SDK emitter with no UI (minimum viable record)?
+
+- Represent `when` conditions as structured matchers only, or allow an LLM-evaluated natural-language condition with a cached verdict per decision point?
+- Should `human_inferred` deny ever be upgraded by the transcript's `permissionDecision` field (undocumented)?
+- Per-event keys vs per-day keys for crypto-shredding: cost vs granularity.
+- Does `question.answered` deserve to exist or is the surface filter enough?
+- How to express "options were not enumerable" (free-form decisions) for calibration purposes: exclude, or treat as binary accept/reject of the engine's suggestion?
+
+## 10. JSON Schema
+
+`spec/schema/decision-record.v0.schema.json` (closed objects; `additionalProperties: false` everywhere). To be written alongside the Rust types so one is generated from the other.
