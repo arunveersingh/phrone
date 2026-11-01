@@ -67,7 +67,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 ## Roadmap
 
 ### Phase 0 — Foundations
-- [ ] Pick a project name
+- [x] Project name: **Phrone** (from phronesis, practical wisdom; free on crates.io, npm, PyPI, phrone.dev; alternatives checked: Sententia, Volitio, Decidere; Arbitrium rejected — RAT malware association)
 - [x] Competitor survey → `docs/research/2026-11-02-competitor-survey.md` (verdict: trace layer is competitive, judgment-memory gap is unclaimed)
 - [x] Decision-point schema v0 draft → `spec/decision-record-v0.md` (16 event kinds, provenance→admissibility table, replay rules)
 - [ ] JSON Schema for v0 (`spec/schema/decision-record.v0.schema.json`), generated from or alongside Rust types
@@ -114,7 +114,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 
 ## Open questions
 
-- Project name
+- Domain: phrone.dev is free, phrone.ai is taken
 - First LLM provider for principle extraction during dogfooding
 - Tauri vs Electron: confirm Tauri webview is sufficient for the feed/filter UX
 - How to represent "stakes" so it is learnable but safe by default
@@ -140,5 +140,5 @@ See `docs/decisions/` for one file per decision. Summary:
 **Last updated:** 2026-11-02 (end of session 1)
 **Phase:** 0 — Foundations. Remaining: API v0 sketch, JSON Schema, project name.
 **Done this session:** Vision → embeddable multi-principal judgment infrastructure; architecture; design commitments incl. durability rule; 11 UI screens; append-only decision CRUD; plan + /resume + /checkpoint; competitor survey (3 threads); Claude Code hooks capture analysis; deep reads of build-your-users-mind and Honcho; decision-record schema v0 draft; decisions 001–007; git initialized, first commit 7255753.
-**Next action:** API v0 sketch (`spec/api-v0.md`): public, versioned surface for embedders, UI, CLI and adapters — emit, query, predict, decide, principles CRUD, autonomy policy, verify. Then JSON Schema from the Rust types. Pick a project name.
+**Next action:** API v0 sketch (`spec/api-v0.md`): public, versioned surface for embedders, UI, CLI and adapters — emit, query, predict, decide, principles CRUD, autonomy policy, verify. Then JSON Schema from the Rust types. Register phrone.dev and crates/npm/PyPI names.
 **Blockers:** None. Open questions: spec §9 and the Open questions section above.
