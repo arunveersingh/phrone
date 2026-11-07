@@ -87,7 +87,8 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 ### Phase 0.5 — Prove it first (decision 027; red team `docs/reviews/2026-11-08-red-team.md`)
 - [x] Exp 1 · transcript replay → **FAIL** for permission prompts: 6 human decisions out of 1,118 in ~1 week, auto mode (`docs/experiments/2026-11-08-exp1-transcript-replay.md`)
 - [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
-- [ ] Exp 2b · same extractor on an unlabelled transcript (session 1 vs decisions 001–007)
+- [x] Exp 2b · unlabelled transcript → **PASS**: 6/8 key items fully, 1 partly; 0 wrong; misses were assistant-authored decisions never approved by the owner (`docs/experiments/2026-11-08-exp2b-unlabelled-transcript.md`)
+- [ ] Audit decisions 001–027 for origin (owner-initiated / approved proposal / assistant-only) and get owner confirmation for assistant-only ones
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
 - [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
@@ -185,5 +186,5 @@ See `docs/decisions/` for one file per decision. Summary:
 **Last updated:** 2026-11-08 (session 2, after red team)
 **Phase:** 0.5 — Prove it first. JSON Schema freeze paused (decision 027).
 **Done this session:** API v0; decisions 008–027; miners + compilers spec; visual map; review zip; red-team review (`docs/reviews/2026-11-08-red-team.md`); spec fixes for F1–F4, F8 (decisions 022–026); Exp 1 transcript replay → FAIL for permission prompts: judgment lives in conversation, not prompts. Exp 2 conversation extraction → PASS (upper bound).
-**Next action:** Exp 2b — same blind extractor on the unlabelled session-1 transcript, scored against decisions 001–007 (needs owner OK). Then the scope decision. Exp 2 passed (20/20, 0 wrong) but on a transcript that labelled its decisions.
+**Next action:** Owner approves the v1 scope (proposed 028: judgment ledger first) and confirms assistant-authored decisions (006 and parts of 004, 005, 007). Exp 2 and 2b both passed.
 **Blockers:** None. Open item: register reasonfrom.com and package names (owner, later).
