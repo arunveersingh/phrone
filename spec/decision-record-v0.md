@@ -42,7 +42,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
     "type": "adapter" | "engine" | "owner_ui" | "cli" | "system",
     "id": "claude-code-hooks@0.1.0"
   },
-  "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill",
+  "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill" | "mined",
   "correlation": {                      // optional; for joining events from one surface
     "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "sha256:…"
   },
@@ -63,7 +63,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
 | backfill | owner-entered past decision without captured context | full for statement, weak for circumstances |
 | mined | candidate found by a miner in a codebase or its history (`spec/miners-and-compilers-v0.md`) | never, until the owner confirms it (confirmation = human_explicit resolution) |
 
-"Silence is not assent": absence of a choice is never recorded as a choice; it is `human_inferred` with its own confidence.
+"Silence is not assent": absence of a choice is never recorded as a choice. It resolves as `unknown` and is not evidence (decision 024). `human_inferred` is only for inferences backed by a positive signal.
 
 ## 4. Content-bearing fields and forgetting
 
@@ -146,7 +146,7 @@ Inferred stakes may only raise caution. Lowering below the category default need
   "status": "proposed" | "active" | "retired" | "rejected",   // only active is used by predict/decide (decision 009)
   "kind": "constraint" | "preference" | "procedure" | "approval" | "context",   // drives compilers (decision 013)
   "statement": "When a tool wants to run the project's own test command, allow it without asking.",
-  "when": { "domain_tags": ["coding"], "surfaces": ["claude_code.permission_request"], "subject_match": { "tool_name": "Bash", "pattern": "^(npm|pnpm|cargo) test" } },
+  "when": { "domain_tags": ["coding"], "surfaces": ["claude_code.permission_request"], "subject_match": { "tool_name": "Bash", "argv_prefix": [["npm", "test"], ["cargo", "test"]], "cwd_scope": "project" } },   // parsed single simple command; pipes, &&, ;, redirects never match (decision 025)
   "then": { "option_kind": "allow", "autonomy_hint": "act" | "act_notify" | "ask" },
   "scope": { "projects": ["*"], "paths": ["core/**/*.rs"], "valid_from": "…", "valid_to": null },   // paths = glob patterns; compile to fileMatch / globs / applyTo
   "authored_by": "engine" | "owner",
@@ -214,7 +214,9 @@ Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine act
 
 ## 7. Replay rules (derived state)
 
-- A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest.
+- A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest. Order: human_explicit > human_observed > backfill > human_inferred > mined > platform > engine.
+- A point with an `action.taken` has decider `engine` and is never evidence; only an `owner_ui` override resolution can make it evidence (decision 023).
+- A point resolved `unknown` is never evidence (decision 024).
 - `excluded`/`retracted`/`forgotten` set flags; `included` clears `excluded`.
 - A `mined` resolution is never evidence. A later `human_explicit` resolution of the same point (owner confirmation) makes it evidence at weight 1.0.
 - `forgotten` also marks every `dataset.exported`, `model.registered` and `artifacts.compiled` whose inputs included the point as stale (lineage is computed by replay).
@@ -228,7 +230,7 @@ Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine act
 
 1. Hook `PermissionRequest` → `decision_point.opened` (provenance human_observed, surface claude_code.permission_request, options allow/allow_always/deny, stakes inferred: reversible/local/low, categories [filesystem_write]).
 2. Engine → `prediction.created` (p_allow 0.86, consensus true, autonomy level for category "filesystem_write" = approver → would_act false because approver requires asking).
-3. Hook returns nothing; human sees the prompt. `PostToolUse` arrives with matching input_hash → `decision_point.resolved` (choice allow, decider human, choice_source observed, inference_confidence 1.0).
+3. Hook returns nothing; human sees the prompt. `PostToolUse` arrives with matching correlation → `decision_point.resolved` (choice allow, decider human, choice_source observed, inference_confidence 1.0).
 4. `outcome.observed` (status success, explicit_user_feedback false).
 5. Nightly: `principle.evaluated` updates accuracy of the "allow own test command" principle; `calibration.computed` updates Brier.
 

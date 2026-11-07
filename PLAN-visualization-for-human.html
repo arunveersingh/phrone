@@ -194,9 +194,9 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 
 <section style="padding-top:0">
   <h1>Phrone: judgment for everyone else's agents</h1>
-  <p class="lead">Learns how its principal decides, acts when it's sure, asks when it isn't, and records everything in a chain nobody can rewrite.</p>
+  <p class="lead">Learns how its principal decides, acts when it's sure, asks when it isn't, and records everything in a chain whose changes are detectable.</p>
   <div class="stat-row">
-    <div class="stat"><b>Phase 0</b><span>foundations · finishing</span></div>
+    <div class="stat"><b>Phase 0.5</b><span>prove it first</span></div>
     <div class="stat"><b>4</b><span>contracts hold it together</span></div>
     <div class="stat"><b>16</b><span>event kinds in schema v0</span></div>
     <div class="stat"><b>150 ms</b><span>budget to say act or ask</span></div>
@@ -647,7 +647,7 @@ system      health · tokens · stream (SSE)</pre>
     <line x1="825" y1="54" x2="825" y2="550" class="lane"/>
 
     <line x1="345" y1="90" x2="571" y2="90" class="line" marker-end="url(#aM)"/>
-    <text x="458" y="82" text-anchor="middle" font-size="12.5">① PreToolUse: npm test</text>
+    <text x="458" y="82" text-anchor="middle" font-size="12.5">① PermissionRequest: npm test</text>
     <line x1="575" y1="126" x2="821" y2="126" class="line-teal" marker-end="url(#aT)"/>
     <text x="700" y="118" text-anchor="middle" font-size="12.5">② decide</text>
     <rect x="745" y="142" width="160" height="70" rx="8" class="box-2"/>
@@ -1293,6 +1293,8 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">019</span>Inferred stakes only safer</div>
     <div class="tile ok"><span class="n">020</span>Datasets: you or embedder + consent</div>
     <div class="tile ok"><span class="n">021</span>Defer Tracekit / TRACE interop</div>
+    <div class="tile ok"><span class="n">022–026</span>Red-team fixes: real prompts only, no self-learning, silence = unknown, parsed commands, threat model</div>
+    <div class="tile wait"><span class="n">027 · now</span>Prove it first: Exp 1 failed for prompts; Exp 2 next</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
   </div>
   <div class="tiles" style="margin-top:8px">

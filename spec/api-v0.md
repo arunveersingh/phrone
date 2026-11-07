@@ -184,12 +184,15 @@ An embedder with no UI needs four calls: `decisions.open`, `decide`, `decisions.
 ## 6. Claude Code adapter walk-through
 
 ```
-PreToolUse hook   → POST /v0/decide {open_request: {surface: claude_code.permission_request, subject: tool_call…, correlation.tool_use_id}}
+PermissionRequest → POST /v0/decide {open_request: {surface: claude_code.permission_request, subject: tool_call…, correlation}}
+                    (points open ONLY here, on AskUserQuestion and on ExitPlanMode — decision 022;
+                     calls allowed by config or auto mode never open a point)
                   ← verdict ask → hook prints nothing (Claude Code shows its prompt)
-                  ← verdict act → hook prints surface_response (permissionDecision: allow)
-PostToolUse hook  → POST /v0/decisions:resolve {correlation.tool_use_id, choice: allow, observed}
-                    + POST /v0/decisions/{id}/outcome
-Stop / timeout without PostToolUse → resolve with human_inferred deny (adapter-side rule, confidence < 1)
+                  ← verdict act → hook returns the allow decision; core writes action.taken
+PostToolUse       → if the point has action.taken: POST …/outcome only (decision 023)
+                    else: POST /v0/decisions:resolve {correlation, choice: allow, observed} + outcome
+User reject/abort → resolve deny (explicit, human_observed)
+No signal by turn end → resolve unknown; not evidence (decision 024)
 ```
 
 ## 7. Open questions

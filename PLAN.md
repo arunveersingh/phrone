@@ -84,7 +84,17 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] Claude Code hooks as capture/act surface → `docs/research/2026-11-02-claude-code-hooks-as-capture-surface.md`
 - [x] `git init` this folder (2026-11-02)
 
-### Phase 1 — Dogfood capture (target: 2–3 weeks of real data)
+### Phase 0.5 — Prove it first (decision 027; red team `docs/reviews/2026-11-08-red-team.md`)
+- [x] Exp 1 · transcript replay → **FAIL** for permission prompts: 6 human decisions out of 1,118 in ~1 week, auto mode (`docs/experiments/2026-11-08-exp1-transcript-replay.md`)
+- [ ] Exp 2 · conversation decision extraction: recover decisions 008–027 from the session-2 transcript; score recall / precision
+- [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
+- [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
+- [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
+- [ ] Scope decision after Exp 2: full act/ask engine vs judgment ledger first
+- [ ] Threat model `docs/security/threat-model.md` (decision 026)
+- [ ] Evaluation spec: baselines, time-split held-out data, coverage at fixed precision (red team F7)
+
+### Phase 1 — Dogfood capture (on hold until the scope decision) (target: 2–3 weeks of real data)
 - [ ] Rust core as a library crate: append-only store, canonical serialization, hash chain, per-decision keys, principal scoping
 - [ ] Python SDK (PyO3) and TypeScript SDK (napi-rs) thin bindings over the core, with one emit-and-verify example each
 - [ ] Claude Code adapter via PreToolUse hooks: capture decision points (permission prompts, AskUserQuestion answers, plan approvals); hook can return allow/deny/ask/defer, so it is also the act/ask surface
@@ -162,11 +172,17 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-07 | Inferred stakes may only make things safer; lowering needs owner confirmation |
 | 2026-11-07 | Training datasets go to the owner, or embedders for their own principals with consent |
 | 2026-11-07 | Defer Tracekit / TRACE interop until someone asks |
+| 2026-11-08 | Decision points open only where a human is asked; PreToolUse only acts |
+| 2026-11-08 | Points the engine acted on are never evidence; random asks keep calibration honest |
+| 2026-11-08 | Silence resolves as unknown, never as a weak deny |
+| 2026-11-08 | Shell principles match parsed single commands, not raw regex |
+| 2026-11-08 | Threat model treats the agent as a same-user attacker; integrity claim downgraded until mitigations |
+| 2026-11-08 | Prove it first: contract freeze paused; experiments decide the v1 scope |
 
 ## Status
 
-**Last updated:** 2026-11-07 (session 2)
-**Phase:** 0 — Foundations. Remaining: JSON Schema + Rust types, operation catalog, register names.
-**Done this session:** API v0 sketch; LLM modes, local-first (014); semantic indexes derived (015); open product questions settled (016–021); domain reasonfrom.com (008); engine drafts inactive until accepted (009); HTTP+JSON with one operation catalog (010); typed-only embedders, importer role (011); training datasets as consented signed projections (012); miners + compilers (013, `spec/miners-and-compilers-v0.md`); all folded into v0 specs in place (no version bump until first release); `PLAN-visualization-for-human.html` visual map.
-**Next action:** JSON Schema for the record and the operation catalog, written alongside the Rust types; then freeze both for dogfooding. Register reasonfrom.com and crates/npm/PyPI `phrone`.
-**Blockers:** None. Open item: register reasonfrom.com and package names (owner, later). Technical questions in Open questions, to settle during the JSON Schema.
+**Last updated:** 2026-11-08 (session 2, after red team)
+**Phase:** 0.5 — Prove it first. JSON Schema freeze paused (decision 027).
+**Done this session:** API v0; decisions 008–027; miners + compilers spec; visual map; review zip; red-team review (`docs/reviews/2026-11-08-red-team.md`); spec fixes for F1–F4, F8 (decisions 022–026); Exp 1 transcript replay → FAIL for permission prompts: judgment lives in conversation, not prompts.
+**Next action:** Exp 2 — extract decisions from the session-2 transcript and score against decisions 008–027 (needs owner OK to process that transcript). Then the scope decision.
+**Blockers:** None. Open item: register reasonfrom.com and package names (owner, later).
