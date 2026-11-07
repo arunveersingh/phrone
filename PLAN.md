@@ -1,6 +1,8 @@
 # Phrone — Living Plan
 
 > Read this first in every session. Update the **Status** block before closing a session (`/checkpoint`).
+>
+> **Anchor:** `docs/foundations/first-principles.md` — the needs (A consistency, B no re-deciding, C revisit, D explain, E decide like me) and constraints every feature must trace back to.
 
 ## Vision (one paragraph)
 
@@ -88,6 +90,8 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] Exp 1 · transcript replay → **FAIL** for permission prompts: 6 human decisions out of 1,118 in ~1 week, auto mode (`docs/experiments/2026-11-08-exp1-transcript-replay.md`)
 - [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
 - [x] Exp 2b · unlabelled transcript → **PASS**: 6/8 key items fully, 1 partly; 0 wrong; misses were assistant-authored decisions never approved by the owner (`docs/experiments/2026-11-08-exp2b-unlabelled-transcript.md`)
+- [x] First-principles foundation written (`docs/foundations/first-principles.md`)
+- [ ] Exp Q1 · question chain from sessions 1 + 2 (criteria pre-registered: gRPC pair merges; ≤ 1 false merge; sensible decomposition; chain matches owner's view)
 - [x] Origin audit: every decision 001–028 tagged; assistant-only parts of 004–007 confirmed by the owner 2026-11-08
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
