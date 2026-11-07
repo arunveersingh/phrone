@@ -121,6 +121,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - **Open item (owner action):** register reasonfrom.com and `phrone` on crates.io, npm and PyPI
 - Tauri vs Electron: confirm Tauri webview is sufficient for the feed/filter UX (decide by prototype in Phase 1)
 - Miners + compilers (013): paraphrase limits for mined candidates (proposal: always keep the quote); one compiled file per principle vs grouped
+- **Question model (proposed 030, not yet approved):** decisions form a graph of questions and answers. Store each question twice: verbatim *instances* (evidence) and a *canonical* question with scope; links `same_as`, `part_of`, `answers`, `raises`, `assumes`, `supersedes`, `reverses`; reversing an answer flags everything downstream "needs review"; implicit questions marked inferred. Pending experiment: run the extractor on sessions 1 + 2 to build canonical questions, merges (test case: the two gRPC-vs-HTTP questions) and decomposition trees; owner checks a sample.
 - Technical items to settle while writing the JSON Schema: matcher format for `when`, key granularity for crypto-shredding, free-form decisions in calibration, attested review UI, multi-tenant stores (schema §9, API §7)
 
 ## Decisions log
@@ -161,8 +162,8 @@ See `docs/decisions/` for one file per decision. Summary:
 
 ## Status
 
-**Last updated:** 2026-11-08 (session 2)
-**Phase:** 0.5 → 1. Scope decided: judgment ledger first (decision 028).
-**Done this session:** API v0; decisions 008–028; miners + compilers spec; visual map; review zip; red-team review; Exp 1 (FAIL for permission prompts), Exp 2 and 2b (PASS for conversation extraction); origin tagged on all decisions; 004–007 confirmed by owner.
-**Next action:** threat model + evaluation spec, then the ledger's record schema (v0 subset) in Rust.
-**Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev (decision 029).
+**Last updated:** 2026-11-08 (end of session 2)
+**Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
+**Done this session:** API v0 sketch; miners + compilers spec; decisions 008–029 (origin tagged on all 001–029; 004–007 confirmed by owner); visual map `PLAN-visualization-for-human.html`; red-team review (`docs/reviews/`); Exp 1 FAIL for permission prompts, Exp 2 / 2b PASS for conversation extraction (`docs/experiments/`); roadmap re-cut around the ledger; review pack `~/Downloads/phrone-review-2026-11-08.zip`; question model designed (proposed 030).
+**Next action:** with owner OK, run the question-model experiment on sessions 1 + 2 (canonical questions, same_as merges, part_of trees, raises / assumes); if it passes, record 030 and add the project's own question tree to the page. Then threat model + evaluation spec, then the ledger record schema in Rust.
+**Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.
