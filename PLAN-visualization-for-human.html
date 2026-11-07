@@ -195,8 +195,9 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <section style="padding-top:0">
   <h1>Phrone: judgment for everyone else's agents</h1>
   <p class="lead">Learns how its principal decides, acts when it's sure, asks when it isn't, and records everything in a chain whose changes are detectable.</p>
+  <div class="card" style="margin-top:16px;border-left:4px solid var(--accent)"><b>v1 scope (decision 028): the judgment ledger.</b> Capture your decisions from conversations and decision docs → you confirm → principles → AGENTS.md / CLAUDE.md. Experiments showed permission prompts carry almost no judgment, while conversations carry a lot. The act/ask engine, SDKs, embedders, training and extra compilers below are the <b>long-term direction</b>, deferred, not cancelled.</div>
   <div class="stat-row">
-    <div class="stat"><b>Phase 0.5</b><span>prove it first</span></div>
+    <div class="stat"><b>Phase 1</b><span>judgment ledger next</span></div>
     <div class="stat"><b>4</b><span>contracts hold it together</span></div>
     <div class="stat"><b>16</b><span>event kinds in schema v0</span></div>
     <div class="stat"><b>150 ms</b><span>budget to say act or ask</span></div>
@@ -373,12 +374,12 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
   <svg class="diagram" viewBox="0 0 980 196" role="img" aria-label="Critical path: schema, API, JSON schema, core library, daemon, hook, UI, dogfood">
     <text x="610" y="14" text-anchor="middle" class="t-accent" font-size="11" font-weight="700">YOU ARE HERE</text>
     <rect x="30" y="22" width="200" height="50" rx="10" class="box-green"/><text x="130" y="52" text-anchor="middle" font-weight="600">Schema v0 ✓</text>
-    <rect x="270" y="22" width="200" height="50" rx="10" class="box-green"/><text x="370" y="52" text-anchor="middle" font-weight="600">API v0 sketch ✓</text>
-    <rect x="510" y="22" width="200" height="50" rx="10" class="box-accent" stroke-width="2.5"/><text x="610" y="52" text-anchor="middle" font-weight="700" class="t-accent">JSON Schema + op catalog</text>
-    <rect x="750" y="22" width="200" height="50" rx="10" class="box"/><text x="850" y="52" text-anchor="middle" font-weight="600">Core library</text>
-    <rect x="750" y="124" width="200" height="50" rx="10" class="box"/><text x="850" y="154" text-anchor="middle" font-weight="600">Daemon + SDKs</text>
-    <rect x="510" y="124" width="200" height="50" rx="10" class="box-teal"/><text x="610" y="154" text-anchor="middle" font-weight="600">Hook + docs miner</text>
-    <rect x="270" y="124" width="200" height="50" rx="10" class="box"/><text x="370" y="154" text-anchor="middle" font-weight="600">Feed + review UI</text>
+    <rect x="270" y="22" width="200" height="50" rx="10" class="box-green"/><text x="370" y="52" text-anchor="middle" font-weight="600">Experiments ✓</text>
+    <rect x="510" y="22" width="200" height="50" rx="10" class="box-accent" stroke-width="2.5"/><text x="610" y="52" text-anchor="middle" font-weight="700" class="t-accent">Threat model + eval spec</text>
+    <rect x="750" y="22" width="200" height="50" rx="10" class="box"/><text x="850" y="52" text-anchor="middle" font-weight="600">Ledger core (Rust)</text>
+    <rect x="750" y="124" width="200" height="50" rx="10" class="box"/><text x="850" y="154" text-anchor="middle" font-weight="600">Chats + ADR capture</text>
+    <rect x="510" y="124" width="200" height="50" rx="10" class="box-teal"/><text x="610" y="154" text-anchor="middle" font-weight="600">Review queue</text>
+    <rect x="270" y="124" width="200" height="50" rx="10" class="box"/><text x="370" y="154" text-anchor="middle" font-weight="600">Principles → AGENTS.md</text>
     <rect x="30" y="124" width="200" height="50" rx="10" class="box-amber"/><text x="130" y="154" text-anchor="middle" font-weight="600">Dogfood 3 weeks</text>
     <line x1="230" y1="47" x2="268" y2="47" class="line" marker-end="url(#aM)"/>
     <line x1="470" y1="47" x2="508" y2="47" class="line" marker-end="url(#aM)"/>
@@ -388,7 +389,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <line x1="510" y1="149" x2="472" y2="149" class="line" marker-end="url(#aM)"/>
     <line x1="270" y1="149" x2="232" y2="149" class="line" marker-end="url(#aM)"/>
   </svg></div>
-  <figcaption>The shortest route to a working loop: eight steps from schema to three weeks of your own decisions in the chain.</figcaption>
+  <figcaption>The v1 route (decision 028): from experiments to three weeks of your own decisions captured, confirmed and compiled into AGENTS.md / CLAUDE.md.</figcaption>
   </figure>
 
   <figure class="card"><div class="fig-scroll">
@@ -1294,7 +1295,9 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">020</span>Datasets: you or embedder + consent</div>
     <div class="tile ok"><span class="n">021</span>Defer Tracekit / TRACE interop</div>
     <div class="tile ok"><span class="n">022–026</span>Red-team fixes: real prompts only, no self-learning, silence = unknown, parsed commands, threat model</div>
-    <div class="tile wait"><span class="n">027 · now</span>Prove it first: Exp 1 failed for prompts; Exp 2 next</div>
+    <div class="tile ok"><span class="n">027</span>Prove it first: Exp 1 fail (prompts), Exp 2 / 2b pass (conversations)</div>
+    <div class="tile ok"><span class="n">028</span>v1 = judgment ledger; act/ask deferred</div>
+    <div class="tile ok"><span class="n">029</span>Name confirmed: Phrone</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
   </div>
   <div class="tiles" style="margin-top:8px">

@@ -1,4 +1,4 @@
-# Personal Decision Engine — Living Plan
+# Phrone — Living Plan
 
 > Read this first in every session. Update the **Status** block before closing a session (`/checkpoint`).
 
@@ -156,6 +156,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Shell principles match parsed single commands, not raw regex |
 | 2026-11-08 | Threat model treats the agent as a same-user attacker; integrity claim downgraded until mitigations |
 | 2026-11-08 | Prove it first: contract freeze paused; experiments decide the v1 scope |
+| 2026-11-08 | Name confirmed by owner: Phrone (domain stays reasonfrom.com) |
 | 2026-11-08 | v1 = judgment ledger (conversations + docs → confirmed decisions → principles → AGENTS.md / CLAUDE.md); act/ask engine and platform deferred |
 
 ## Status
@@ -163,5 +164,5 @@ See `docs/decisions/` for one file per decision. Summary:
 **Last updated:** 2026-11-08 (session 2)
 **Phase:** 0.5 → 1. Scope decided: judgment ledger first (decision 028).
 **Done this session:** API v0; decisions 008–028; miners + compilers spec; visual map; review zip; red-team review; Exp 1 (FAIL for permission prompts), Exp 2 and 2b (PASS for conversation extraction); origin tagged on all decisions; 004–007 confirmed by owner.
-**Next action:** settle the project name (owner asked for better options); then threat model + evaluation spec, then the ledger's record schema (v0 subset) in Rust.
-**Blockers:** None. Open item: register the domain and package names once the name is settled.
+**Next action:** threat model + evaluation spec, then the ledger's record schema (v0 subset) in Rust.
+**Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev (decision 029).
