@@ -1,6 +1,7 @@
 # 006 — Trace layer is compatibility, not differentiation; reuse standards
 
 **Date:** 2026-11-02
+**Origin:** assistant-proposed, owner-confirmed 2026-11-08 (not approved at the time)
 
 ## Context
 The competitor survey (docs/research/2026-11-02-competitor-survey.md) showed the agent audit-trace space is no longer weak: Tracekit, ASQAV, Aegis, OrgKernel, ZizkaDB have traction; LF TRACE v0.2 allows software-only platforms; an IETF SCITT Agent Action Capsule draft and OTel GenAI agent spans exist. Meanwhile nobody models how a user decides with editable, confidence-bearing principles and confidence-driven act/ask.

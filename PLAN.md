@@ -88,57 +88,33 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] Exp 1 · transcript replay → **FAIL** for permission prompts: 6 human decisions out of 1,118 in ~1 week, auto mode (`docs/experiments/2026-11-08-exp1-transcript-replay.md`)
 - [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
 - [x] Exp 2b · unlabelled transcript → **PASS**: 6/8 key items fully, 1 partly; 0 wrong; misses were assistant-authored decisions never approved by the owner (`docs/experiments/2026-11-08-exp2b-unlabelled-transcript.md`)
-- [ ] Audit decisions 001–027 for origin (owner-initiated / approved proposal / assistant-only) and get owner confirmation for assistant-only ones
+- [x] Origin audit: every decision 001–028 tagged; assistant-only parts of 004–007 confirmed by the owner 2026-11-08
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
 - [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
-- [ ] Scope decision after Exp 2b: full act/ask engine vs judgment ledger first
+- [x] Scope decision → judgment ledger first (decision 028)
 - [ ] Threat model `docs/security/threat-model.md` (decision 026)
 - [ ] Evaluation spec: baselines, time-split held-out data, coverage at fixed precision (red team F7)
 
-### Phase 1 — Dogfood capture (on hold until the scope decision) (target: 2–3 weeks of real data)
-- [ ] Rust core as a library crate: append-only store, canonical serialization, hash chain, per-decision keys, principal scoping
-- [ ] Python SDK (PyO3) and TypeScript SDK (napi-rs) thin bindings over the core, with one emit-and-verify example each
-- [ ] Claude Code adapter via PreToolUse hooks: capture decision points (permission prompts, AskUserQuestion answers, plan approvals); hook can return allow/deny/ask/defer, so it is also the act/ask surface
-- [ ] Engine worker job queue (batch jobs: repo scans, dedupe, later extraction and compiles)
-- [ ] Tauri shell with Decisions feed + Decision detail + Candidates review (confirm / edit / reject)
-- [ ] Full-text index (derived, rebuilt by replay); LLM provider interface with none / local / cloud modes (decisions 014, 015)
-- [ ] Use it daily; log schema gaps in `docs/decisions/schema-gaps.md`
-- [ ] Miner v0: ADRs/docs + existing agent rule files → candidates (spec/miners-and-compilers-v0.md)
+### Phase 1 — Judgment ledger v1 (decision 028; target: 2–3 weeks of the owner's real use)
+- [ ] Threat model (`docs/security/threat-model.md`, decision 026) and evaluation spec (baselines, held-out data) before core code
+- [ ] Rust core library: local append-only store, canonical serialization, hash chain, per-decision keys, `principal` field, `origin` + approval reference on every decision
+- [ ] Conversation capture: opt-in per project; reads Claude Code transcripts after a session ends (no hot path)
+- [ ] Decision-doc / ADR miner and existing agent-file import (`spec/miners-and-compilers-v0.md`)
+- [ ] Extraction: candidates with origin tag, evidence quote, confidence; LLM modes none / local / cloud (decision 014)
+- [ ] Review queue: confirm / edit / reject, with a review budget (≤ 10 min / week, red team F6)
+- [ ] Principles: owner accepts; basis + origin shown
+- [ ] Compile to AGENTS.md and user-level CLAUDE.md (diff → apply; personal principles never written to shared repo files)
+- [ ] Forget (decision-level), full-text index, simple anchoring of the head hash (decision 026)
+- [ ] Minimal UI: Feed + Detail, Review queue, Principles (terminal or desktop; decided with the Tauri prototype)
+- [ ] Exp 3 (one weekend of principle extraction) and Exp 4 (miner + AGENTS.md shown to 5 developers) as v1 pass criteria
 
-### Phase 2 — Engine v0
-- [ ] Git-history and PR-review miners (conflict detection against ADRs)
-- [ ] Compilers v0: AGENTS.md, CLAUDE.md, Cursor rules, Kiro steering (diff + apply, header, `artifacts.compiled`)
-- [ ] Principle extraction (Inverse Constitutional AI style: propose → cluster → keep principles that reconstruct past choices; confidence = predictive accuracy)
-- [ ] Vector index with a small local embedding model (decision 015); similarity kNN over past decisions, agreement-rate among neighbours as confidence; dedup of mined candidates; semantic search
-- [ ] Abstention: act only when one action is accepted under all admissible principles, else ask; calibrated threshold
-- [ ] Calibration: Brier-score predictions vs actual decisions; surface in Health
-- [ ] Principles screen, Pending questions screen
-- [ ] Re-derivation on add/amend/delete, showing affected principles
-
-### Phase 3 — Autonomy
-- [ ] Stakes classification per decision category
-- [ ] Autonomy controls screen; levels operator / collaborator / consultant / approver / observer per category
-- [ ] Explanations screen, backed by a graph index (decision → principle → evidence → source → artifact); impact preview before edits and forget
-- [ ] Override capture as strong signal; principle revision/split
-- [ ] Skills compiler (procedures) and permissions compiler (approvals); round-trip detection of hand edits to generated files
-
-### Phase 4 — Hardening
-- [ ] Anchoring (transparency log or timestamp authority)
-- [ ] Retract / forget flows end to end
-- [ ] Export / import / full delete
-- [ ] Training dataset export: consent policy, projections (sft / preference / classification / eval), signed manifest, lineage, forget-after-export warnings (decision 012, spec/api-v0.md §8)
-- [ ] Settings + Health screens, onboarding polish
-
-### Phase 5 — Public release
-- [ ] README with positioning (judgment memory, user-owned, portable)
-- [ ] Schema spec published as a standalone document
-- [ ] Second adapter (MCP server middleware via rmcp)
-- [ ] Live principles MCP server (resources + prompts), so any MCP client reads current principles instead of static files
-- [ ] Embeddable review components / white-label admin for embedders
-- [ ] First embedder: one business tacit-policy problem with a real user
-- [ ] Verifier CLI for third parties
-- [ ] Trained-model policy plugin: a model trained on exported datasets plugs in behind calibration + autonomy gate
+### Deferred (decision 028) — long-term direction, not cancelled
+**Act/ask engine:** PermissionRequest / AskUserQuestion hook adapter (decision 022); similarity kNN and vector index; abstention and calibration (Brier); stakes classification; autonomy controls and levels; overrides; explanations with a graph index.
+**More capture and outputs:** git-history and PR-review miners; Cursor, Kiro, Copilot, skills and permissions compilers; round-trip drift detection; MCP proxy; live principles MCP server.
+**Platform:** Python / TypeScript SDKs; engine worker job queue at scale; embeddable review components; first embedder; importer role; verifier CLI.
+**Data:** training dataset export and model registry (decisions 012, 020); trained-model policy plugin; export / import bundles; Rekor / SCITT anchoring.
+**Release:** README and positioning; schema published as a standalone spec; settings, health and onboarding polish.
 
 ## Open questions
 
@@ -180,11 +156,12 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Shell principles match parsed single commands, not raw regex |
 | 2026-11-08 | Threat model treats the agent as a same-user attacker; integrity claim downgraded until mitigations |
 | 2026-11-08 | Prove it first: contract freeze paused; experiments decide the v1 scope |
+| 2026-11-08 | v1 = judgment ledger (conversations + docs → confirmed decisions → principles → AGENTS.md / CLAUDE.md); act/ask engine and platform deferred |
 
 ## Status
 
-**Last updated:** 2026-11-08 (session 2, after red team)
-**Phase:** 0.5 — Prove it first. JSON Schema freeze paused (decision 027).
-**Done this session:** API v0; decisions 008–027; miners + compilers spec; visual map; review zip; red-team review (`docs/reviews/2026-11-08-red-team.md`); spec fixes for F1–F4, F8 (decisions 022–026); Exp 1 transcript replay → FAIL for permission prompts: judgment lives in conversation, not prompts. Exp 2 conversation extraction → PASS (upper bound).
-**Next action:** Owner approves the v1 scope (proposed 028: judgment ledger first) and confirms assistant-authored decisions (006 and parts of 004, 005, 007). Exp 2 and 2b both passed.
-**Blockers:** None. Open item: register reasonfrom.com and package names (owner, later).
+**Last updated:** 2026-11-08 (session 2)
+**Phase:** 0.5 → 1. Scope decided: judgment ledger first (decision 028).
+**Done this session:** API v0; decisions 008–028; miners + compilers spec; visual map; review zip; red-team review; Exp 1 (FAIL for permission prompts), Exp 2 and 2b (PASS for conversation extraction); origin tagged on all decisions; 004–007 confirmed by owner.
+**Next action:** settle the project name (owner asked for better options); then threat model + evaluation spec, then the ledger's record schema (v0 subset) in Rust.
+**Blockers:** None. Open item: register the domain and package names once the name is settled.

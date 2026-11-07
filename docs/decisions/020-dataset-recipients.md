@@ -1,6 +1,7 @@
 # 020 — Training datasets go to the owner, or to embedders for their own principals with consent
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("I am okay with your recommendations")
 
 ## Context
 Open question from decision 012: who may receive exported training datasets.

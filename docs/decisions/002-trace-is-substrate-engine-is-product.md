@@ -1,6 +1,7 @@
 # 002 — Trace library is substrate; decision engine is the product
 
 **Date:** 2026-11-02
+**Origin:** owner-initiated ("my bigger idea is to build an organically self growing decison engine")
 
 ## Context
 Grok proposed a standalone verifiable decision/effect trace library. Arun's actual goal is an engine that learns how he decides and acts on his behalf.

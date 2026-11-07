@@ -1,6 +1,7 @@
 # 015 — Semantic layer is derived indexes, never the source of truth
 
 **Date:** 2026-11-07
+**Origin:** question owner-initiated ("why can't we store the data semantically"); design owner-approved proposal
 
 ## Context
 Storing data "semantically" (embeddings, a knowledge graph) helps similarity, deduplication, contradiction finding, meaning-based search, explanations, impact previews and smaller LLM prompts. But embeddings depend on the model, cannot be hashed and signed meaningfully, can leak content, and are lossy.

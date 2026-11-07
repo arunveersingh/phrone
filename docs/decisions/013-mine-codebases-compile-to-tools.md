@@ -1,6 +1,7 @@
 # 013 — Mine codebases for candidate decisions; compile principles to each tool's artifacts
 
 **Date:** 2026-11-07
+**Origin:** feature owner-initiated ("scans the code base, builds the decisions… converted into skills, steering, rules"); design owner-approved proposal
 
 ## Context
 Cold start is the weakest point: a new install knows nothing. Meanwhile, codebases already hold years of decisions (ADRs, reviews, reverts, rules files). Separately, every AI tool reads its own artifact format (skills, steering, rules, instructions), so principles are only useful if they reach those formats.

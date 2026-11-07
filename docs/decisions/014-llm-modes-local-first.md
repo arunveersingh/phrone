@@ -1,6 +1,7 @@
 # 014 — LLM modes: none / local / cloud / hybrid; local-first; decide() never uses an LLM
 
 **Date:** 2026-11-07
+**Origin:** local-only option owner-initiated ("why not option to not enable claude and just enable local"); modes and defaults owner-approved proposal
 
 ## Context
 Some features read or write prose (mining ADRs and review comments, principle extraction, writing skills). Cloud models give the best quality but cost money and send code excerpts off the machine. Local models are free and private but weaker and slower.

@@ -1,6 +1,7 @@
 # 008 — Domain: reasonfrom.com
 
 **Date:** 2026-11-07
+**Origin:** owner-initiated ("we will use reasonfrom.com")
 
 ## Context
 The project is named Phrone (decision log, 2026-11-02). phrone.ai was taken; phrone.dev was free but not chosen.

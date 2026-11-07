@@ -1,6 +1,7 @@
 # 018 — Repositories you don't own are context, never your judgment
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("I am okay with your recommendations")
 
 ## Context
 Miners could scan dependencies or open-source repos. Their choices were made by other people.

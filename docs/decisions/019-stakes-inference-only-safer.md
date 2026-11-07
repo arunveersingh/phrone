@@ -1,6 +1,7 @@
 # 019 — Inferred stakes may only make things safer
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("I am okay with your recommendations")
 
 ## Context
 The engine can infer how risky an action is (reversibility, reach, blast radius). A wrong "this is harmless" inference could let the engine act on something dangerous.

@@ -1,6 +1,7 @@
 # 011 — Embedders use typed calls only; raw events only for a short-lived importer role
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal (approved 010–013 in one reply)
 
 ## Context
 The API offers both typed calls (`decisions.open`, `decide`, `resolve`, …) and raw `events.emit`. Raw access gives flexibility but lets clients write records that are well-formed but meaningless or out of order.

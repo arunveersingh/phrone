@@ -1,6 +1,7 @@
 # 016 — One principal per record; team decisions via a delegation link
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("I am okay with your recommendations")
 
 ## Context
 Some decisions are made by or for a team. A record could carry several principals, or one principal plus a link to the group.

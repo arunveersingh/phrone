@@ -1,6 +1,7 @@
 # 017 — Hypotheticals count at half weight until real decisions confirm them
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("I am okay with your recommendations")
 
 ## Context
 Owners can state "if X, I would do Y" (decision 005 routes these to principles). People are often wrong about what they would actually do.

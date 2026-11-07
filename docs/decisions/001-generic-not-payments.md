@@ -1,6 +1,7 @@
 # 001 — Generic, not payments-specific
 
 **Date:** 2026-11-02
+**Origin:** owner-initiated ("I wnat it generic")
 
 ## Context
 The originating Grok conversation and Arun's background both pointed toward agentic payments as a wedge. A domain wedge gives a concrete buyer; a generic engine has broader reach.

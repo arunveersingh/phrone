@@ -1,6 +1,7 @@
 # 005 — Decision CRUD via appended events; three-level delete
 
 **Date:** 2026-11-02
+**Origin:** requirement (view / filter / add / delete) owner-initiated; append-only mechanism and three delete levels assistant-proposed, owner-confirmed 2026-11-08
 
 ## Context
 Users must be able to view, filter, add, amend, and delete decisions from the UI. This collides with an append-only verifiable trace.

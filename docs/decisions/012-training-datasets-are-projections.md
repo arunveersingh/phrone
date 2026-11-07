@@ -1,6 +1,7 @@
 # 012 — Training data is a consented, signed projection, never a raw dump
 
 **Date:** 2026-11-07
+**Origin:** use case owner-initiated ("if someone wants to train the models…"); projection design owner-approved proposal
 
 ## Context
 Owners and embedders will want to train or fine-tune models on recorded decisions. A raw dump would include engine and platform decisions as labels, resurrect excluded or forgotten data, have the wrong shape for training, and leave no lineage.

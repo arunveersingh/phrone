@@ -1,6 +1,7 @@
 # 022 — Open decision points only where a human is actually asked
 
 **Date:** 2026-11-08 · **Source:** red-team F2
+**Origin:** red-team finding; owner-approved proposal (option "a")
 
 ## Context
 The API walk-through opened a decision point on every `PreToolUse`, which fires on every tool call, including ones allowed by config, permission modes and read-only tools. Experiment 1: 98.7% of tool calls never reach a human. Recording them as human choices would fill the evidence set with non-decisions.

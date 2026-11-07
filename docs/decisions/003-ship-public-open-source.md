@@ -1,6 +1,7 @@
 # 003 — Ship publicly as open source
 
 **Date:** 2026-11-02
+**Origin:** owner-initiated ("the end goal is to ship that engine to public world")
 
 ## Context
 Could be a personal tool only. Arun wants others to use it.

@@ -1,6 +1,7 @@
 # 007 — The engine is embeddable infrastructure for other agents; principals, not just one owner
 
 **Date:** 2026-11-02
+**Origin:** owner-initiated correction ("people should be able to plug it in into their own products"); Apache-2.0, multi-principal, SDKs assistant-derived, owner-confirmed 2026-11-08
 
 ## Context
 Platform vendors will ship memory and autonomy controls inside their own agents. Arun's vision: agent builders plug this engine into *their* products so their agents learn how their principal decides, and businesses use it to solve decision problems where the policy is tacit.

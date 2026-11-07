@@ -1,6 +1,7 @@
 # 009 — Engine-proposed principles are inactive until the owner accepts them
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal ("yes")
 
 ## Context
 The engine extracts candidate principles from past decisions. If they took effect immediately, the agent could start acting on rules the owner never saw.

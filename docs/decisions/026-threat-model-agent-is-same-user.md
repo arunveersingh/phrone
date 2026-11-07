@@ -1,6 +1,7 @@
 # 026 — Threat model: the observed agent is a same-user attacker
 
 **Date:** 2026-11-08 · **Source:** red-team F3, F13
+**Origin:** red-team finding; owner-approved proposal (option "a"); integrity-claim wording assistant-added detail
 
 ## Context
 Claude Code's shell runs as the same OS user as the daemon. It can read files the hook can read, call the socket, delete the store or remove the hooks. "The agent cannot rewrite history" did not hold.

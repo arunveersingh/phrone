@@ -1,6 +1,7 @@
 # 010 — HTTP+JSON transport, defined from one operation catalog
 
 **Date:** 2026-11-07
+**Origin:** owner-approved proposal (owner asked; approved 010–013 in one reply)
 
 ## Context
 The daemon needs a wire protocol for the UI, CLI, adapters and SDKs in sidecar mode. gRPC was the main alternative.

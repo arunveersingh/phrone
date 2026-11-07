@@ -1,6 +1,7 @@
 # 027 — Prove it first: pause the contract freeze until experiments decide the scope
 
 **Date:** 2026-11-08 · **Source:** red-team review (`docs/reviews/2026-11-08-red-team.md`)
+**Origin:** owner-approved proposal (option "a")
 
 ## Decision
 - The JSON Schema / operation catalog freeze is paused.
