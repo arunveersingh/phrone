@@ -91,7 +91,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
 - [x] Exp 2b · unlabelled transcript → **PASS**: 6/8 key items fully, 1 partly; 0 wrong; misses were assistant-authored decisions never approved by the owner (`docs/experiments/2026-11-08-exp2b-unlabelled-transcript.md`)
 - [x] First-principles foundation written (`docs/foundations/first-principles.md`)
-- [ ] Exp Q1 · question chain from sessions 1 + 2 (criteria pre-registered: gRPC pair merges; ≤ 1 false merge; sensible decomposition; chain matches owner's view)
+- [ ] Exp Q1 · question chain from sessions 1 + 2 — check 1 (automatic merges) **PASS**; checks 2–4 await owner review of `docs/experiments/2026-11-08-expq1-question-chain-raw.md` (criteria: `…-expq1-criteria.md`)
 - [x] Origin audit: every decision 001–028 tagged; assistant-only parts of 004–007 confirmed by the owner 2026-11-08
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
@@ -169,5 +169,5 @@ See `docs/decisions/` for one file per decision. Summary:
 **Last updated:** 2026-11-08 (end of session 2)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
 **Done this session:** API v0 sketch; miners + compilers spec; decisions 008–029 (origin tagged on all 001–029; 004–007 confirmed by owner); visual map `PLAN-visualization-for-human.html`; red-team review (`docs/reviews/`); Exp 1 FAIL for permission prompts, Exp 2 / 2b PASS for conversation extraction (`docs/experiments/`); roadmap re-cut around the ledger; review pack `~/Downloads/phrone-review-2026-11-08.zip`; question model designed (proposed 030).
-**Next action:** with owner OK, run the question-model experiment on sessions 1 + 2 (canonical questions, same_as merges, part_of trees, raises / assumes); if it passes, record 030 and add the project's own question tree to the page. Then threat model + evaluation spec, then the ledger record schema in Rust.
+**Next action:** owner answers Exp Q1 checks 2–4 (merges §2, decomposition §3, chain §5 of the raw file); then record 030 (question model) if it passes, add the chain diagram to the page, then threat model + evaluation spec.
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.
