@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phrone Architecture Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0efeb; --text: #1c1c1a; --muted: #6b6a63; --border: #dcdad2;
+  --accent: #4b47c9; --accent-soft: #e9e8fb; --teal: #0f7c72; --teal-soft: #dff2ef;
+  --amber: #a15c00; --amber-soft: #fbefdc; --red: #b42318; --red-soft: #fde8e6; --green: #2f7d32; --green-soft: #e3f3e3;
+  --code-bg: #f3f2ee; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131312; --surface: #1c1c1a; --surface-2: #26261f; --text: #ecebe6; --muted: #a3a29b; --border: #3a3934;
+    --accent: #a19eff; --accent-soft: #2a2950; --teal: #5cc8bb; --teal-soft: #173430;
+    --amber: #f0b45a; --amber-soft: #3a2a12; --red: #ff8a80; --red-soft: #3d1c19; --green: #81c784; --green-soft: #1d3320;
+    --code-bg: #232320; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131312; --surface: #1c1c1a; --surface-2: #26261f; --text: #ecebe6; --muted: #a3a29b; --border: #3a3934;
+  --accent: #a19eff; --accent-soft: #2a2950; --teal: #5cc8bb; --teal-soft: #173430;
+  --amber: #f0b45a; --amber-soft: #3a2a12; --red: #ff8a80; --red-soft: #3d1c19; --green: #81c784; --green-soft: #1d3320;
+  --code-bg: #232320; --shadow: none;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 14px; align-items: center; }
+.brand { font-weight: 700; white-space: nowrap; }
+.brand span { color: var(--muted); font-weight: 500; }
+nav.toc { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+nav.toc::-webkit-scrollbar { display: none; }
+nav.toc a { color: var(--muted); text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+.theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+main { max-width: 1160px; margin: 0 auto; padding: 0 16px 80px; }
+section { padding: 52px 0 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -.025em; margin: 40px 0 10px; }
+h2 { font-size: 24px; letter-spacing: -.015em; margin: 0 0 16px; }
+.kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 14px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+figure { margin: 0 0 14px; }
+figure.card { padding: 14px 14px 10px; }
+.fig-scroll { overflow-x: auto; }
+.fig-scroll svg { min-width: 720px; }
+figcaption { font-size: 13.5px; color: var(--muted); padding: 8px 4px 2px; border-top: 1px solid var(--border); margin-top: 8px; }
+figcaption b { color: var(--text); font-weight: 600; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+.pill.teal { background: var(--teal-soft); color: var(--teal); }
+.pill.amber { background: var(--amber-soft); color: var(--amber); }
+.pill.red { background: var(--red-soft); color: var(--red); }
+.pill.green { background: var(--green-soft); color: var(--green); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 0; line-height: 1.5; }
+.tok-k { color: var(--accent); } .tok-s { color: var(--teal); } .tok-c { color: var(--muted); font-style: italic; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 18px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.stat b { display: block; font-size: 22px; letter-spacing: -.02em; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+.quote { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 17px; font-weight: 500; margin: 16px 0 0; }
+
+/* svg */
+.diagram { width: 100%; height: auto; display: block; }
+.diagram text { font-family: Inter, system-ui, sans-serif; fill: var(--text); font-size: 13px; }
+.diagram .mono { font-family: "JetBrains Mono", monospace; }
+.diagram .t-muted { fill: var(--muted); }
+.diagram .t-accent { fill: var(--accent); }
+.diagram .t-teal { fill: var(--teal); }
+.diagram .t-amber { fill: var(--amber); }
+.diagram .t-red { fill: var(--red); }
+.diagram .t-green { fill: var(--green); }
+.diagram .t-on { fill: var(--surface); }
+.diagram .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.3; }
+.diagram .box-2 { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.3; }
+.diagram .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.3; }
+.diagram .box-teal { fill: var(--teal-soft); stroke: var(--teal); stroke-width: 1.3; }
+.diagram .box-amber { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 1.3; }
+.diagram .box-green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.3; }
+.diagram .box-red { fill: var(--red-soft); stroke: var(--red); stroke-width: 1.3; }
+.diagram .fill-accent { fill: var(--accent); }
+.diagram .fill-teal { fill: var(--teal); }
+.diagram .fill-muted { fill: var(--surface-2); }
+.diagram .line { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.diagram .line-accent { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.diagram .line-teal { stroke: var(--teal); stroke-width: 1.8; fill: none; }
+.diagram .line-green { stroke: var(--green); stroke-width: 1.8; fill: none; }
+.diagram .line-amber { stroke: var(--amber); stroke-width: 1.8; fill: none; }
+.diagram .line-red { stroke: var(--red); stroke-width: 1.5; fill: none; }
+.diagram .dash { stroke-dasharray: 5 4; }
+.diagram .lane { stroke: var(--border); stroke-width: 1.3; stroke-dasharray: 3 4; }
+.diagram .dashed-box { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 6 5; }
+.mk-muted { fill: var(--muted); } .mk-teal { fill: var(--teal); } .mk-accent { fill: var(--accent); }
+.mk-amber { fill: var(--amber); } .mk-green { fill: var(--green); }
+
+/* app mock */
+.app { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.app-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.app-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.app-bar span { margin-left: 10px; font-size: 12.5px; color: var(--muted); }
+.app-body { display: grid; grid-template-columns: 190px 1fr; min-height: 420px; }
+@media (max-width: 720px) { .app-body { grid-template-columns: 1fr; } .app-side { display: none; } }
+.app-side { border-right: 1px solid var(--border); padding: 12px 8px; }
+.app-side button { display: flex; justify-content: space-between; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.app-side button:hover { background: var(--surface-2); color: var(--text); }
+.app-side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.app-side .badge { background: var(--amber); color: var(--surface); border-radius: 99px; font-size: 11px; padding: 0 7px; font-weight: 700; }
+.app-side .sep { height: 1px; background: var(--border); margin: 8px 6px; }
+.app-main { padding: 16px; min-width: 0; }
+.mock-tabs { display: none; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+@media (max-width: 720px) { .mock-tabs { display: flex; } }
+.tab { border: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.screen[hidden] { display: none; }
+.screen h4 { margin: 0 0 4px; font-size: 17px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.filter { border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); }
+.filter b { color: var(--text); font-weight: 600; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; font-size: 13.5px; }
+.row .meta { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row .right { text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13.5px; margin: 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--text); }
+.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.danger { color: var(--red); }
+.conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.cbar { width: 70px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: inline-block; }
+.cbar i { display: block; height: 100%; background: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.tile .n { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--muted); display: block; }
+.tile.ok { border-left: 4px solid var(--green); }
+.tile.wait { border-left: 4px solid var(--amber); background: var(--amber-soft); }
+.tile.q { border-left: 4px solid var(--accent); }
+footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+</style>
+</head>
+<body>
+<!-- shared arrowheads -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="aM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-muted"/></marker>
+    <marker id="aT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-teal"/></marker>
+    <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-accent"/></marker>
+    <marker id="aY" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-amber"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-green"/></marker>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">Phrone <span>· reasonfrom.com</span></div>
+    <nav class="toc" aria-label="Sections">
+      <a href="#system">System</a>
+      <a href="#order">Build order</a>
+      <a href="#blocks">Blocks</a>
+      <a href="#contracts">Contracts</a>
+      <a href="#flow">A decision</a>
+      <a href="#states">States</a>
+      <a href="#learn">Learning</a>
+      <a href="#gate">Gate</a>
+      <a href="#ui">UI</a>
+      <a href="#ide">IDEs</a>
+      <a href="#products">Products</a>
+      <a href="#compile">Compile</a>
+      <a href="#training">Training</a>
+      <a href="#trust">Trust</a>
+      <a href="#decisions">Decisions</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">◐</button>
+  </div>
+</header>
+
+<main>
+
+<section style="padding-top:0">
+  <h1>Phrone: judgment for everyone else's agents</h1>
+  <p class="lead">Learns how its principal decides, acts when it's sure, asks when it isn't, and records everything in a chain nobody can rewrite.</p>
+  <div class="stat-row">
+    <div class="stat"><b>Phase 0</b><span>foundations · finishing</span></div>
+    <div class="stat"><b>4</b><span>contracts hold it together</span></div>
+    <div class="stat"><b>16</b><span>event kinds in schema v0</span></div>
+    <div class="stat"><b>150 ms</b><span>budget to say act or ask</span></div>
+  </div>
+</section>
+
+<!-- 01 SYSTEM -->
+<section id="system">
+  <div class="kicker">01 · System</div>
+  <h2>Every client goes through one API into one core</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 560" role="img" aria-label="Clients call the API, the API calls the core, the core writes to local storage and optionally anchors externally; the LLM worker sits off the hot path">
+    <text x="20" y="20" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">CLIENTS</text>
+    <rect x="20" y="30" width="220" height="64" rx="12" class="box"/>
+    <text x="130" y="58" text-anchor="middle" font-weight="600" font-size="14">Desktop app</text>
+    <text x="130" y="78" text-anchor="middle" class="t-muted" font-size="12">Tauri · owner</text>
+    <rect x="260" y="30" width="220" height="64" rx="12" class="box-teal"/>
+    <text x="370" y="58" text-anchor="middle" font-weight="600" font-size="14">IDE adapters</text>
+    <text x="370" y="78" text-anchor="middle" class="t-muted" font-size="12">Claude Code · MCP</text>
+    <rect x="500" y="30" width="220" height="64" rx="12" class="box-accent"/>
+    <text x="610" y="58" text-anchor="middle" font-weight="600" font-size="14">Products</text>
+    <text x="610" y="78" text-anchor="middle" class="t-muted" font-size="12">Python / TS SDK</text>
+    <rect x="740" y="30" width="220" height="64" rx="12" class="box"/>
+    <text x="850" y="58" text-anchor="middle" font-weight="600" font-size="14">CLI · Verifier</text>
+    <text x="850" y="78" text-anchor="middle" class="t-muted" font-size="12">audit, import</text>
+
+    <line x1="130" y1="94" x2="130" y2="136" class="line" marker-end="url(#aM)"/>
+    <line x1="370" y1="94" x2="370" y2="136" class="line" marker-end="url(#aM)"/>
+    <line x1="610" y1="94" x2="610" y2="136" class="line" marker-end="url(#aM)"/>
+    <line x1="850" y1="94" x2="850" y2="136" class="line" marker-end="url(#aM)"/>
+    <text x="138" y="120" class="t-muted" font-size="11">token</text>
+    <text x="378" y="120" class="t-muted" font-size="11">token</text>
+    <text x="618" y="120" class="t-muted" font-size="11">token</text>
+    <text x="858" y="120" class="t-muted" font-size="11">token</text>
+
+    <rect x="20" y="138" width="940" height="46" rx="12" class="box-2"/>
+    <text x="490" y="166" text-anchor="middle" font-weight="700" font-size="14">API v0 · typed calls · HTTP+JSON on local socket, or in-process</text>
+
+    <line x1="360" y1="184" x2="360" y2="220" class="line" marker-end="url(#aM)"/>
+
+    <rect x="20" y="222" width="700" height="190" rx="14" class="box"/>
+    <text x="36" y="246" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">CORE · RUST</text>
+    <rect x="40" y="260" width="155" height="130" rx="10" class="box-2"/>
+    <text x="117" y="300" text-anchor="middle" font-weight="600">Trace store</text>
+    <text x="117" y="322" text-anchor="middle" class="t-muted" font-size="12">append-only</text>
+    <text x="117" y="340" text-anchor="middle" class="t-muted" font-size="12">hash chain</text>
+    <rect x="210" y="260" width="155" height="130" rx="10" class="box-2"/>
+    <text x="287" y="300" text-anchor="middle" font-weight="600">Policy engine</text>
+    <text x="287" y="322" text-anchor="middle" class="t-muted" font-size="12">principles</text>
+    <text x="287" y="340" text-anchor="middle" class="t-muted" font-size="12">+ neighbours</text>
+    <rect x="380" y="260" width="155" height="130" rx="10" class="box-amber"/>
+    <text x="457" y="300" text-anchor="middle" font-weight="600">Autonomy gate</text>
+    <text x="457" y="322" text-anchor="middle" class="t-muted" font-size="12">act / notify / ask</text>
+    <text x="457" y="340" text-anchor="middle" class="t-muted" font-size="12">no LLM</text>
+    <rect x="550" y="260" width="155" height="130" rx="10" class="box-2"/>
+    <text x="627" y="300" text-anchor="middle" font-weight="600">Crypto</text>
+    <text x="627" y="322" text-anchor="middle" class="t-muted" font-size="12">sign · encrypt</text>
+    <text x="627" y="340" text-anchor="middle" class="t-muted" font-size="12">key per decision</text>
+    <line x1="195" y1="325" x2="208" y2="325" class="line" marker-end="url(#aM)"/>
+    <line x1="365" y1="325" x2="378" y2="325" class="line" marker-end="url(#aM)"/>
+
+    <rect x="760" y="222" width="200" height="190" rx="14" class="box-accent"/>
+    <text x="860" y="252" text-anchor="middle" class="t-accent" font-size="11" font-weight="600" letter-spacing="1">ENGINE WORKER</text>
+    <text x="860" y="286" text-anchor="middle" class="t-muted" font-size="12">extract principles</text>
+    <text x="860" y="306" text-anchor="middle" class="t-muted" font-size="12">score · calibrate</text>
+    <rect x="780" y="334" width="160" height="56" rx="10" class="box"/>
+    <text x="860" y="358" text-anchor="middle" font-weight="600" font-size="13">your LLM</text>
+    <text x="860" y="376" text-anchor="middle" class="t-muted" font-size="11">cloud or local</text>
+    <path d="M860 222 V200 Q860 184 844 184" class="line-accent dash" marker-end="url(#aA)"/>
+    <text x="868" y="204" class="t-accent" font-size="11">via API</text>
+
+    <line x1="117" y1="412" x2="117" y2="454" class="line" marker-end="url(#aM)"/>
+    <text x="125" y="438" class="t-muted" font-size="11">append</text>
+    <line x1="627" y1="412" x2="627" y2="454" class="line dash" marker-end="url(#aM)"/>
+    <text x="635" y="438" class="t-muted" font-size="11">head hash only</text>
+    <rect x="20" y="456" width="460" height="64" rx="12" class="box"/>
+    <text x="250" y="484" text-anchor="middle" font-weight="600">Local storage</text>
+    <text x="250" y="504" text-anchor="middle" class="t-muted" font-size="12">encrypted events · keys · derived indexes (text, vector, graph)</text>
+    <rect x="500" y="456" width="460" height="64" rx="12" class="box-2"/>
+    <text x="730" y="484" text-anchor="middle" font-weight="600">External anchors (optional)</text>
+    <text x="730" y="504" text-anchor="middle" class="t-muted" font-size="12">Rekor · SCITT · timestamp authority</text>
+  </svg></div>
+  <figcaption>Nothing reaches storage without going through the API. The LLM only runs in the background worker, never on the path that decides <b>act or ask</b>.</figcaption>
+  </figure>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 400" role="img" aria-label="All inputs (hooks, MCP proxy, SDK, miners, owner UI) feed one core and engine; all outputs (verdicts, explanations, compiled artifacts, training datasets, verification) come out of it; you validate mined candidates, engine drafts and compiled files">
+    <text x="30" y="24" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">INPUTS</text>
+    <text x="950" y="24" text-anchor="end" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">OUTPUTS</text>
+    <rect x="30" y="36" width="200" height="44" rx="10" class="box-teal"/><text x="130" y="63" text-anchor="middle" font-weight="600">Claude Code hooks</text>
+    <rect x="30" y="96" width="200" height="44" rx="10" class="box-teal"/><text x="130" y="123" text-anchor="middle" font-weight="600">MCP proxy</text>
+    <rect x="30" y="156" width="200" height="44" rx="10" class="box-accent"/><text x="130" y="183" text-anchor="middle" font-weight="600">Product SDKs</text>
+    <rect x="30" y="216" width="200" height="44" rx="10" class="box-teal"/><text x="130" y="236" text-anchor="middle" font-weight="600">Miners</text><text x="130" y="252" text-anchor="middle" class="t-red" font-size="10.5">candidates · weight 0</text>
+    <rect x="30" y="276" width="200" height="44" rx="10" class="box"/><text x="130" y="303" text-anchor="middle" font-weight="600">Owner UI edits</text>
+    <path d="M230 58 C300 58 300 150 368 150" class="line"/>
+    <path d="M230 118 C300 118 300 165 368 165" class="line"/>
+    <path d="M230 178 L368 180" class="line"/>
+    <path d="M230 238 C300 238 300 195 368 195" class="line dash"/>
+    <path d="M230 298 C300 298 300 210 368 210" class="line" marker-end="url(#aM)"/>
+
+    <rect x="370" y="80" width="240" height="200" rx="16" class="box-green" stroke-width="2.4"/>
+    <text x="490" y="112" text-anchor="middle" font-weight="700" font-size="15">One core + engine</text>
+    <rect x="390" y="126" width="200" height="30" rx="8" class="box"/><text x="490" y="146" text-anchor="middle" font-size="12">one validator · one chain</text>
+    <rect x="390" y="164" width="200" height="30" rx="8" class="box-accent"/><text x="490" y="184" text-anchor="middle" font-size="12">one set of principles</text>
+    <rect x="390" y="202" width="200" height="30" rx="8" class="box-amber"/><text x="490" y="222" text-anchor="middle" font-size="12">one autonomy gate</text>
+    <text x="490" y="262" text-anchor="middle" class="t-muted" font-size="11">engine worker runs the batch jobs</text>
+
+    <rect x="390" y="330" width="200" height="50" rx="12" class="box-amber" stroke-width="2"/>
+    <text x="490" y="352" text-anchor="middle" font-weight="700" class="t-amber" font-size="13">You validate</text>
+    <text x="490" y="369" text-anchor="middle" class="t-muted" font-size="11">candidates · drafts · diffs</text>
+    <line x1="490" y1="330" x2="490" y2="282" class="line-amber" marker-end="url(#aY)"/>
+
+    <path d="M612 150 C680 150 680 58 748 58" class="line" marker-end="url(#aM)"/>
+    <path d="M612 165 C680 165 680 118 748 118" class="line" marker-end="url(#aM)"/>
+    <path d="M612 180 L748 178" class="line dash" marker-end="url(#aM)"/>
+    <path d="M612 195 C680 195 680 238 748 238" class="line dash" marker-end="url(#aM)"/>
+    <path d="M612 210 C680 210 680 298 748 298" class="line" marker-end="url(#aM)"/>
+    <rect x="750" y="36" width="200" height="44" rx="10" class="box-amber"/><text x="850" y="56" text-anchor="middle" font-weight="600">decide(): act / ask</text><text x="850" y="72" text-anchor="middle" class="t-muted" font-size="10.5">≤150 ms</text>
+    <rect x="750" y="96" width="200" height="44" rx="10" class="box"/><text x="850" y="123" text-anchor="middle" font-weight="600">Explanations · feed</text>
+    <rect x="750" y="156" width="200" height="44" rx="10" class="box-accent"/><text x="850" y="176" text-anchor="middle" font-weight="600">Compiled artifacts</text><text x="850" y="192" text-anchor="middle" class="t-muted" font-size="10.5">skills · steering · rules</text>
+    <rect x="750" y="216" width="200" height="44" rx="10" class="box-green"/><text x="850" y="243" text-anchor="middle" font-weight="600">Training datasets</text>
+    <rect x="750" y="276" width="200" height="44" rx="10" class="box"/><text x="850" y="303" text-anchor="middle" font-weight="600">Verify · export</text>
+
+    <line x1="30" y1="360" x2="70" y2="360" class="line"/><text x="78" y="364" class="t-muted" font-size="11">live (milliseconds)</text>
+    <line x1="30" y1="384" x2="70" y2="384" class="line dash"/><text x="78" y="388" class="t-muted" font-size="11">batch job (background)</text>
+  </svg></div>
+  <figcaption><b>How the features fit:</b> mining, compiling and training aren't separate products. They're new inputs and outputs of the same engine, governed by the same validator, principles and gate.</figcaption>
+  </figure>
+</section>
+
+<!-- 02 BUILD ORDER -->
+<section id="order">
+  <div class="kicker">02 · Build order</div>
+  <h2>Contracts → capture → predict → act → harden → open</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 300" role="img" aria-label="Roadmap: six phases in sequence, Phase 0 nearly done">
+    <line x1="237" y1="12" x2="237" y2="296" class="line-accent dash"/>
+    <text x="243" y="14" class="t-accent" font-size="11" font-weight="700">NOW</text>
+    <!-- P0 -->
+    <text x="20" y="38" font-weight="600" font-size="13">0 · Foundations</text>
+    <rect x="160" y="22" width="90" height="24" rx="6" class="box-accent"/>
+    <rect x="160" y="22" width="77" height="24" rx="6" class="fill-accent"/>
+    <text x="168" y="39" class="t-on" font-size="11.5" font-weight="600">contracts</text>
+    <text x="160" y="62" class="t-muted" font-size="11.5">◆ contracts frozen</text>
+    <!-- P1 -->
+    <text x="20" y="84" font-weight="600" font-size="13">1 · Dogfood</text>
+    <rect x="250" y="68" width="180" height="24" rx="6" class="box-2"/>
+    <text x="260" y="85" font-size="11.5">record · mine docs</text>
+    <text x="250" y="108" class="t-muted" font-size="11.5">◆ 3 weeks of real data · verify ✓</text>
+    <!-- P2 -->
+    <text x="20" y="130" font-weight="600" font-size="13">2 · Engine v0</text>
+    <rect x="430" y="114" width="180" height="24" rx="6" class="box-2"/>
+    <text x="440" y="131" font-size="11.5">predict · compile rules</text>
+    <text x="430" y="154" class="t-muted" font-size="11.5">◆ beats baseline · calibrated</text>
+    <!-- P3 -->
+    <text x="20" y="176" font-weight="600" font-size="13">3 · Autonomy</text>
+    <rect x="610" y="160" width="135" height="24" rx="6" class="box-2"/>
+    <text x="620" y="177" font-size="11.5">earn the right to act</text>
+    <text x="610" y="200" class="t-muted" font-size="11.5">◆ one category acting safely</text>
+    <!-- P4 -->
+    <text x="20" y="222" font-weight="600" font-size="13">4 · Hardening</text>
+    <rect x="705" y="206" width="135" height="24" rx="6" class="box-2"/>
+    <text x="715" y="223" font-size="11.5">harden · datasets</text>
+    <text x="705" y="246" class="t-muted" font-size="11.5">◆ guarantees real</text>
+    <!-- P5 -->
+    <text x="20" y="268" font-weight="600" font-size="13">5 · Public</text>
+    <rect x="840" y="252" width="125" height="24" rx="6" class="box-2"/>
+    <text x="850" y="269" font-size="11.5">open · live MCP</text>
+    <text x="840" y="292" class="t-muted" font-size="11.5">◆ first embedder</text>
+  </svg></div>
+  <figcaption>Each phase earns the next. The engine doesn't act until its shadow predictions have been scored against your real decisions.</figcaption>
+  </figure>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 196" role="img" aria-label="Critical path: schema, API, JSON schema, core library, daemon, hook, UI, dogfood">
+    <text x="610" y="14" text-anchor="middle" class="t-accent" font-size="11" font-weight="700">YOU ARE HERE</text>
+    <rect x="30" y="22" width="200" height="50" rx="10" class="box-green"/><text x="130" y="52" text-anchor="middle" font-weight="600">Schema v0 ✓</text>
+    <rect x="270" y="22" width="200" height="50" rx="10" class="box-green"/><text x="370" y="52" text-anchor="middle" font-weight="600">API v0 sketch ✓</text>
+    <rect x="510" y="22" width="200" height="50" rx="10" class="box-accent" stroke-width="2.5"/><text x="610" y="52" text-anchor="middle" font-weight="700" class="t-accent">JSON Schema + op catalog</text>
+    <rect x="750" y="22" width="200" height="50" rx="10" class="box"/><text x="850" y="52" text-anchor="middle" font-weight="600">Core library</text>
+    <rect x="750" y="124" width="200" height="50" rx="10" class="box"/><text x="850" y="154" text-anchor="middle" font-weight="600">Daemon + SDKs</text>
+    <rect x="510" y="124" width="200" height="50" rx="10" class="box-teal"/><text x="610" y="154" text-anchor="middle" font-weight="600">Hook + docs miner</text>
+    <rect x="270" y="124" width="200" height="50" rx="10" class="box"/><text x="370" y="154" text-anchor="middle" font-weight="600">Feed + review UI</text>
+    <rect x="30" y="124" width="200" height="50" rx="10" class="box-amber"/><text x="130" y="154" text-anchor="middle" font-weight="600">Dogfood 3 weeks</text>
+    <line x1="230" y1="47" x2="268" y2="47" class="line" marker-end="url(#aM)"/>
+    <line x1="470" y1="47" x2="508" y2="47" class="line" marker-end="url(#aM)"/>
+    <line x1="710" y1="47" x2="748" y2="47" class="line" marker-end="url(#aM)"/>
+    <line x1="850" y1="72" x2="850" y2="122" class="line" marker-end="url(#aM)"/>
+    <line x1="750" y1="149" x2="712" y2="149" class="line" marker-end="url(#aM)"/>
+    <line x1="510" y1="149" x2="472" y2="149" class="line" marker-end="url(#aM)"/>
+    <line x1="270" y1="149" x2="232" y2="149" class="line" marker-end="url(#aM)"/>
+  </svg></div>
+  <figcaption>The shortest route to a working loop: eight steps from schema to three weeks of your own decisions in the chain.</figcaption>
+  </figure>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 538" role="img" aria-label="Build matrix: what each component gains in each phase, from contracts in Phase 0 to embedders in Phase 5">
+    <rect x="176" y="8" width="133" height="522" rx="10" class="box-accent" style="opacity:.35"/>
+    <text x="242" y="34" text-anchor="middle" class="t-accent" font-size="11.5" font-weight="700">P0 · now</text>
+    <text x="375" y="34" text-anchor="middle" class="t-muted" font-size="11.5" font-weight="700">P1 · dogfood</text>
+    <text x="508" y="34" text-anchor="middle" class="t-muted" font-size="11.5" font-weight="700">P2 · engine</text>
+    <text x="641" y="34" text-anchor="middle" class="t-muted" font-size="11.5" font-weight="700">P3 · autonomy</text>
+    <text x="774" y="34" text-anchor="middle" class="t-muted" font-size="11.5" font-weight="700">P4 · harden</text>
+    <text x="907" y="34" text-anchor="middle" class="t-muted" font-size="11.5" font-weight="700">P5 · public</text>
+    <line x1="20" y1="51" x2="970" y2="51" class="lane"/>
+    <text x="20" y="77" font-weight="600" font-size="12.5">Contracts</text>
+    <line x1="305" y1="72" x2="843" y2="72" class="line dash" marker-end="url(#aM)"/>
+    <rect x="180" y="56" width="125" height="32" rx="8" class="box-green"/><text x="242" y="76" text-anchor="middle" font-size="11">schema · API · ops</text>
+    <rect x="845" y="56" width="125" height="32" rx="8" class="box-green"/><text x="907" y="76" text-anchor="middle" font-size="11">spec published</text>
+    <line x1="20" y1="93" x2="970" y2="93" class="lane"/>
+    <text x="20" y="119" font-weight="600" font-size="12.5">Core: store, chain</text>
+    <line x1="438" y1="114" x2="710" y2="114" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="98" width="125" height="32" rx="8" class="box-green"/><text x="375" y="118" text-anchor="middle" font-size="11">store · chain · keys</text>
+    <rect x="712" y="98" width="125" height="32" rx="8" class="box-green"/><text x="774" y="118" text-anchor="middle" font-size="11">anchor · forget</text>
+    <line x1="20" y1="135" x2="970" y2="135" class="lane"/>
+    <text x="20" y="161" font-weight="600" font-size="12.5">Daemon + SDKs</text>
+    <rect x="313" y="140" width="125" height="32" rx="8" class="box-green"/><text x="375" y="160" text-anchor="middle" font-size="11">daemon + SDKs</text>
+    <line x1="20" y1="177" x2="970" y2="177" class="lane"/>
+    <text x="20" y="203" font-weight="600" font-size="12.5">Capture adapters</text>
+    <line x1="438" y1="198" x2="843" y2="198" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="182" width="125" height="32" rx="8" class="box-teal"/><text x="375" y="202" text-anchor="middle" font-size="11">Claude Code hook</text>
+    <rect x="845" y="182" width="125" height="32" rx="8" class="box-teal"/><text x="907" y="202" text-anchor="middle" font-size="11">MCP proxy</text>
+    <line x1="20" y1="219" x2="970" y2="219" class="lane"/>
+    <text x="20" y="245" font-weight="600" font-size="12.5">Miners</text>
+    <line x1="438" y1="240" x2="444" y2="240" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="224" width="125" height="32" rx="8" class="box-teal"/><text x="375" y="244" text-anchor="middle" font-size="11">docs · ADRs · rules</text>
+    <rect x="446" y="224" width="125" height="32" rx="8" class="box-teal"/><text x="508" y="244" text-anchor="middle" font-size="11">git · PR reviews</text>
+    <line x1="20" y1="261" x2="970" y2="261" class="lane"/>
+    <text x="20" y="287" font-weight="600" font-size="12.5">Engine worker</text>
+    <line x1="438" y1="282" x2="444" y2="282" class="line dash" marker-end="url(#aM)"/>
+    <line x1="571" y1="282" x2="577" y2="282" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="266" width="125" height="32" rx="8" class="box-accent"/><text x="375" y="286" text-anchor="middle" font-size="11">job queue</text>
+    <rect x="446" y="266" width="125" height="32" rx="8" class="box-accent"/><text x="508" y="286" text-anchor="middle" font-size="11">extract · score</text>
+    <rect x="579" y="266" width="125" height="32" rx="8" class="box-accent"/><text x="641" y="286" text-anchor="middle" font-size="11">learn overrides</text>
+    <line x1="20" y1="303" x2="970" y2="303" class="lane"/>
+    <text x="20" y="329" font-weight="600" font-size="12.5">Autonomy gate</text>
+    <line x1="438" y1="324" x2="577" y2="324" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="308" width="125" height="32" rx="8" class="box-amber"/><text x="375" y="328" text-anchor="middle" font-size="11">observer only</text>
+    <rect x="579" y="308" width="125" height="32" rx="8" class="box-amber"/><text x="641" y="328" text-anchor="middle" font-size="11">act / ask levels</text>
+    <line x1="20" y1="345" x2="970" y2="345" class="lane"/>
+    <text x="20" y="371" font-weight="600" font-size="12.5">Compilers</text>
+    <line x1="571" y1="366" x2="577" y2="366" class="line dash" marker-end="url(#aM)"/>
+    <line x1="704" y1="366" x2="843" y2="366" class="line dash" marker-end="url(#aM)"/>
+    <rect x="446" y="350" width="125" height="32" rx="8" class="box-teal"/><text x="508" y="370" text-anchor="middle" font-size="11">4 rule targets</text>
+    <rect x="579" y="350" width="125" height="32" rx="8" class="box-teal"/><text x="641" y="370" text-anchor="middle" font-size="11">skills · perms</text>
+    <rect x="845" y="350" width="125" height="32" rx="8" class="box-teal"/><text x="907" y="370" text-anchor="middle" font-size="11">live MCP</text>
+    <line x1="20" y1="387" x2="970" y2="387" class="lane"/>
+    <text x="20" y="413" font-weight="600" font-size="12.5">Training</text>
+    <line x1="837" y1="408" x2="843" y2="408" class="line dash" marker-end="url(#aM)"/>
+    <rect x="712" y="392" width="125" height="32" rx="8" class="box-accent"/><text x="774" y="412" text-anchor="middle" font-size="11">dataset export</text>
+    <rect x="845" y="392" width="125" height="32" rx="8" class="box-accent"/><text x="907" y="412" text-anchor="middle" font-size="11">model plugin</text>
+    <line x1="20" y1="429" x2="970" y2="429" class="lane"/>
+    <text x="20" y="455" font-weight="600" font-size="12.5">Desktop UI</text>
+    <line x1="438" y1="450" x2="444" y2="450" class="line dash" marker-end="url(#aM)"/>
+    <line x1="571" y1="450" x2="577" y2="450" class="line dash" marker-end="url(#aM)"/>
+    <line x1="704" y1="450" x2="710" y2="450" class="line dash" marker-end="url(#aM)"/>
+    <rect x="313" y="434" width="125" height="32" rx="8" class="box"/><text x="375" y="454" text-anchor="middle" font-size="11">feed · review</text>
+    <rect x="446" y="434" width="125" height="32" rx="8" class="box"/><text x="508" y="454" text-anchor="middle" font-size="11">principles</text>
+    <rect x="579" y="434" width="125" height="32" rx="8" class="box"/><text x="641" y="454" text-anchor="middle" font-size="11">autonomy · explain</text>
+    <rect x="712" y="434" width="125" height="32" rx="8" class="box"/><text x="774" y="454" text-anchor="middle" font-size="11">settings · health</text>
+    <line x1="20" y1="471" x2="970" y2="471" class="lane"/>
+    <text x="20" y="497" font-weight="600" font-size="12.5">Embedders</text>
+    <rect x="845" y="476" width="125" height="32" rx="8" class="box-accent"/><text x="907" y="496" text-anchor="middle" font-size="11">first embedder</text>
+  </svg></div>
+  <figcaption><b>Who gets built when.</b> Each row is a component; arrows show it growing across phases. Phase 1 is wide on purpose: capture, the docs miner and the review screen together give dogfooding real data from day one.</figcaption>
+  </figure>
+</section>
+
+<!-- 03 BLOCKS -->
+<section id="blocks">
+  <div class="kicker">03 · Building blocks</div>
+  <h2>The closer to the centre, the longer it must last</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 470" role="img" aria-label="Concentric rings: core format and store at centre, then API, UI and gate, then intelligence, then adapters on the outside">
+    <circle cx="240" cy="235" r="222" class="box-teal"/>
+    <circle cx="240" cy="235" r="172" class="box-accent"/>
+    <circle cx="240" cy="235" r="122" class="box-amber"/>
+    <circle cx="240" cy="235" r="70" class="box-green"/>
+    <text x="240" y="222" text-anchor="middle" font-weight="700" font-size="13">Record format</text>
+    <text x="240" y="240" text-anchor="middle" font-size="12">Trace store</text>
+    <text x="240" y="257" text-anchor="middle" font-size="12">Crypto</text>
+    <text x="192" y="156" text-anchor="middle" font-weight="600" font-size="12.5">API v0</text>
+    <text x="290" y="156" text-anchor="middle" font-weight="600" font-size="12.5">Owner UI</text>
+    <text x="240" y="335" text-anchor="middle" font-weight="600" font-size="12.5">Autonomy gate</text>
+    <text x="240" y="88" text-anchor="middle" font-weight="600" font-size="12.5">Policy engine</text>
+    <text x="146" y="350" text-anchor="middle" font-weight="600" font-size="12.5">Worker</text>
+    <text x="334" y="350" text-anchor="middle" font-weight="600" font-size="12.5">your LLM</text>
+    <text x="240" y="38" text-anchor="middle" font-weight="600" font-size="12.5">Hooks · MCP proxy</text>
+    <text x="142" y="406" text-anchor="middle" font-weight="600" font-size="12.5">Miners</text>
+    <text x="338" y="406" text-anchor="middle" font-weight="600" font-size="12.5">Compilers</text>
+
+    <!-- legend with lifetime bars -->
+    <text x="520" y="70" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">EXPECTED LIFETIME</text>
+    <rect x="520" y="90" width="18" height="18" rx="4" class="box-green"/>
+    <text x="548" y="104" font-weight="600">Core</text>
+    <rect x="660" y="94" width="300" height="10" rx="5" class="fill-teal" style="fill:var(--green)"/>
+    <text x="548" y="124" class="t-muted" font-size="12">forever · v0 must replay in 2035</text>
+
+    <rect x="520" y="160" width="18" height="18" rx="4" class="box-amber"/>
+    <text x="548" y="174" font-weight="600">The moat</text>
+    <rect x="660" y="164" width="240" height="10" rx="5" style="fill:var(--amber)"/>
+    <text x="548" y="194" class="t-muted" font-size="12">years · most engineering care</text>
+
+    <rect x="520" y="230" width="18" height="18" rx="4" class="box-accent"/>
+    <text x="548" y="244" font-weight="600">Intelligence</text>
+    <rect x="660" y="234" width="120" height="10" rx="5" class="fill-accent"/>
+    <text x="548" y="264" class="t-muted" font-size="12">swap when techniques improve</text>
+
+    <rect x="520" y="300" width="18" height="18" rx="4" class="box-teal"/>
+    <text x="548" y="314" font-weight="600">Adapters</text>
+    <rect x="660" y="304" width="50" height="10" rx="5" class="fill-teal"/>
+    <text x="548" y="334" class="t-muted" font-size="12">hooks · miners · compilers · rewrite yearly</text>
+
+    <line x1="660" y1="372" x2="960" y2="372" class="line"/>
+    <text x="660" y="392" class="t-muted" font-size="11">1 yr</text>
+    <text x="960" y="392" class="t-muted" font-size="11" text-anchor="end">10 yr+</text>
+  </svg></div>
+  <figcaption>Durability rule: <b>format, verification and UI</b> are the moat. The intelligence is thin and swappable. Adapters are disposable.</figcaption>
+  </figure>
+</section>
+
+<!-- 04 CONTRACTS -->
+<section id="contracts">
+  <div class="kicker">04 · Contracts</div>
+  <h2>Four contracts: the event, the chain, the token, the verdict</h2>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 240" role="img" aria-label="Three events linked by hash: each event's prev field holds the digest of the one before">
+    <g>
+      <rect x="30" y="20" width="270" height="200" rx="10" class="box"/>
+      <rect x="30" y="20" width="270" height="36" rx="10" class="box-teal"/>
+      <text x="44" y="43" class="mono" font-size="12" font-weight="600">decision_point.opened</text>
+      <text x="44" y="80" class="t-muted" font-size="12">principal</text><text x="130" y="80" class="mono" font-size="12">prn_arun</text>
+      <text x="44" y="102" class="t-muted" font-size="12">observer</text><text x="130" y="102" class="mono" font-size="12">claude-code</text>
+      <text x="44" y="124" class="t-muted" font-size="12">provenance</text><text x="130" y="124" class="mono t-teal" font-size="12">human_observed</text>
+      <rect x="44" y="138" width="242" height="34" rx="6" class="box-2 dash"/>
+      <text x="165" y="160" text-anchor="middle" class="t-muted" font-size="12">payload · encrypted · own key</text>
+      <text x="44" y="202" class="t-muted" font-size="11.5">prev</text><text x="76" y="202" class="mono" font-size="11.5">3c07…</text>
+      <text x="286" y="202" text-anchor="end" class="mono t-accent" font-size="11.5">sha a41b…</text>
+    </g>
+    <g>
+      <rect x="355" y="20" width="270" height="200" rx="10" class="box"/>
+      <rect x="355" y="20" width="270" height="36" rx="10" class="box-accent"/>
+      <text x="369" y="43" class="mono" font-size="12" font-weight="600">prediction.created</text>
+      <text x="369" y="80" class="t-muted" font-size="12">principal</text><text x="455" y="80" class="mono" font-size="12">prn_arun</text>
+      <text x="369" y="102" class="t-muted" font-size="12">observer</text><text x="455" y="102" class="mono" font-size="12">phrone-engine</text>
+      <text x="369" y="124" class="t-muted" font-size="12">provenance</text><text x="455" y="124" class="mono t-accent" font-size="12">engine</text>
+      <rect x="369" y="138" width="242" height="34" rx="6" class="box-2 dash"/>
+      <text x="490" y="160" text-anchor="middle" class="t-muted" font-size="12">allow 0.86 · why · model</text>
+      <text x="369" y="202" class="t-muted" font-size="11.5">prev</text><text x="401" y="202" class="mono t-accent" font-size="11.5">a41b…</text>
+      <text x="611" y="202" text-anchor="end" class="mono t-accent" font-size="11.5">sha 9f2c…</text>
+    </g>
+    <g>
+      <rect x="680" y="20" width="270" height="200" rx="10" class="box"/>
+      <rect x="680" y="20" width="270" height="36" rx="10" class="box-teal"/>
+      <text x="694" y="43" class="mono" font-size="12" font-weight="600">decision_point.resolved</text>
+      <text x="694" y="80" class="t-muted" font-size="12">principal</text><text x="780" y="80" class="mono" font-size="12">prn_arun</text>
+      <text x="694" y="102" class="t-muted" font-size="12">observer</text><text x="780" y="102" class="mono" font-size="12">claude-code</text>
+      <text x="694" y="124" class="t-muted" font-size="12">provenance</text><text x="780" y="124" class="mono t-teal" font-size="12">human_observed</text>
+      <rect x="694" y="138" width="242" height="34" rx="6" class="box-2 dash"/>
+      <text x="815" y="160" text-anchor="middle" class="t-muted" font-size="12">choice: allow · you</text>
+      <text x="694" y="202" class="t-muted" font-size="11.5">prev</text><text x="726" y="202" class="mono t-accent" font-size="11.5">9f2c…</text>
+      <text x="936" y="202" text-anchor="end" class="mono" font-size="11.5">sha e81d…</text>
+    </g>
+    <line x1="355" y1="198" x2="302" y2="198" class="line-accent" marker-end="url(#aA)"/>
+    <line x1="680" y1="198" x2="627" y2="198" class="line-accent" marker-end="url(#aA)"/>
+  </svg></div>
+  <figcaption><b>Contracts 1 + 2, the event and the chain.</b> Each event stores the hash of the one before it (<code>prev</code>), so changing anything in the past breaks every later link. Content is encrypted with its own key; the hashes stay readable.</figcaption>
+  </figure>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 310" role="img" aria-label="Token roles map to the provenance they may write, and provenance maps to evidence weight">
+    <text x="30" y="22" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">TOKEN ROLE</text>
+    <text x="600" y="22" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">MAY WRITE</text>
+    <text x="790" y="22" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">EVIDENCE WEIGHT</text>
+
+    <rect x="30" y="50" width="190" height="40" rx="10" class="box-green"/><text x="125" y="75" text-anchor="middle" font-weight="600">owner_ui</text>
+    <rect x="30" y="115" width="190" height="40" rx="10" class="box-teal"/><text x="125" y="140" text-anchor="middle" font-weight="600">adapter</text>
+    <rect x="30" y="180" width="190" height="40" rx="10" class="box-accent"/><text x="125" y="205" text-anchor="middle" font-weight="600">embedder</text>
+    <rect x="30" y="245" width="190" height="40" rx="10" class="box-2"/><text x="125" y="270" text-anchor="middle" font-weight="600">engine_worker</text>
+
+    <path d="M220 70 C410 70 410 60 600 60" class="line-green"/>
+    <path d="M220 70 C410 70 410 105 600 105" class="line-green"/>
+    <path d="M220 135 C410 135 410 150 600 150" class="line-teal"/>
+    <path d="M220 135 C410 135 410 195 600 195" class="line-teal"/>
+    <path d="M220 135 C410 135 410 240 600 240" class="line-teal"/>
+    <path d="M220 200 C410 200 410 150 600 150" class="line-accent"/>
+    <path d="M220 200 C410 200 410 195 600 195" class="line-accent"/>
+    <path d="M220 200 C410 200 410 60 600 60" class="line-accent dash"/>
+    <text x="228" y="232" class="t-accent" font-size="11">dashed = attested UI only</text>
+    <path d="M220 265 C410 265 410 285 600 285" class="line"/>
+
+    <rect x="600" y="44" width="170" height="32" rx="8" class="box"/><text x="614" y="65" class="mono" font-size="12">human_explicit</text>
+    <rect x="600" y="89" width="170" height="32" rx="8" class="box"/><text x="614" y="110" class="mono" font-size="12">backfill</text>
+    <rect x="600" y="134" width="170" height="32" rx="8" class="box"/><text x="614" y="155" class="mono" font-size="12">human_observed</text>
+    <rect x="600" y="179" width="170" height="32" rx="8" class="box"/><text x="614" y="200" class="mono" font-size="12">human_inferred</text>
+    <rect x="600" y="224" width="170" height="32" rx="8" class="box"/><text x="614" y="245" class="mono" font-size="12">platform</text>
+    <rect x="600" y="269" width="170" height="32" rx="8" class="box"/><text x="614" y="290" class="mono" font-size="12">engine</text>
+
+    <rect x="790" y="54" width="140" height="12" rx="6" style="fill:var(--green)"/><text x="936" y="65" font-size="12">1.0</text>
+    <rect x="790" y="99" width="70" height="12" rx="6" style="fill:var(--green)"/><rect x="860" y="99" width="35" height="12" rx="6" style="fill:var(--green);opacity:.45"/><text x="901" y="110" font-size="12">1 / 0.5</text>
+    <rect x="790" y="144" width="140" height="12" rx="6" style="fill:var(--green)"/><text x="936" y="155" font-size="12">1.0</text>
+    <rect x="790" y="189" width="70" height="12" rx="6" style="fill:var(--amber)"/><text x="866" y="200" font-size="12">0.5</text>
+    <text x="790" y="245" class="t-red" font-size="12">0 · never evidence</text>
+    <text x="790" y="290" class="t-red" font-size="12">0 · never evidence</text>
+  </svg></div>
+  <figcaption><b>Contract 3, the token.</b> The token, not the client, sets how much a write is trusted. An adapter physically can't claim you clicked something, and the engine can't learn from its own guesses.</figcaption>
+  </figure>
+
+  <div class="grid g2">
+    <figure class="card" style="margin:0">
+<pre><span class="tok-c">// Contract 4: decide() → verdict</span>
+{
+  <span class="tok-k">"verdict"</span>: <span class="tok-s">"act"</span> | <span class="tok-s">"act_notify"</span> | <span class="tok-s">"ask"</span> | <span class="tok-s">"observe"</span>,
+  <span class="tok-k">"option_id"</span>: <span class="tok-s">"allow"</span>,
+  <span class="tok-k">"surface_response"</span>: { <span class="tok-c">/* ready for the hook */</span> },
+  <span class="tok-k">"reason"</span>: <span class="tok-s">"prn_… acc 0.92 n=11"</span>,
+  <span class="tok-k">"abstain_reason"</span>: <span class="tok-s">"timeout"</span> | <span class="tok-s">"no_consensus"</span> | …
+}</pre>
+      <figcaption><b>Contract 4, the verdict.</b> One answer every surface can use.</figcaption>
+    </figure>
+    <figure class="card" style="margin:0">
+<pre><span class="tok-c">// API v0 groups</span>
+decisions   open · resolve · outcome · query
+            amend · exclude · retract · forget
+hot path    predict · decide
+principles  list · accept · edit · merge · split
+autonomy    get · set
+trust       verify · export · import · anchor
+system      health · tokens · stream (SSE)</pre>
+      <figcaption>Writes become events; reads replay the chain. Minimum embedder: <b>4 calls</b>.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 05 FLOW -->
+<section id="flow">
+  <div class="kicker">05 · Life of a decision</div>
+  <h2>One Claude Code permission prompt, end to end</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 960 560" role="img" aria-label="Sequence: Claude Code calls the hook, the hook asks Phrone, Phrone says ask, you approve, the hook reports the result back">
+    <rect x="40" y="14" width="150" height="40" rx="10" class="box"/><text x="115" y="39" text-anchor="middle" font-weight="600">You</text>
+    <rect x="270" y="14" width="150" height="40" rx="10" class="box"/><text x="345" y="39" text-anchor="middle" font-weight="600">Claude Code</text>
+    <rect x="500" y="14" width="150" height="40" rx="10" class="box-teal"/><text x="575" y="39" text-anchor="middle" font-weight="600">phrone-hook</text>
+    <rect x="730" y="14" width="190" height="40" rx="10" class="box-accent"/><text x="825" y="39" text-anchor="middle" font-weight="600">Phrone core</text>
+    <line x1="115" y1="54" x2="115" y2="550" class="lane"/>
+    <line x1="345" y1="54" x2="345" y2="550" class="lane"/>
+    <line x1="575" y1="54" x2="575" y2="550" class="lane"/>
+    <line x1="825" y1="54" x2="825" y2="550" class="lane"/>
+
+    <line x1="345" y1="90" x2="571" y2="90" class="line" marker-end="url(#aM)"/>
+    <text x="458" y="82" text-anchor="middle" font-size="12.5">① PreToolUse: npm test</text>
+    <line x1="575" y1="126" x2="821" y2="126" class="line-teal" marker-end="url(#aT)"/>
+    <text x="700" y="118" text-anchor="middle" font-size="12.5">② decide</text>
+    <rect x="745" y="142" width="160" height="70" rx="8" class="box-2"/>
+    <text x="825" y="164" text-anchor="middle" font-size="12" font-weight="600">③ ≤150 ms</text>
+    <text x="825" y="182" text-anchor="middle" class="t-muted" font-size="11.5">predict → gate</text>
+    <text x="825" y="199" text-anchor="middle" class="t-muted" font-size="11.5">write prediction</text>
+    <line x1="821" y1="236" x2="579" y2="236" class="line-teal" marker-end="url(#aT)"/>
+    <text x="700" y="228" text-anchor="middle" font-size="12.5">④ ask</text>
+    <line x1="575" y1="272" x2="349" y2="272" class="line dash" marker-end="url(#aM)"/>
+    <text x="462" y="264" text-anchor="middle" class="t-muted" font-size="12.5">⑤ (silent)</text>
+    <line x1="345" y1="308" x2="119" y2="308" class="line" marker-end="url(#aM)"/>
+    <text x="232" y="300" text-anchor="middle" font-size="12.5">⑥ normal prompt</text>
+    <line x1="115" y1="344" x2="341" y2="344" class="line" marker-end="url(#aM)"/>
+    <text x="228" y="336" text-anchor="middle" font-size="12.5">⑦ Allow</text>
+    <line x1="345" y1="380" x2="571" y2="380" class="line" marker-end="url(#aM)"/>
+    <text x="458" y="372" text-anchor="middle" font-size="12.5">⑧ PostToolUse</text>
+    <line x1="575" y1="416" x2="821" y2="416" class="line-teal" marker-end="url(#aT)"/>
+    <text x="700" y="408" text-anchor="middle" font-size="12.5">⑨ resolve: allow (you)</text>
+    <line x1="575" y1="452" x2="821" y2="452" class="line-teal" marker-end="url(#aT)"/>
+    <text x="700" y="444" text-anchor="middle" font-size="12.5">⑩ outcome: success</text>
+    <rect x="745" y="472" width="160" height="56" rx="8" class="box-accent"/>
+    <text x="825" y="496" text-anchor="middle" font-size="12" font-weight="600">⑪ later: re-score</text>
+    <text x="825" y="514" text-anchor="middle" class="t-muted" font-size="11.5">principles · calibration</text>
+
+    <rect x="30" y="410" width="250" height="118" rx="10" class="box-amber"/>
+    <text x="155" y="434" text-anchor="middle" font-weight="700" class="t-amber" font-size="12.5">When allowed to act (Phase 3)</text>
+    <text x="155" y="458" text-anchor="middle" class="t-muted" font-size="12">④ act → hook returns allow</text>
+    <text x="155" y="478" text-anchor="middle" class="t-muted" font-size="12">⑥ ⑦ skipped · you get notified</text>
+    <text x="155" y="508" text-anchor="middle" class="t-muted" font-size="12">no ⑧ by turn end → weak deny</text>
+  </svg></div>
+  <figcaption>In Phase 1 the verdict is always <b>ask</b>, so nothing changes for you; Phrone just watches what you chose.</figcaption>
+  </figure>
+</section>
+
+<!-- 06 STATES -->
+<section id="states">
+  <div class="kicker">06 · State machines</div>
+  <h2>What a decision and a principle move through</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 290" role="img" aria-label="Decision point states: opened, predicted, then acted or resolved by you, then outcome; owner edits are appended at any time">
+    <rect x="30" y="60" width="140" height="44" rx="22" class="box"/><text x="100" y="87" text-anchor="middle" font-weight="600">opened</text>
+    <rect x="230" y="60" width="150" height="44" rx="22" class="box-accent"/><text x="305" y="87" text-anchor="middle" font-weight="600">predicted</text>
+    <rect x="450" y="20" width="170" height="44" rx="22" class="box-accent"/><text x="535" y="47" text-anchor="middle" font-weight="600">engine acted</text>
+    <rect x="450" y="100" width="170" height="44" rx="22" class="box-teal"/><text x="535" y="127" text-anchor="middle" font-weight="600">you resolved</text>
+    <rect x="700" y="60" width="170" height="44" rx="22" class="box-green"/><text x="785" y="87" text-anchor="middle" font-weight="600">outcome seen</text>
+    <line x1="170" y1="82" x2="228" y2="82" class="line" marker-end="url(#aM)"/>
+    <text x="199" y="74" text-anchor="middle" class="t-muted" font-size="11">decide</text>
+    <path d="M380 82 C415 82 415 42 448 42" class="line-accent" marker-end="url(#aA)"/>
+    <text x="408" y="40" text-anchor="middle" class="t-accent" font-size="11">act</text>
+    <path d="M380 82 C415 82 415 122 448 122" class="line-teal" marker-end="url(#aT)"/>
+    <text x="408" y="136" text-anchor="middle" class="t-teal" font-size="11">ask</text>
+    <path d="M620 42 C660 42 660 82 698 82" class="line" marker-end="url(#aM)"/>
+    <path d="M620 122 C660 122 660 82 698 82" class="line" marker-end="url(#aM)"/>
+    <path d="M535 64 V98" class="line-teal dash" marker-end="url(#aT)"/>
+    <text x="545" y="86" class="t-teal" font-size="11">override</text>
+
+    <path d="M30 186 V178 H890 V186" class="line"/>
+    <text x="460" y="170" text-anchor="middle" class="t-muted" font-size="11.5">any time · owner only · appended, never edited</text>
+    <rect x="30" y="200" width="190" height="40" rx="10" class="box"/><text x="125" y="225" text-anchor="middle" font-weight="600">amend</text>
+    <rect x="250" y="200" width="190" height="40" rx="10" class="box"/><text x="345" y="225" text-anchor="middle" font-weight="600">exclude ⇄ include</text>
+    <rect x="470" y="200" width="190" height="40" rx="10" class="box-amber"/><text x="565" y="225" text-anchor="middle" font-weight="600">retract</text>
+    <rect x="690" y="200" width="190" height="40" rx="10" class="box-red"/><text x="785" y="225" text-anchor="middle" font-weight="600">forget</text>
+    <text x="125" y="262" text-anchor="middle" class="t-muted" font-size="11.5">patch replayed on top</text>
+    <text x="345" y="262" text-anchor="middle" class="t-muted" font-size="11.5">engine ignores it</text>
+    <text x="565" y="262" text-anchor="middle" class="t-muted" font-size="11.5">hidden from views</text>
+    <text x="785" y="262" text-anchor="middle" class="t-muted" font-size="11.5">key destroyed</text>
+  </svg></div>
+  <figcaption><b>Decision point.</b> Upper row: what the system does. Lower row: what only you can do, always as new events.</figcaption>
+  </figure>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 220" role="img" aria-label="Principle states: worker drafts proposed, you accept into active or reject; active is revised and re-scored, then retired">
+    <rect x="20" y="88" width="130" height="44" rx="10" class="dashed-box"/><text x="85" y="115" text-anchor="middle" class="t-muted">engine worker</text>
+    <rect x="210" y="88" width="160" height="44" rx="22" class="box-amber"/><text x="290" y="115" text-anchor="middle" font-weight="600">proposed</text>
+    <rect x="470" y="88" width="170" height="44" rx="22" class="box-green" stroke-width="2.4"/><text x="555" y="108" text-anchor="middle" font-weight="700">active</text><text x="555" y="124" text-anchor="middle" class="t-muted" font-size="11">used by decide()</text>
+    <rect x="780" y="88" width="160" height="44" rx="22" class="box-2"/><text x="860" y="115" text-anchor="middle" font-weight="600">retired</text>
+    <rect x="210" y="172" width="160" height="36" rx="18" class="box-2"/><text x="290" y="195" text-anchor="middle" class="t-muted">rejected</text>
+    <rect x="460" y="172" width="150" height="36" rx="10" class="dashed-box"/><text x="535" y="195" text-anchor="middle" class="t-muted">you write one</text>
+
+    <line x1="150" y1="110" x2="208" y2="110" class="line" marker-end="url(#aM)"/>
+    <text x="179" y="102" text-anchor="middle" class="t-muted" font-size="11">drafts</text>
+    <line x1="370" y1="110" x2="468" y2="110" class="line-green" marker-end="url(#aG)"/>
+    <text x="419" y="102" text-anchor="middle" class="t-green" font-size="11.5" font-weight="600">you accept</text>
+    <line x1="290" y1="132" x2="290" y2="170" class="line" marker-end="url(#aM)"/>
+    <text x="298" y="155" class="t-muted" font-size="11">you reject</text>
+    <line x1="540" y1="172" x2="545" y2="134" class="line" marker-end="url(#aM)"/>
+    <line x1="640" y1="110" x2="778" y2="110" class="line" marker-end="url(#aM)"/>
+    <text x="709" y="102" text-anchor="middle" class="t-muted" font-size="11">retire</text>
+    <path d="M525 88 C505 30 605 30 585 86" class="line-accent" marker-end="url(#aA)"/>
+    <text x="555" y="36" text-anchor="middle" class="t-accent" font-size="11.5">revise · re-score nightly</text>
+  </svg></div>
+  <figcaption><b>Principle.</b> Only the green state affects what the agent does. Engine drafts wait for your yes (decision 009).</figcaption>
+  </figure>
+</section>
+
+<!-- 07 LEARNING -->
+<section id="learn">
+  <div class="kicker">07 · Learning loop</div>
+  <h2>The engine proposes, you decide</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 410" role="img" aria-label="Eight-step loop: capture, propose, score, accept, predict, gate, override, calibrate">
+    <circle cx="490" cy="210" r="150" class="line dash"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(547.4 71.4) rotate(22.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(628.6 152.6) rotate(67.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(628.6 267.4) rotate(112.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(547.4 348.6) rotate(157.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(432.6 348.6) rotate(202.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(351.4 267.4) rotate(247.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(351.4 152.6) rotate(292.5)"/>
+    <polygon points="-5,-5 6,0 -5,5" class="mk-muted" transform="translate(432.6 71.4) rotate(337.5)"/>
+
+    <text x="490" y="204" text-anchor="middle" font-weight="700" font-size="15">your judgment</text>
+    <text x="490" y="224" text-anchor="middle" class="t-muted" font-size="12">gets sharper each lap</text>
+
+    <rect x="435" y="43" width="110" height="34" rx="17" class="box-teal"/><text x="490" y="65" text-anchor="middle" font-weight="600">Capture</text>
+    <rect x="541" y="87" width="110" height="34" rx="17" class="box-accent"/><text x="596" y="109" text-anchor="middle" font-weight="600">Propose</text>
+    <rect x="585" y="193" width="110" height="34" rx="17" class="box-accent"/><text x="640" y="215" text-anchor="middle" font-weight="600">Score</text>
+    <rect x="541" y="299" width="110" height="34" rx="17" class="box-teal"/><text x="596" y="321" text-anchor="middle" font-weight="600">Accept</text>
+    <rect x="435" y="343" width="110" height="34" rx="17" class="box-accent"/><text x="490" y="365" text-anchor="middle" font-weight="600">Predict</text>
+    <rect x="329" y="299" width="110" height="34" rx="17" class="box-amber"/><text x="384" y="321" text-anchor="middle" font-weight="600">Gate</text>
+    <rect x="285" y="193" width="110" height="34" rx="17" class="box-teal"/><text x="340" y="215" text-anchor="middle" font-weight="600">Override</text>
+    <rect x="329" y="87" width="110" height="34" rx="17" class="box-accent"/><text x="384" y="109" text-anchor="middle" font-weight="600">Calibrate</text>
+
+    <text x="490" y="28" text-anchor="middle" class="t-muted" font-size="12">adapters record your choice</text>
+    <text x="662" y="108" class="t-muted" font-size="12">worker drafts principles</text>
+    <text x="706" y="214" class="t-muted" font-size="12">accuracy on your history</text>
+    <text x="662" y="320" class="t-muted" font-size="12">you accept · edit · reject</text>
+    <text x="490" y="398" text-anchor="middle" class="t-muted" font-size="12">principles + nearest past decisions</text>
+    <text x="318" y="320" text-anchor="end" class="t-muted" font-size="12">stakes × autonomy level</text>
+    <text x="274" y="214" text-anchor="end" class="t-muted" font-size="12">your "no" = strongest signal</text>
+    <text x="318" y="108" text-anchor="end" class="t-muted" font-size="12">Brier score in Health</text>
+
+    <rect x="20" y="360" width="14" height="14" rx="7" class="box-teal"/><text x="40" y="372" font-size="12">you</text>
+    <rect x="80" y="360" width="14" height="14" rx="7" class="box-accent"/><text x="100" y="372" font-size="12">engine</text>
+    <rect x="160" y="360" width="14" height="14" rx="7" class="box-amber"/><text x="180" y="372" font-size="12">safety rule</text>
+  </svg></div>
+  <figcaption>Three of the eight steps are yours, and they carry the most weight.</figcaption>
+  </figure>
+</section>
+
+<!-- 08 GATE -->
+<section id="gate">
+  <div class="kicker">08 · Autonomy gate</div>
+  <h2>Four checks before anything acts</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 330" role="img" aria-label="Flowchart: decided in time, confident with consensus, no always-ask, not irreversible; then the category level picks act, notify, recommend, ask or record">
+    <rect x="20" y="102" width="90" height="36" rx="18" class="box"/><text x="65" y="125" text-anchor="middle" font-weight="600">request</text>
+    <line x1="110" y1="120" x2="138" y2="120" class="line" marker-end="url(#aM)"/>
+    <polygon points="200,76 260,120 200,164 140,120" class="box"/>
+    <text x="200" y="117" text-anchor="middle" font-size="11.5">decided in</text><text x="200" y="132" text-anchor="middle" font-size="11.5">150 ms?</text>
+    <line x1="260" y1="120" x2="298" y2="120" class="line-green" marker-end="url(#aG)"/><text x="279" y="112" text-anchor="middle" class="t-green" font-size="11">yes</text>
+    <polygon points="360,76 420,120 360,164 300,120" class="box"/>
+    <text x="360" y="117" text-anchor="middle" font-size="11.5">confident +</text><text x="360" y="132" text-anchor="middle" font-size="11.5">consensus?</text>
+    <line x1="420" y1="120" x2="458" y2="120" class="line-green" marker-end="url(#aG)"/><text x="439" y="112" text-anchor="middle" class="t-green" font-size="11">yes</text>
+    <polygon points="520,76 580,120 520,164 460,120" class="box"/>
+    <text x="520" y="117" text-anchor="middle" font-size="11.5">always_ask</text><text x="520" y="132" text-anchor="middle" font-size="11.5">principle?</text>
+    <line x1="580" y1="120" x2="618" y2="120" class="line-green" marker-end="url(#aG)"/><text x="599" y="112" text-anchor="middle" class="t-green" font-size="11">no</text>
+    <polygon points="680,76 740,120 680,164 620,120" class="box"/>
+    <text x="680" y="117" text-anchor="middle" font-size="11.5">irreversible</text><text x="680" y="132" text-anchor="middle" font-size="11.5">or external?</text>
+
+    <line x1="200" y1="164" x2="200" y2="246" class="line-amber" marker-end="url(#aY)"/><text x="208" y="206" class="t-amber" font-size="11">no</text>
+    <line x1="360" y1="164" x2="360" y2="246" class="line-amber" marker-end="url(#aY)"/><text x="368" y="206" class="t-amber" font-size="11">no</text>
+    <line x1="520" y1="164" x2="520" y2="246" class="line-amber" marker-end="url(#aY)"/><text x="528" y="206" class="t-amber" font-size="11">yes</text>
+    <line x1="680" y1="164" x2="680" y2="246" class="line-amber" marker-end="url(#aY)"/><text x="688" y="206" class="t-amber" font-size="11">yes*</text>
+    <rect x="140" y="248" width="600" height="46" rx="12" class="box-amber"/>
+    <text x="440" y="276" text-anchor="middle" font-weight="700" class="t-amber">ASK you · Claude Code shows its normal prompt</text>
+
+    <text x="790" y="16" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">CATEGORY LEVEL</text>
+    <path d="M740 120 C765 120 765 44 788 44" class="line"/>
+    <path d="M740 120 C765 120 765 88 788 88" class="line"/>
+    <path d="M740 120 L788 132" class="line"/>
+    <path d="M740 120 C765 120 765 176 788 176" class="line"/>
+    <path d="M740 120 C765 120 765 220 788 220" class="line"/>
+    <text x="742" y="104" class="t-green" font-size="11">no</text>
+    <rect x="790" y="28" width="170" height="32" rx="8" class="box-green"/><text x="804" y="49" font-size="12"><tspan font-weight="600">operator</tspan> → act</text>
+    <rect x="790" y="72" width="170" height="32" rx="8" class="box-teal"/><text x="804" y="93" font-size="12"><tspan font-weight="600">collaborator</tspan> → act + tell</text>
+    <rect x="790" y="116" width="170" height="32" rx="8" class="box"/><text x="804" y="137" font-size="12"><tspan font-weight="600">consultant</tspan> → suggest</text>
+    <rect x="790" y="160" width="170" height="32" rx="8" class="box-amber"/><text x="804" y="181" font-size="12"><tspan font-weight="600">approver</tspan> → ask</text>
+    <rect x="790" y="204" width="170" height="32" rx="8" class="box-2"/><text x="804" y="225" font-size="12"><tspan font-weight="600">observer</tspan> → record</text>
+    <text x="790" y="318" class="t-muted" font-size="11">* until you explicitly lower it</text>
+  </svg></div>
+  <figcaption>The gate is deterministic: no LLM, no surprises. Any failed check falls through to <b>ask</b>. Phase 1 runs every category at <b>observer</b>.</figcaption>
+  </figure>
+</section>
+
+<!-- 09 UI -->
+<section id="ui">
+  <div class="kicker">09 · Desktop app</div>
+  <h2>What you will see (mock, click the sidebar)</h2>
+  <div class="app">
+    <div class="app-bar"><i></i><i></i><i></i><span>Phrone · Arun · local · chain verified ✓</span></div>
+    <div class="app-body">
+      <div class="app-side" id="appSide">
+        <button data-s="s-feed" class="on">Decisions <span class="muted">1,284</span></button>
+        <button data-s="s-detail">Decision detail</button>
+        <button data-s="s-principles">Principles <span class="badge">3</span></button>
+        <button data-s="s-questions">Questions <span class="badge">2</span></button>
+        <button data-s="s-autonomy">Autonomy</button>
+        <button data-s="s-explain">Explain</button>
+        <div class="sep"></div>
+        <button data-s="s-connections">Connections</button>
+        <button data-s="s-health">Health</button>
+      </div>
+      <div class="app-main">
+        <div class="mock-tabs" id="mockTabs"></div>
+        <div class="screen" id="s-feed">
+          <h4>Decisions</h4>
+          <div class="filters"><span class="filter">Project <b>ai-brain</b></span><span class="filter">Decider <b>you</b></span><span class="filter">Last <b>7 days</b></span><span class="filter">+ filter</span></div>
+          <div class="row"><div>Allow <code>cargo test</code><div class="meta"><span class="pill teal">permission</span><span>2 min ago</span></div></div><div class="right"><span class="pill green">allow</span><span class="conf">0.93 <span class="cbar"><i style="width:93%"></i></span></span></div></div>
+          <div class="row"><div>Trace store → <b>SQLite + blobs</b><div class="meta"><span class="pill accent">question</span><span>1 h ago</span></div></div><div class="right"><span class="pill green">choice</span><span class="conf">0.48 <span class="cbar"><i style="width:48%"></i></span></span></div></div>
+          <div class="row"><div><code>git push --force</code> main<div class="meta"><span class="pill teal">permission</span><span class="pill red">irreversible</span></div></div><div class="right"><span class="pill red">deny</span><span class="small muted">override</span></div></div>
+          <div class="row"><div>Plan "JSON Schema generator"<div class="meta"><span class="pill amber">plan</span><span>yesterday</span></div></div><div class="right"><span class="pill green">approve</span><span class="conf">0.81 <span class="cbar"><i style="width:81%"></i></span></span></div></div>
+          <div class="row"><div>Delete <code>tmp/</code><div class="meta"><span class="pill teal">permission</span><span>engine acted</span></div></div><div class="right"><span class="pill green">allow</span><span class="small muted">notified</span></div></div>
+        </div>
+        <div class="screen" id="s-detail" hidden>
+          <h4><code>git push --force</code> main</h4>
+          <dl class="kv" style="margin-top:12px">
+            <dt>Stakes</dt><dd><span class="pill red">irreversible</span> <span class="pill amber">shared</span></dd>
+            <dt>Engine said</dt><dd>allow 0.62 · no consensus → asked</dd>
+            <dt>You chose</dt><dd><b>deny</b></dd>
+            <dt>Your reason</dt><dd>"Never force-push main."</dd>
+            <dt>Touches</dt><dd><span class="pill amber">contradicts</span> "Allow git in my repos" · <span class="pill accent">new draft</span> "Never rewrite shared history"</dd>
+          </dl>
+          <div class="btns"><span class="btn">Amend</span><span class="btn">Exclude</span><span class="btn">Retract</span><span class="btn danger">Forget</span></div>
+        </div>
+        <div class="screen" id="s-principles" hidden>
+          <h4>Principles</h4>
+          <div class="filters"><span class="filter"><b>Review (3)</b></span><span class="filter">Active (27)</span><span class="filter">Retired</span></div>
+          <div class="row"><div><b>Never rewrite shared history.</b><div class="meta"><span class="pill amber">proposed</span><span>would have predicted 9/9</span></div></div><div class="right"><div class="btns" style="margin:0"><span class="btn primary">Accept</span><span class="btn">Edit</span></div></div></div>
+          <div class="row"><div><b>Run the project's tests without asking.</b><div class="meta"><span class="pill green">active</span><span>0.92 · n=11</span></div></div><div class="right"><span class="small muted">pinned</span></div></div>
+          <div class="row"><div><b>Prefer embedded storage for local tools.</b><div class="meta"><span class="pill green">active</span><span>0.71 · n=7</span><span class="pill amber">always ask</span></div></div><div class="right"><span class="small muted">yours</span></div></div>
+        </div>
+        <div class="screen" id="s-questions" hidden>
+          <h4>Questions</h4>
+          <div class="row"><div><b>Two principles disagree on <code>rm -rf node_modules</code>.</b><div class="btns"><span class="btn">Allow</span><span class="btn">Ask</span><span class="btn">Let me write it</span></div></div><div></div></div>
+          <div class="row"><div><b>Commit without asking when tests pass?</b><div class="btns"><span class="btn">Local branches only</span><span class="btn">Always ask</span></div></div><div></div></div>
+        </div>
+        <div class="screen" id="s-autonomy" hidden>
+          <h4>Autonomy</h4>
+          <table>
+            <tr><th>Category</th><th>Level</th><th>Accuracy</th><th>Overrides</th></tr>
+            <tr><td>test / build</td><td><span class="pill teal">collaborator</span></td><td>0.97</td><td>0</td></tr>
+            <tr><td>filesystem (local)</td><td><span class="pill teal">collaborator</span></td><td>0.94</td><td>1</td></tr>
+            <tr><td>git (local)</td><td><span class="pill">approver</span></td><td>0.88</td><td>3</td></tr>
+            <tr><td>deletion · shared</td><td><span class="pill red">approver 🔒</span></td><td>—</td><td>—</td></tr>
+            <tr><td>money · credentials</td><td><span class="pill red">observer 🔒</span></td><td>—</td><td>—</td></tr>
+          </table>
+        </div>
+        <div class="screen" id="s-explain" hidden>
+          <h4>Why did it allow "delete tmp/"?</h4>
+          <dl class="kv" style="margin-top:12px">
+            <dt>Verdict</dt><dd>act + notify (collaborator)</dd>
+            <dt>Principle</dt><dd>"Build artefacts are disposable" · 0.95 · n=19</dd>
+            <dt>Neighbours</dt><dd>5 of 5 similar → allow</dd>
+            <dt>Stakes</dt><dd>reversible · local</dd>
+          </dl>
+          <div class="btns"><span class="btn">That was wrong</span></div>
+        </div>
+        <div class="screen" id="s-connections" hidden>
+          <h4>Connections</h4>
+          <div class="row"><div><b>Claude Code</b><div class="meta">4 hooks · last event 2 min ago</div></div><div class="right"><span class="pill green">connected</span></div></div>
+          <div class="row"><div><b>MCP proxy</b><div class="meta">Cursor · VS Code · Claude Desktop</div></div><div class="right"><span class="btn">Install</span></div></div>
+          <div class="row"><div><b>SDK token</b><div class="meta">embedder · org:acme-support</div></div><div class="right"><span class="btn danger">Revoke</span></div></div>
+        </div>
+        <div class="screen" id="s-health" hidden>
+          <h4>Health</h4>
+          <div class="stat-row">
+            <div class="stat"><b>✓</b><span>chain verified</span></div>
+            <div class="stat"><b>27</b><span>active principles</span></div>
+            <div class="stat"><b>0.11</b><span>Brier (30 d)</span></div>
+            <div class="stat"><b>38 ms</b><span>decide p99</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 IDE -->
+<section id="ide">
+  <div class="kicker">10 · IDE integration</div>
+  <h2>Plug into the agent's own "may I?" moment</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 270" role="img" aria-label="Claude Code tool loop with Phrone hooks at PreToolUse and PostToolUse; on act the prompt is skipped">
+    <text x="20" y="16" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">CLAUDE CODE</text>
+    <rect x="20" y="64" width="170" height="50" rx="10" class="box"/><text x="105" y="94" text-anchor="middle" font-weight="600">agent picks tool</text>
+    <rect x="210" y="64" width="170" height="50" rx="10" class="box-teal"/><text x="295" y="94" text-anchor="middle" font-weight="600">PreToolUse hook</text>
+    <rect x="400" y="64" width="170" height="50" rx="10" class="box-2"/><text x="485" y="94" text-anchor="middle" font-weight="600">your prompt</text>
+    <rect x="590" y="64" width="170" height="50" rx="10" class="box"/><text x="675" y="94" text-anchor="middle" font-weight="600">tool runs</text>
+    <rect x="780" y="64" width="180" height="50" rx="10" class="box-teal"/><text x="870" y="86" text-anchor="middle" font-weight="600">PostToolUse</text><text x="870" y="103" text-anchor="middle" class="t-muted" font-size="11.5">+ Stop</text>
+    <line x1="190" y1="89" x2="208" y2="89" class="line" marker-end="url(#aM)"/>
+    <line x1="380" y1="89" x2="398" y2="89" class="line" marker-end="url(#aM)"/>
+    <line x1="570" y1="89" x2="588" y2="89" class="line" marker-end="url(#aM)"/>
+    <line x1="760" y1="89" x2="778" y2="89" class="line" marker-end="url(#aM)"/>
+    <path d="M300 64 C300 30 670 30 670 62" class="line-accent" marker-end="url(#aA)"/>
+    <text x="485" y="24" text-anchor="middle" class="t-accent" font-size="12" font-weight="600">act → prompt skipped</text>
+    <text x="485" y="134" text-anchor="middle" class="t-muted" font-size="11.5">Phrone only sees the result</text>
+
+    <rect x="20" y="196" width="940" height="54" rx="12" class="box-accent"/>
+    <text x="490" y="228" text-anchor="middle" font-weight="700">Phrone core · local daemon</text>
+    <line x1="285" y1="114" x2="285" y2="194" class="line-teal" marker-end="url(#aT)"/>
+    <text x="278" y="160" text-anchor="end" class="t-teal" font-size="12">decide</text>
+    <line x1="305" y1="194" x2="305" y2="116" class="line-teal" marker-end="url(#aT)"/>
+    <text x="312" y="160" class="t-teal" font-size="12">act / ask</text>
+    <line x1="870" y1="114" x2="870" y2="194" class="line-teal" marker-end="url(#aT)"/>
+    <text x="862" y="160" text-anchor="end" class="t-teal" font-size="12">resolve · outcome</text>
+  </svg></div>
+  <figcaption><b>Claude Code (Phase 1).</b> One click in Connections writes the hooks into <code>~/.claude/settings.json</code>. Answers to AskUserQuestion and plan approvals are the richest signals.</figcaption>
+  </figure>
+
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 150" role="img" aria-label="MCP proxy: the IDE talks to the Phrone proxy, which calls decide and then forwards to the real MCP servers">
+    <rect x="20" y="40" width="200" height="56" rx="10" class="box"/><text x="120" y="64" text-anchor="middle" font-weight="600">Cursor · VS Code</text><text x="120" y="82" text-anchor="middle" class="t-muted" font-size="11.5">any MCP client</text>
+    <rect x="390" y="30" width="200" height="76" rx="10" class="box-teal"/><text x="490" y="62" text-anchor="middle" font-weight="600">Phrone MCP proxy</text><text x="490" y="82" text-anchor="middle" class="t-muted" font-size="11.5">Rust · rmcp</text>
+    <rect x="760" y="40" width="200" height="56" rx="10" class="box"/><text x="860" y="64" text-anchor="middle" font-weight="600">real MCP servers</text><text x="860" y="82" text-anchor="middle" class="t-muted" font-size="11.5">GitHub, DB, Slack…</text>
+    <line x1="220" y1="60" x2="388" y2="60" class="line" marker-end="url(#aM)"/>
+    <text x="304" y="52" text-anchor="middle" class="t-muted" font-size="11.5">tools/call</text>
+    <line x1="388" y1="80" x2="222" y2="80" class="line-amber dash" marker-end="url(#aY)"/>
+    <text x="304" y="98" text-anchor="middle" class="t-amber" font-size="11.5">ask → elicitation</text>
+    <line x1="590" y1="68" x2="758" y2="68" class="line-green" marker-end="url(#aG)"/>
+    <text x="674" y="60" text-anchor="middle" class="t-green" font-size="11.5">forward if act</text>
+    <text x="490" y="136" text-anchor="middle" class="t-muted" font-size="11.5">one proxy covers every MCP-speaking agent</text>
+  </svg></div>
+  <figcaption><b>MCP proxy (Phase 5).</b> Wrap the servers, not the IDE. Agents without hooks or MCP: observe through OpenTelemetry only, never act.</figcaption>
+  </figure>
+</section>
+
+<!-- 11 PRODUCTS -->
+<section id="products">
+  <div class="kicker">11 · Inside products</div>
+  <h2>Same engine, two ways to ship it</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 270" role="img" aria-label="Embedded: agent calls the library in-process. Sidecar: agent calls a daemon over a local socket, adding one hop">
+    <text x="240" y="22" text-anchor="middle" font-weight="700" font-size="14">Embedded · library</text>
+    <rect x="20" y="36" width="440" height="210" rx="14" class="dashed-box"/>
+    <text x="36" y="58" class="t-muted" font-size="11.5">your app process</text>
+    <rect x="50" y="86" width="160" height="56" rx="10" class="box"/><text x="130" y="119" text-anchor="middle" font-weight="600">your agent</text>
+    <rect x="270" y="86" width="160" height="56" rx="10" class="box-accent"/><text x="350" y="110" text-anchor="middle" font-weight="600">phrone</text><text x="350" y="128" text-anchor="middle" class="t-muted" font-size="11.5">pip / npm / crate</text>
+    <line x1="210" y1="114" x2="268" y2="114" class="line-accent" marker-end="url(#aA)"/>
+    <text x="239" y="106" text-anchor="middle" class="t-accent" font-size="11">call</text>
+    <rect x="270" y="180" width="160" height="44" rx="10" class="box-2"/><text x="350" y="207" text-anchor="middle" font-weight="600">store</text>
+    <line x1="350" y1="142" x2="350" y2="178" class="line" marker-end="url(#aM)"/>
+    <text x="358" y="165" class="t-muted" font-size="11">append</text>
+    <text x="130" y="200" text-anchor="middle" class="t-muted" font-size="11.5">single tenant · zero ops</text>
+
+    <text x="740" y="22" text-anchor="middle" font-weight="700" font-size="14">Sidecar · daemon</text>
+    <rect x="500" y="36" width="460" height="210" rx="14" class="dashed-box"/>
+    <text x="516" y="58" class="t-muted" font-size="11.5">your pod / host</text>
+    <rect x="520" y="86" width="160" height="56" rx="10" class="box"/><text x="600" y="110" text-anchor="middle" font-weight="600">your agent</text><text x="600" y="128" text-anchor="middle" class="t-muted" font-size="11.5">any language</text>
+    <rect x="780" y="76" width="160" height="76" rx="10" class="box-accent"/><text x="860" y="110" text-anchor="middle" font-weight="600">phroned</text><text x="860" y="128" text-anchor="middle" class="t-muted" font-size="11.5">sidecar</text>
+    <line x1="680" y1="114" x2="778" y2="114" class="line-accent" marker-end="url(#aA)"/>
+    <text x="729" y="106" text-anchor="middle" class="t-accent" font-size="11">HTTP · socket</text>
+    <text x="729" y="132" text-anchor="middle" class="t-muted" font-size="11">+ &lt;1 ms</text>
+    <rect x="520" y="180" width="160" height="44" rx="10" class="dashed-box"/><text x="600" y="207" text-anchor="middle" class="t-muted">other services</text>
+    <path d="M680 202 C730 202 740 160 778 146" class="line dash" marker-end="url(#aM)"/>
+    <text x="712" y="220" class="t-muted" font-size="11">same API</text>
+    <rect x="780" y="180" width="160" height="44" rx="10" class="box-2"/><text x="860" y="200" text-anchor="middle" font-weight="600">store</text><text x="860" y="216" text-anchor="middle" class="t-muted" font-size="11">per principal</text>
+    <line x1="860" y1="152" x2="860" y2="178" class="line" marker-end="url(#aM)"/>
+  </svg></div>
+  <figcaption>The only difference is one hop across a local socket. The sidecar suits multi-language and multi-tenant products.</figcaption>
+  </figure>
+
+  <div class="grid g2">
+    <figure class="card" style="margin:0">
+<pre><span class="tok-k">eng</span> = Engine.open(principal=<span class="tok-s">"org:acme-support"</span>)
+dp  = eng.decisions.open(surface=<span class="tok-s">"support.refund"</span>, …)
+v   = eng.decide(dp.id)
+<span class="tok-k">if</span> v.verdict == <span class="tok-s">"act"</span>: refund(v.option_id)
+<span class="tok-k">else</span>: queue_for_human(dp.id)
+eng.decisions.resolve(dp.id, option=<span class="tok-s">"partial"</span>)
+eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
+      <figcaption><b>Four calls.</b> If stakes aren't declared, Phrone assumes irreversible, so it asks.</figcaption>
+    </figure>
+    <figure class="card" style="margin:0">
+      <div class="tiles">
+        <div class="tile"><span class="n">support</span>refund · escalate</div>
+        <div class="tile"><span class="n">procurement</span>approve vendor</div>
+        <div class="tile"><span class="n">engineering</span>accept PR</div>
+        <div class="tile"><span class="n">access</span>grant permission</div>
+        <div class="tile"><span class="n">moderation</span>keep · remove</div>
+        <div class="tile"><span class="n">triage</span>priority · route</div>
+      </div>
+      <figcaption>Decisions where the policy lives in people's heads. Each principal is isolated.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 12 MINE + COMPILE -->
+<section id="compile">
+  <div class="kicker">12 · Mine and compile</div>
+  <h2>Codebase in, validated principles, every tool's format out</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 420" role="img" aria-label="Sources feed local miners, which produce candidates with zero weight; you confirm, edit or reject; confirmed ones enter the chain and become principles; compilers emit artifacts for Claude Code, Cursor, Kiro, Copilot, AGENTS.md, a live MCP server and training; hand edits come back for review">
+    <path d="M25 380 H10 V36 H400 V118" class="line-accent dash" marker-end="url(#aA)"/>
+    <text x="210" y="30" text-anchor="middle" class="t-accent" font-size="11.5">hand edits to generated files → back to review</text>
+
+    <text x="20" y="54" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">SOURCES</text>
+    <rect x="20" y="62" width="150" height="32" rx="8" class="box"/><text x="95" y="83" text-anchor="middle" font-size="12">ADRs · design docs</text>
+    <rect x="20" y="102" width="150" height="32" rx="8" class="box"/><text x="95" y="123" text-anchor="middle" font-size="12">CLAUDE.md · rules</text>
+    <rect x="20" y="142" width="150" height="32" rx="8" class="box"/><text x="95" y="163" text-anchor="middle" font-size="12">git history · reverts</text>
+    <rect x="20" y="182" width="150" height="32" rx="8" class="box"/><text x="95" y="203" text-anchor="middle" font-size="12">PR review comments</text>
+    <rect x="20" y="222" width="150" height="32" rx="8" class="box"/><text x="95" y="243" text-anchor="middle" font-size="12">lint · CI rules</text>
+    <path d="M170 78 C185 78 185 165 198 165" class="line"/>
+    <path d="M170 118 C185 118 185 165 198 165" class="line"/>
+    <path d="M170 158 C185 158 185 165 198 165" class="line"/>
+    <path d="M170 198 C185 198 185 165 198 165" class="line"/>
+    <path d="M170 238 C185 238 185 165 198 165" class="line" marker-end="url(#aM)"/>
+
+    <rect x="200" y="120" width="110" height="90" rx="10" class="box-teal"/>
+    <text x="255" y="152" text-anchor="middle" font-weight="700">Miners</text>
+    <text x="255" y="172" text-anchor="middle" class="t-muted" font-size="11">local · your LLM</text>
+    <text x="255" y="188" text-anchor="middle" class="t-muted" font-size="11">incremental</text>
+    <line x1="310" y1="165" x2="338" y2="165" class="line" marker-end="url(#aM)"/>
+
+    <rect x="340" y="120" width="120" height="90" rx="10" class="box-2"/>
+    <text x="400" y="152" text-anchor="middle" font-weight="700">Candidates</text>
+    <text x="400" y="172" text-anchor="middle" class="mono t-muted" font-size="11">mined</text>
+    <text x="400" y="188" text-anchor="middle" class="t-red" font-size="11">weight 0</text>
+    <line x1="460" y1="165" x2="488" y2="165" class="line" marker-end="url(#aM)"/>
+
+    <rect x="490" y="110" width="140" height="110" rx="12" class="box-amber" stroke-width="2.4"/>
+    <text x="560" y="150" text-anchor="middle" font-weight="700" class="t-amber">You validate</text>
+    <text x="560" y="172" text-anchor="middle" class="t-muted" font-size="11">confirm · edit</text>
+    <text x="560" y="188" text-anchor="middle" class="t-muted" font-size="11">reject · fix conflicts</text>
+    <line x1="560" y1="220" x2="560" y2="248" class="line" marker-end="url(#aM)"/>
+    <rect x="510" y="250" width="100" height="28" rx="14" class="box-2"/><text x="560" y="269" text-anchor="middle" class="t-muted" font-size="11.5">excluded</text>
+
+    <line x1="630" y1="165" x2="658" y2="165" class="line-green" marker-end="url(#aG)"/>
+    <text x="644" y="157" text-anchor="middle" class="t-green" font-size="10.5">yes</text>
+    <rect x="660" y="120" width="110" height="90" rx="10" class="box-green"/>
+    <text x="715" y="152" text-anchor="middle" font-weight="700">Chain</text>
+    <text x="715" y="172" text-anchor="middle" class="t-muted" font-size="11">you confirmed</text>
+    <text x="715" y="188" text-anchor="middle" class="t-green" font-size="11">weight 1</text>
+    <line x1="770" y1="165" x2="798" y2="165" class="line" marker-end="url(#aM)"/>
+
+    <rect x="800" y="120" width="160" height="90" rx="10" class="box-green" stroke-width="2.4"/>
+    <text x="880" y="152" text-anchor="middle" font-weight="700">Active principles</text>
+    <text x="880" y="172" text-anchor="middle" class="t-muted" font-size="11">typed by kind</text>
+    <text x="880" y="188" text-anchor="middle" class="t-muted" font-size="11">+ confidence</text>
+    <line x1="880" y1="210" x2="880" y2="288" class="line" marker-end="url(#aM)"/>
+    <text x="888" y="254" class="t-muted" font-size="11">diff → apply</text>
+
+    <rect x="20" y="290" width="940" height="40" rx="10" class="box-accent"/>
+    <text x="490" y="315" text-anchor="middle" font-weight="700">Compilers · one per target · header + digest recorded as artifacts.compiled</text>
+
+    <line x1="87" y1="330" x2="87" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="221" y1="330" x2="221" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="355" y1="330" x2="355" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="489" y1="330" x2="489" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="623" y1="330" x2="623" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="757" y1="330" x2="757" y2="358" class="line" marker-end="url(#aM)"/>
+    <line x1="891" y1="330" x2="891" y2="358" class="line" marker-end="url(#aM)"/>
+    <rect x="25" y="360" width="125" height="40" rx="10" class="box"/><text x="87" y="385" text-anchor="middle" font-weight="600" font-size="12.5">Claude Code</text>
+    <rect x="159" y="360" width="125" height="40" rx="10" class="box"/><text x="221" y="385" text-anchor="middle" font-weight="600" font-size="12.5">Cursor</text>
+    <rect x="293" y="360" width="125" height="40" rx="10" class="box"/><text x="355" y="385" text-anchor="middle" font-weight="600" font-size="12.5">Kiro</text>
+    <rect x="427" y="360" width="125" height="40" rx="10" class="box"/><text x="489" y="385" text-anchor="middle" font-weight="600" font-size="12.5">Copilot</text>
+    <rect x="561" y="360" width="125" height="40" rx="10" class="box"/><text x="623" y="385" text-anchor="middle" font-weight="600" font-size="12.5">AGENTS.md</text>
+    <rect x="695" y="360" width="125" height="40" rx="10" class="box-teal"/><text x="757" y="385" text-anchor="middle" font-weight="600" font-size="12.5">MCP · live</text>
+    <rect x="829" y="360" width="125" height="40" rx="10" class="box-green"/><text x="891" y="385" text-anchor="middle" font-weight="600" font-size="12.5">Training set</text>
+  </svg></div>
+  <figcaption>Mined decisions carry <b>zero weight</b> until you confirm them, exactly like engine drafts. The code stays on disk; the chain keeps only refs, hashes and encrypted summaries. For a personal principal, only commits and reviews you wrote count as your judgment.</figcaption>
+  </figure>
+
+  <div class="grid g2">
+    <figure class="card" style="margin:0">
+      <div style="overflow-x:auto">
+      <table>
+        <tr><th>Principle kind</th><th>Claude Code</th><th>Cursor</th><th>Kiro</th><th>Copilot</th></tr>
+        <tr><td><span class="pill red">constraint</span></td><td>CLAUDE.md + deny + <b>hook</b></td><td>rule · always</td><td>steering · always</td><td>instructions</td></tr>
+        <tr><td><span class="pill amber">preference</span></td><td>CLAUDE.md</td><td>rule · globs</td><td>steering · fileMatch</td><td>applyTo file</td></tr>
+        <tr><td><span class="pill accent">procedure</span></td><td><b>Skill</b></td><td>rule · manual</td><td>steering · manual</td><td>prompt file</td></tr>
+        <tr><td><span class="pill teal">approval</span></td><td>permissions + <b>hook</b></td><td>—</td><td>hook</td><td>—</td></tr>
+        <tr><td><span class="pill">context</span></td><td>CLAUDE.md</td><td>rule · always</td><td>steering · always</td><td>instructions</td></tr>
+      </table></div>
+      <figcaption>The kind of principle decides the kind of artifact. <b>Bold</b> = enforced live, not just written down. AGENTS.md is the cross-tool baseline.</figcaption>
+    </figure>
+    <figure class="card" style="margin:0">
+<pre><span class="tok-c">---</span>
+<span class="tok-k">inclusion</span>: fileMatch
+<span class="tok-k">fileMatchPattern</span>: <span class="tok-s">"core/**/*.rs"</span>
+<span class="tok-c">---</span>
+<span class="tok-c">&lt;!-- generated by Phrone · prn_7Q2 (acc 0.91, n=14)
+     chain 9f2c… · edit here or in Phrone --&gt;</span>
+
+# Storage
+- Prefer embedded storage (SQLite + blobs)
+  over servers for local tools.
+- Never add a network dependency to the
+  hot path of decide().</pre>
+      <figcaption>Example output: a Kiro steering file. Every generated file says which principles and which chain head it came from.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 12 TRAINING -->
+<section id="training">
+  <div class="kicker">13 · Training on decisions</div>
+  <h2>Not a dump: a consented, signed projection</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 340" role="img" aria-label="The chain is replayed through consent and quality filters, shaped into SFT, preference, classification or eval rows, signed as a dataset, sent to a trainer; the trained model returns as a policy plugin behind calibration and the autonomy gate; the export is recorded back in the chain">
+    <path d="M635 110 V44 H80 V118" class="line-accent dash" marker-end="url(#aA)"/>
+    <text x="360" y="36" text-anchor="middle" class="t-accent" font-size="11.5">dataset.exported · model.registered → written to the chain</text>
+
+    <rect x="20" y="120" width="120" height="70" rx="10" class="box-2"/>
+    <text x="80" y="150" text-anchor="middle" font-weight="600">Decision</text>
+    <text x="80" y="168" text-anchor="middle" font-weight="600">chain</text>
+    <line x1="140" y1="155" x2="168" y2="155" class="line" marker-end="url(#aM)"/>
+
+    <text x="250" y="80" text-anchor="middle" class="t-amber" font-size="11" font-weight="600" letter-spacing="1">FILTERS · ALWAYS ON</text>
+    <polygon points="170,90 330,124 330,186 170,220" class="box-amber"/>
+    <text x="182" y="132" font-size="11">your consent</text>
+    <text x="182" y="150" font-size="11">not excluded</text>
+    <text x="182" y="168" font-size="11">human choices only</text>
+    <text x="182" y="186" font-size="11">one principal</text>
+
+    <rect x="370" y="80" width="150" height="32" rx="8" class="box"/><text x="382" y="101" font-size="12"><tspan font-weight="600">SFT</tspan> · context → choice</text>
+    <rect x="370" y="120" width="150" height="32" rx="8" class="box"/><text x="382" y="141" font-size="12"><tspan font-weight="600">Preference</tspan> pairs</text>
+    <rect x="370" y="160" width="150" height="32" rx="8" class="box"/><text x="382" y="181" font-size="12"><tspan font-weight="600">Classification</tspan></text>
+    <rect x="370" y="200" width="150" height="32" rx="8" class="box"/><text x="382" y="221" font-size="12"><tspan font-weight="600">Eval</tspan> · held-out</text>
+    <path d="M330 155 C350 155 350 96 368 96" class="line" marker-end="url(#aM)"/>
+    <path d="M330 155 C350 155 350 136 368 136" class="line" marker-end="url(#aM)"/>
+    <path d="M330 155 C350 155 350 176 368 176" class="line" marker-end="url(#aM)"/>
+    <path d="M330 155 C350 155 350 216 368 216" class="line" marker-end="url(#aM)"/>
+    <text x="445" y="70" text-anchor="middle" class="t-muted" font-size="11" font-weight="600" letter-spacing="1">PICK A SHAPE</text>
+
+    <path d="M520 96 C540 96 540 155 558 155" class="line"/>
+    <path d="M520 136 C540 136 540 155 558 155" class="line"/>
+    <path d="M520 176 C540 176 540 155 558 155" class="line"/>
+    <path d="M520 216 C540 216 540 155 558 155" class="line" marker-end="url(#aM)"/>
+
+    <rect x="560" y="110" width="150" height="90" rx="10" class="box-green"/>
+    <text x="635" y="138" text-anchor="middle" font-weight="700">Dataset</text>
+    <text x="635" y="158" text-anchor="middle" class="t-muted" font-size="11.5">JSONL + manifest</text>
+    <text x="635" y="176" text-anchor="middle" class="t-muted" font-size="11.5">signed · head hash</text>
+    <text x="635" y="252" text-anchor="middle" class="t-red" font-size="11">forget later → dataset marked stale</text>
+
+    <line x1="710" y1="155" x2="733" y2="155" class="line" marker-end="url(#aM)"/>
+    <rect x="735" y="110" width="110" height="90" rx="10" class="box"/>
+    <text x="790" y="148" text-anchor="middle" font-weight="600">Trainer</text>
+    <text x="790" y="166" text-anchor="middle" class="t-muted" font-size="11">you / embedder</text>
+    <text x="790" y="222" text-anchor="middle" class="t-muted" font-size="11">consent default: off</text>
+    <line x1="845" y1="155" x2="866" y2="155" class="line" marker-end="url(#aM)"/>
+    <rect x="868" y="110" width="102" height="90" rx="10" class="box-accent"/>
+    <text x="919" y="148" text-anchor="middle" font-weight="600">Trained</text>
+    <text x="919" y="166" text-anchor="middle" font-weight="600">model</text>
+
+    <path d="M919 200 V295 H712" class="line-accent" marker-end="url(#aA)"/>
+    <text x="910" y="262" text-anchor="end" class="t-accent" font-size="11">plugs back in</text>
+    <rect x="560" y="272" width="150" height="46" rx="10" class="box-accent"/><text x="635" y="300" text-anchor="middle" font-weight="600">Policy plugin</text>
+    <line x1="560" y1="295" x2="522" y2="295" class="line" marker-end="url(#aM)"/>
+    <rect x="370" y="272" width="150" height="46" rx="10" class="box-2"/><text x="445" y="300" text-anchor="middle" font-weight="600">Calibration score</text>
+    <line x1="370" y1="295" x2="332" y2="295" class="line" marker-end="url(#aM)"/>
+    <rect x="170" y="272" width="160" height="46" rx="10" class="box-amber"/><text x="250" y="300" text-anchor="middle" font-weight="600">Autonomy gate</text>
+    <path d="M170 295 H80 V192" class="line" marker-end="url(#aM)"/>
+    <text x="88" y="250" class="t-muted" font-size="11">new decisions</text>
+  </svg></div>
+  <figcaption>A dataset is replayed from the chain, filtered by your consent, signed, and logged. A model trained on it comes back as one more policy plugin: scored by the same calibration and behind the same gate. <b>Weights can't be un-trained</b>, so forgetting flags affected datasets and models.</figcaption>
+  </figure>
+  <div class="tiles">
+    <div class="tile"><span class="n">you</span>a small local model of your own judgment</div>
+    <div class="tile"><span class="n">embedder</span>a model per customer org, with its consent</div>
+    <div class="tile"><span class="n">research</span>redacted / hashed-only sets</div>
+    <div class="tile"><span class="n">best signal</span>your overrides = preference pairs</div>
+  </div>
+</section>
+
+<!-- 12 TRUST -->
+<section id="trust">
+  <div class="kicker">14 · Trust</div>
+  <h2>Three ways to delete; the chain always verifies</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 280" role="img" aria-label="Exclude keeps content but the engine ignores it; retract hides it; forget destroys the key; the hash chain is unchanged in all three">
+    <text x="170" y="24" text-anchor="middle" font-weight="700" font-size="14">Exclude</text>
+    <text x="490" y="24" text-anchor="middle" font-weight="700" font-size="14">Retract</text>
+    <text x="810" y="24" text-anchor="middle" font-weight="700" font-size="14">Forget</text>
+    <!-- exclude -->
+    <rect x="40" y="40" width="260" height="150" rx="10" class="box"/>
+    <text x="56" y="66" font-weight="600">allow cargo test</text>
+    <rect x="56" y="80" width="200" height="8" rx="4" class="fill-muted"/>
+    <rect x="56" y="96" width="160" height="8" rx="4" class="fill-muted"/>
+    <rect x="56" y="112" width="180" height="8" rx="4" class="fill-muted"/>
+    <text x="56" y="150" class="t-muted" font-size="12">key ● key_7f3a</text>
+    <text x="56" y="174" class="mono" font-size="12">hash 9f2c…</text>
+    <rect x="176" y="140" width="110" height="22" rx="11" class="box-amber"/><text x="231" y="155" text-anchor="middle" class="t-amber" font-size="11" font-weight="600">engine ignores</text>
+    <!-- retract -->
+    <g opacity=".4">
+      <rect x="360" y="40" width="260" height="150" rx="10" class="box dash"/>
+      <text x="376" y="66" font-weight="600">allow cargo test</text>
+      <rect x="376" y="80" width="200" height="8" rx="4" class="fill-muted"/>
+      <rect x="376" y="96" width="160" height="8" rx="4" class="fill-muted"/>
+      <rect x="376" y="112" width="180" height="8" rx="4" class="fill-muted"/>
+      <text x="376" y="150" class="t-muted" font-size="12">key ● key_7f3a</text>
+      <text x="376" y="174" class="mono" font-size="12">hash 9f2c…</text>
+    </g>
+    <rect x="496" y="140" width="110" height="22" rx="11" class="box-amber"/><text x="551" y="155" text-anchor="middle" class="t-amber" font-size="11" font-weight="600">hidden in UI</text>
+    <!-- forget -->
+    <rect x="680" y="40" width="260" height="150" rx="10" class="box"/>
+    <text x="696" y="66" class="t-muted" font-weight="600">████████████</text>
+    <rect x="696" y="80" width="200" height="8" rx="4" class="line-red dash"/>
+    <rect x="696" y="96" width="160" height="8" rx="4" class="line-red dash"/>
+    <rect x="696" y="112" width="180" height="8" rx="4" class="line-red dash"/>
+    <text x="696" y="150" class="t-red" font-size="12" font-weight="600">key ✕ destroyed</text>
+    <text x="696" y="174" class="mono" font-size="12" font-weight="600">hash 9f2c…</text>
+    <rect x="816" y="140" width="110" height="22" rx="11" class="box-red"/><text x="871" y="155" text-anchor="middle" class="t-red" font-size="11" font-weight="600">content gone</text>
+    <!-- chain -->
+    <line x1="20" y1="232" x2="960" y2="232" class="line-teal"/>
+    <line x1="170" y1="190" x2="170" y2="224" class="line-teal dash"/>
+    <line x1="490" y1="190" x2="490" y2="224" class="line-teal dash"/>
+    <line x1="810" y1="190" x2="810" y2="224" class="line-teal dash"/>
+    <circle cx="60" cy="232" r="5" class="box-teal"/><circle cx="170" cy="232" r="8" class="box-teal"/>
+    <circle cx="330" cy="232" r="5" class="box-teal"/><circle cx="490" cy="232" r="8" class="box-teal"/>
+    <circle cx="650" cy="232" r="5" class="box-teal"/><circle cx="810" cy="232" r="8" class="box-teal"/>
+    <circle cx="920" cy="232" r="5" class="box-teal"/>
+    <text x="490" y="264" text-anchor="middle" class="t-teal" font-weight="600">hash chain unchanged → verify still passes ✓</text>
+  </svg></div>
+  <figcaption>You can rewrite your history; the agent can't. Forgetting destroys the content but keeps the proof that something was there.</figcaption>
+  </figure>
+</section>
+
+<!-- 13 DECISIONS -->
+<section id="decisions">
+  <div class="kicker">15 · Decisions</div>
+  <h2>Settled and open</h2>
+  <div class="tiles">
+    <div class="tile ok"><span class="n">001</span>Generic, not payments</div>
+    <div class="tile ok"><span class="n">002</span>Engine is the product</div>
+    <div class="tile ok"><span class="n">003</span>Open source</div>
+    <div class="tile ok"><span class="n">004</span>UI is the product</div>
+    <div class="tile ok"><span class="n">005</span>Edits are appended events</div>
+    <div class="tile ok"><span class="n">006</span>Reuse in-toto / DSSE / SCITT</div>
+    <div class="tile ok"><span class="n">007</span>Embeddable, multi-principal</div>
+    <div class="tile ok"><span class="n">008</span>reasonfrom.com</div>
+    <div class="tile ok"><span class="n">009</span>Drafts wait for your yes</div>
+    <div class="tile ok"><span class="n">010</span>HTTP+JSON, one op catalog</div>
+    <div class="tile ok"><span class="n">011</span>Embedders: typed calls only</div>
+    <div class="tile ok"><span class="n">012</span>Training: projection, not dump</div>
+    <div class="tile ok"><span class="n">013</span>Mine codebases, compile to tools</div>
+    <div class="tile ok"><span class="n">014</span>Local-first LLM modes; decide() has no LLM</div>
+    <div class="tile ok"><span class="n">015</span>Vectors &amp; graph are derived indexes</div>
+    <div class="tile ok"><span class="n">016</span>One principal + team delegation</div>
+    <div class="tile ok"><span class="n">017</span>Hypotheticals at half weight</div>
+    <div class="tile ok"><span class="n">018</span>Others' repos = context only</div>
+    <div class="tile ok"><span class="n">019</span>Inferred stakes only safer</div>
+    <div class="tile ok"><span class="n">020</span>Datasets: you or embedder + consent</div>
+    <div class="tile ok"><span class="n">021</span>Defer Tracekit / TRACE interop</div>
+    <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
+  </div>
+  <div class="tiles" style="margin-top:8px">
+    <div class="tile q"><span class="n">open</span>Matchers vs LLM conditions</div>
+    <div class="tile q"><span class="n">open</span>Key per event or per day</div>
+    <div class="tile q"><span class="n">open</span>Attested review UI</div>
+      </div>
+</section>
+
+<footer>From PLAN.md, spec/ and docs/decisions/ · 2026-11-07 · UI and SDK shapes are examples, not final.</footer>
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem('phrone-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('phrone-theme', next); } catch (e) {}
+  });
+  var buttons = document.querySelectorAll('#appSide button');
+  var mobile = document.getElementById('mockTabs');
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(function (s) { s.hidden = s.id !== id; });
+    buttons.forEach(function (b) { b.classList.toggle('on', b.dataset.s === id); });
+    mobile.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.s === id ? 'true' : 'false'); });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { show(b.dataset.s); });
+    var m = document.createElement('button');
+    m.className = 'tab'; m.type = 'button'; m.dataset.s = b.dataset.s;
+    m.textContent = b.childNodes[0].textContent.trim();
+    m.setAttribute('aria-selected', b.classList.contains('on') ? 'true' : 'false');
+    m.addEventListener('click', function () { show(b.dataset.s); });
+    mobile.appendChild(m);
+  });
+})();
+</script>
+</body>
+</html>

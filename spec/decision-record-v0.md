@@ -1,6 +1,8 @@
-# Decision Record — Schema v0 (draft, 2026-11-02)
+# Decision Record — Schema v0 (draft, 2026-11-02; updated 2026-11-07)
 
-Status: **draft for dogfooding**. Expect breaking changes until v1. Every record is versioned; the store must replay v0 forever.
+Status: **draft for dogfooding**. Nothing is released, so v0 is edited in place until the first release; after that the store must replay v0 forever.
+
+Updated 2026-11-07 for decisions 009–013: principle `status`, `kind` and path scope; provenance `mined`; repository surfaces and `source`; training and compile lineage events (6.17–6.21); forgetting reaches lineage.
 
 ## 1. Purpose
 
@@ -16,7 +18,7 @@ Each event is an in-toto Statement v1, canonicalized with RFC 8785 (JCS), option
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [{ "name": "evt_01J...", "digest": { "sha256": "<sha256 of canonical predicate>" } }],
-  "predicateType": "https://<project-domain>/decision-record/v0",
+  "predicateType": "https://reasonfrom.com/decision-record/v0",
   "predicate": { ...Event... }
 }
 ```
@@ -32,6 +34,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
   "schema_version": "0.1.0",
   "principal": { "type": "person" | "team" | "org" | "role", "id": "prn_owner_…" },   // whose judgment this record is about
   "observer":  { "type": "person" | "agent" | "service", "id": "…" },                   // who captured it; (observer, principal) scopes all inference
+  "delegation": { "principal": { "type": "team" | "org" | "role", "id": "…" }, "basis": "member" | "role" | "assigned" } | null,   // decided on behalf of a group (decision 016)
   "occurred_at": "2026-11-02T10:15:30.123Z",  // when the thing happened
   "recorded_at": "2026-11-02T10:15:30.400Z",  // when written to the store
   "prev": "9f2c...",                   // hash chain
@@ -58,6 +61,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
 | engine | the engine predicted or acted | never |
 | platform | vendor classifier / policy denied or allowed | never |
 | backfill | owner-entered past decision without captured context | full for statement, weak for circumstances |
+| mined | candidate found by a miner in a codebase or its history (`spec/miners-and-compilers-v0.md`) | never, until the owner confirms it (confirmation = human_explicit resolution) |
 
 "Silence is not assent": absence of a choice is never recorded as a choice; it is `human_inferred` with its own confidence.
 
@@ -70,7 +74,8 @@ Fields that may contain personal content are listed per event as `content_fields
 ### 5.1 Circumstances
 ```jsonc
 "circumstances": {
-  "surface": "claude_code.permission_request" | "claude_code.ask_user_question" | "claude_code.plan_approval" | "mcp.tool_call" | "ui.manual" | "ui.question",
+  "surface": "claude_code.permission_request" | "claude_code.ask_user_question" | "claude_code.plan_approval" | "mcp.tool_call" | "ui.manual" | "ui.question"
+           | "repo.adr" | "repo.agent_rules" | "repo.commit" | "repo.pr_review" | "repo.config",   // mined surfaces (decision 013)
   "domain_tags": ["coding", "git", "filesystem"],   // engine- or owner-assigned, editable
   "project": { "path_hash": "sha256:…", "name": "ai-brain" },
   "subject": {                                       // the thing being decided about
@@ -82,7 +87,15 @@ Fields that may contain personal content are listed per event as `content_fields
   },
   "context_refs": [ { "type": "prompt" | "file" | "message", "hash": "sha256:…", "ref": "blob:…" } ],
   "environment": { "permission_mode": "default", "agent": "claude-code", "agent_version": "…" },
-  "summary": "Agent wants to run tests after editing parser"   // content field
+  "summary": "Agent wants to run tests after editing parser",  // content field
+  "source": {                                       // only for mined records (provenance = mined)
+    "repo": { "path_hash": "sha256:…", "name": "ai-brain" },
+    "commit": "a1b2c3…", "path": "docs/decisions/004-ui-is-the-product.md", "span": [12, 30],
+    "author_hash": "sha256:…",                        // compared with the principal's known identities
+    "quote": "…",                                     // content field; kept next to any paraphrase
+    "miner": "adr@0.1.0",
+    "relation": "own" | "team" | "external"            // external = context only, never evidence (decision 018)
+  }
 }
 ```
 
@@ -111,6 +124,8 @@ Fields that may contain personal content are listed per event as `content_fields
 ```
 Stakes are a separate axis from prediction confidence. Autonomy policy consults both.
 
+Inferred stakes may only raise caution. Lowering below the category default needs `source: "owner_set"`; unknown tools default to irreversible + external (decision 019).
+
 ### 5.4 Choice
 ```jsonc
 "choice": {
@@ -128,11 +143,14 @@ Stakes are a separate axis from prediction confidence. Autonomy policy consults 
 ```jsonc
 "principle": {
   "principle_id": "prn_01J…",
+  "status": "proposed" | "active" | "retired" | "rejected",   // only active is used by predict/decide (decision 009)
+  "kind": "constraint" | "preference" | "procedure" | "approval" | "context",   // drives compilers (decision 013)
   "statement": "When a tool wants to run the project's own test command, allow it without asking.",
   "when": { "domain_tags": ["coding"], "surfaces": ["claude_code.permission_request"], "subject_match": { "tool_name": "Bash", "pattern": "^(npm|pnpm|cargo) test" } },
   "then": { "option_kind": "allow", "autonomy_hint": "act" | "act_notify" | "ask" },
-  "scope": { "projects": ["*"], "valid_from": "…", "valid_to": null },
+  "scope": { "projects": ["*"], "paths": ["core/**/*.rs"], "valid_from": "…", "valid_to": null },   // paths = glob patterns; compile to fileMatch / globs / applyTo
   "authored_by": "engine" | "owner",
+  "basis": "observed" | "hypothetical" | "imported",   // hypothetical starts at weight 0.5 (decision 017)
   "confidence": {
     "predictive_accuracy": 0.92,     // fraction of admissible past decisions this principle predicts correctly
     "support": 11, "contradictions": 1, "weak_support": 2,
@@ -186,6 +204,11 @@ Confidence is **computed**, never authored. Owner-authored principles start with
 | 6.14 `question.answered` | human_explicit | alias of `decision_point.resolved` for `ui.question` surfaces | kept distinct for UI filtering |
 | 6.15 `autonomy.policy_set` | human_explicit | `category`, `level: operator\|collaborator\|consultant\|approver\|observer`, `stakes_override` | per-category autonomy configuration is itself an event |
 | 6.16 `calibration.computed` | engine | window, `multiclass_brier`, `top1_accuracy`, `log_loss`, `n`, `excluded_custom` | shown in Health |
+| 6.17 `training_policy.set` | human_explicit | `scope {categories, surfaces, projects}`, `allowed: bool`, `recipients: [principal \| org \| "self"]`, `content: full\|redacted\|hashed_only` | consent for training is itself an event; default = not allowed |
+| 6.18 `dataset.exported` | human_explicit, system | `dataset_id`, `head_hash`, `projection` (sft\|preference\|classification\|eval), `filters`, `included_event_ids_root` (Merkle root), `count`, `manifest_digest`, `recipient` | lineage: which decisions left the store, in what shape, for whom |
+| 6.19 `model.registered` | human_explicit | `model_id`, `trained_on: [dataset_id]`, `artifact_digest`, `role: policy_plugin\|external` | lets forget warn "this decision is in model X" and lets a trained model plug in as a policy engine |
+| 6.20 `source.scanned` | system | `repo`, `commit`, `miners: [..]`, `counts {candidates, duplicates, conflicts}` | marks how far a repo has been mined; re-scans are incremental from here |
+| 6.21 `artifacts.compiled` | human_explicit | `target` (claude_code\|cursor\|kiro\|copilot\|agents_md\|…), `paths`, `file_digests`, `principle_ids`, `head_hash` | which generated file came from which principles; digests detect hand edits |
 
 Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine acts, no notice) · **collaborator** (acts and notifies) · **consultant** (recommends, owner decides) · **approver** (asks, acts on yes) · **observer** (records only).
 
@@ -193,6 +216,9 @@ Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine act
 
 - A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest.
 - `excluded`/`retracted`/`forgotten` set flags; `included` clears `excluded`.
+- A `mined` resolution is never evidence. A later `human_explicit` resolution of the same point (owner confirmation) makes it evidence at weight 1.0.
+- `forgotten` also marks every `dataset.exported`, `model.registered` and `artifacts.compiled` whose inputs included the point as stale (lineage is computed by replay).
+- Derived indexes (full-text, vector, graph) are rebuilt from the chain and never hold truth. A `forgotten` point is purged from all of them before the forget is reported complete (decision 015). Each vector records its embedding model and version.
 - `amended` patches are applied in order on top of the original.
 - A principle's effective state is its latest `introduced|revised` snapshot plus the latest `evaluated` confidence, unless `retired`.
 - Admissible evidence set for extraction = resolved decision points with provenance in {human_explicit, human_observed} at weight 1.0, {human_inferred, backfill-circumstances} at 0.5, not excluded/retracted, not engine/platform decided.
@@ -210,7 +236,7 @@ If the owner later sets `autonomy.policy_set {category: filesystem_write, level:
 
 ## 9. Open questions for v0.2
 
-- Multi-principal: can a decision point have several principals (a team decision)? Proposal: one principal per record, with a `delegation` link to the group principal.
+- ~~Multi-principal~~ → one principal per record plus `delegation` (decision 016).
 - Embedders: which header fields are mandatory for an SDK emitter with no UI (minimum viable record)?
 
 - Represent `when` conditions as structured matchers only, or allow an LLM-evaluated natural-language condition with a cached verdict per decision point?

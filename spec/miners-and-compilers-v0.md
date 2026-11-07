@@ -1,0 +1,93 @@
+# Miners and Compilers — v0 sketch (2026-11-07)
+
+Status: **accepted direction (decision 013)**; details are a sketch. Two new families of adapters around the unchanged core:
+
+- **Miners** read existing material (a codebase and its history) and propose candidate decisions. They solve the cold-start problem: day one starts with history, not with nothing.
+- **Compilers** turn accepted principles into the artifacts each AI tool already reads (skills, steering, rules, instructions), and into training datasets (`spec/api-v0.md` §8).
+
+Both are adapters: thin, replaceable, expected to churn as tools change their file formats. The record format and the validation step are what stay.
+
+```
+sources ──► miners ──► candidates ──► YOU validate ──► chain ──► principles ──► compilers ──► tool artifacts
+                                                                     │                     └─► training datasets
+                                                                     └─► decide() (live enforcement)
+```
+
+## 1. Miners
+
+### 1.1 Sources and what each yields
+
+| Source | Yields | Default strength |
+|---|---|---|
+| ADRs, `docs/decisions/`, RFCs, design docs | explicit decision + rationale + rejected options | high |
+| Existing agent files: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, `.kiro/steering`, `.github/copilot-instructions.md` | already-written principles | high (imported as owner-authored principles, still need confirmation) |
+| Git history: reverts, "replace X with Y", dependency add/remove, migrations | choice between options; a revert is a rejected option | medium |
+| PR review comments ("don't X, use Y"), requested changes | corrections, close to overrides | medium-high |
+| Lint, formatter, CI, CODEOWNERS, branch protection | rules already enforced | high for constraint, low for rationale |
+| Code patterns (consistent error handling, layering, naming) | inferred conventions | low |
+
+### 1.2 Rules
+
+1. **Mined is never evidence until you confirm it.** Candidates are written with provenance `mined` (new value; admissibility: never). Confirming one in the UI appends a `decision_point.resolved` with provenance `human_explicit`, which wins under the existing replay rule (strongest provenance wins). No new event kind is needed. Rejecting one appends `decision.excluded`.
+2. **Author ≠ principal.** Every candidate carries `source.author_hash`. For a personal principal, only material authored by the principal counts by default; other authors' choices become team context, not your judgment. For a team or org principal, all members' material counts.
+3. **Local only.** Miners run inside the daemon. Code stays on disk; the chain stores content-addressed refs, hashes and short encrypted summaries. Any LLM used is the owner's (cloud or local).
+4. **Batch review is a first-class screen.** Candidates are grouped and deduplicated, with conflicts highlighted ("these 3 commits contradict ADR-004") and one-click confirm / edit / reject, ordered by expected value.
+5. **Incremental.** A scan records `source.scanned {repo, commit, miners, counts}`. Re-scans only read what changed since that commit.
+
+## 2. Compilers
+
+### 2.1 Principle type decides artifact type
+
+Every principle gets a `kind` (inferred, owner-editable):
+
+| kind | Example | Compiles to |
+|---|---|---|
+| constraint | "Never force-push main" | rule / steering with `always`; plus a permission deny; plus live enforcement through `decide()` where the tool has hooks |
+| preference | "Prefer SQLite for local tools" | rule / steering scoped by file globs |
+| procedure | "How we add a migration" | a skill (step-by-step, with references) |
+| approval | "Run tests without asking" | permissions allow-list and hook policy, not prose |
+| context | "This repo is the reference client" | always-on instructions |
+
+### 2.2 Targets (formats to re-verify before coding; they change often)
+
+| Tool | constraint / preference / context | procedure | approval |
+|---|---|---|---|
+| Claude Code | `CLAUDE.md` section | `.claude/skills/<name>/SKILL.md` | `settings.json` permissions + Phrone hooks |
+| Cursor | `.cursor/rules/*.mdc` (globs, alwaysApply) | rule with manual inclusion | — |
+| Kiro | `.kiro/steering/*.md` (inclusion: always / fileMatch / manual) | steering, manual inclusion | hooks where supported |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` (applyTo) | prompt files | — |
+| Windsurf, Cline, others | their rules folder | — | — |
+| Any tool | `AGENTS.md` (cross-tool baseline) | — | — |
+| Any MCP client | **live**: Phrone MCP server exposes principles as resources and prompts, always current | prompts | via MCP proxy |
+| Training | dataset projections (`spec/api-v0.md` §8) | — | — |
+
+### 2.3 Rules
+
+1. **Only active (accepted) principles compile**, above a per-target confidence floor. `always_ask` compiles to "ask the user before …".
+2. **Generated files carry a header**: principle ids, confidence, chain head, "generated by Phrone; edit in Phrone or edit here and Phrone will pick it up".
+3. **Round trip.** Phrone stores a hash of each generated file. If someone edits it by hand, the diff becomes a proposed principle revision in the review queue, so the files and the record never silently drift apart.
+4. **Recorded.** Every compile appends `artifacts.compiled {target, paths, file_digests, principle_ids, head_hash}`, so you can answer "which rule file came from which decisions?".
+5. **Static files are snapshots; the MCP server and hooks are live.** Where a tool supports hooks or MCP, prefer live enforcement and use static files as the fallback.
+6. **Writes need approval.** Compilers show a diff and write only after you click apply (or on a schedule you set per target).
+
+## 3. Schema and API impact
+
+Folded into the v0 schema and API on 2026-11-07:
+- Provenance `mined` (admissible: never; evidence only after a human_explicit confirmation).
+- Principle `status`, `kind`, and `scope.paths` (globs).
+- Repository surfaces (`repo.adr`, `repo.agent_rules`, `repo.commit`, `repo.pr_review`, `repo.config`) and `circumstances.source`.
+- Events 6.20 `source.scanned`, 6.21 `artifacts.compiled`.
+- API §4.8c: `sources.scan`, `candidates.*`, `compile.targets / preview / apply / drift`.
+
+## 4. Phasing
+
+- **Phase 1:** miner for ADRs/docs and existing agent files only (high-value, low-noise). Gives dogfooding a non-empty start.
+- **Phase 2:** git-history and PR-review miners; compiler to `AGENTS.md` + `CLAUDE.md` + Cursor + Kiro; candidates review screen.
+- **Phase 3:** skills compiler (procedures); permissions compiler; round-trip edit detection.
+- **Phase 5:** live MCP principles server; more targets.
+
+## 5. Open questions
+
+- How much may an LLM paraphrase when it turns a review comment into a candidate? Proposal: always keep the quote next to the paraphrase.
+- ~~Scanning repos you don't own~~ → context only, never evidence (decision 018).
+- One compiled file per principle, or grouped by topic? Tools load files differently; decide per target.
