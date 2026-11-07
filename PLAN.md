@@ -86,11 +86,12 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 
 ### Phase 0.5 — Prove it first (decision 027; red team `docs/reviews/2026-11-08-red-team.md`)
 - [x] Exp 1 · transcript replay → **FAIL** for permission prompts: 6 human decisions out of 1,118 in ~1 week, auto mode (`docs/experiments/2026-11-08-exp1-transcript-replay.md`)
-- [ ] Exp 2 · conversation decision extraction: recover decisions 008–027 from the session-2 transcript; score recall / precision
+- [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
+- [ ] Exp 2b · same extractor on an unlabelled transcript (session 1 vs decisions 001–007)
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
 - [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
-- [ ] Scope decision after Exp 2: full act/ask engine vs judgment ledger first
+- [ ] Scope decision after Exp 2b: full act/ask engine vs judgment ledger first
 - [ ] Threat model `docs/security/threat-model.md` (decision 026)
 - [ ] Evaluation spec: baselines, time-split held-out data, coverage at fixed precision (red team F7)
 
@@ -183,6 +184,6 @@ See `docs/decisions/` for one file per decision. Summary:
 
 **Last updated:** 2026-11-08 (session 2, after red team)
 **Phase:** 0.5 — Prove it first. JSON Schema freeze paused (decision 027).
-**Done this session:** API v0; decisions 008–027; miners + compilers spec; visual map; review zip; red-team review (`docs/reviews/2026-11-08-red-team.md`); spec fixes for F1–F4, F8 (decisions 022–026); Exp 1 transcript replay → FAIL for permission prompts: judgment lives in conversation, not prompts.
-**Next action:** Exp 2 — extract decisions from the session-2 transcript and score against decisions 008–027 (needs owner OK to process that transcript). Then the scope decision.
+**Done this session:** API v0; decisions 008–027; miners + compilers spec; visual map; review zip; red-team review (`docs/reviews/2026-11-08-red-team.md`); spec fixes for F1–F4, F8 (decisions 022–026); Exp 1 transcript replay → FAIL for permission prompts: judgment lives in conversation, not prompts. Exp 2 conversation extraction → PASS (upper bound).
+**Next action:** Exp 2b — same blind extractor on the unlabelled session-1 transcript, scored against decisions 001–007 (needs owner OK). Then the scope decision. Exp 2 passed (20/20, 0 wrong) but on a transcript that labelled its decisions.
 **Blockers:** None. Open item: register reasonfrom.com and package names (owner, later).
