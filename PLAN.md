@@ -91,7 +91,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] Exp 2 · conversation decision extraction → **PASS** on a labelled transcript: recall 20/20, 0 wrong (`docs/experiments/2026-11-08-exp2-conversation-extraction.md`); upper bound only
 - [x] Exp 2b · unlabelled transcript → **PASS**: 6/8 key items fully, 1 partly; 0 wrong; misses were assistant-authored decisions never approved by the owner (`docs/experiments/2026-11-08-exp2b-unlabelled-transcript.md`)
 - [x] First-principles foundation written (`docs/foundations/first-principles.md`)
-- [ ] Exp Q1 · question chain from sessions 1 + 2 — check 1 (automatic merges) **PASS**; checks 2–4 await owner review of `docs/experiments/2026-11-08-expq1-question-chain-raw.md` (criteria: `…-expq1-criteria.md`)
+- [x] Exp Q1 · question chain from sessions 1 + 2 → **PASS** (4/4 checks; 77 questions, 15 merge groups, 55 decisions) (`docs/experiments/2026-11-08-expq1-question-chain.md`) → decision 030
 - [x] Origin audit: every decision 001–028 tagged; assistant-only parts of 004–007 confirmed by the owner 2026-11-08
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
@@ -105,7 +105,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [ ] Rust core library: local append-only store, canonical serialization, hash chain, per-decision keys, `principal` field, `origin` + approval reference on every decision
 - [ ] Conversation capture: opt-in per project; reads Claude Code transcripts after a session ends (no hot path)
 - [ ] Decision-doc / ADR miner and existing agent-file import (`spec/miners-and-compilers-v0.md`)
-- [ ] Extraction: candidates with origin tag, evidence quote, confidence; LLM modes none / local / cloud (decision 014)
+- [ ] Extraction: candidates with origin tag, evidence quote, confidence; questions and links from the start (decision 030); LLM modes none / local / cloud (decision 014)
 - [ ] Review queue: confirm / edit / reject, with a review budget (≤ 10 min / week, red team F6)
 - [ ] Principles: owner accepts; basis + origin shown
 - [ ] Compile to AGENTS.md and user-level CLAUDE.md (diff → apply; personal principles never written to shared repo files)
@@ -125,7 +125,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - **Open item (owner action):** register reasonfrom.com and `phrone` on crates.io, npm and PyPI
 - Tauri vs Electron: confirm Tauri webview is sufficient for the feed/filter UX (decide by prototype in Phase 1)
 - Miners + compilers (013): paraphrase limits for mined candidates (proposal: always keep the quote); one compiled file per principle vs grouped
-- **Question model (proposed 030, not yet approved):** decisions form a graph of questions and answers. Store each question twice: verbatim *instances* (evidence) and a *canonical* question with scope; links `same_as`, `part_of`, `answers`, `raises`, `assumes`, `supersedes`, `reverses`; reversing an answer flags everything downstream "needs review"; implicit questions marked inferred. Pending experiment: run the extractor on sessions 1 + 2 to build canonical questions, merges (test case: the two gRPC-vs-HTTP questions) and decomposition trees; owner checks a sample.
+- ~~Question model~~ → decision 030 (Exp Q1 passed).
 - Technical items to settle while writing the JSON Schema: matcher format for `when`, key granularity for crypto-shredding, free-form decisions in calibration, attested review UI, multi-tenant stores (schema §9, API §7)
 
 ## Decisions log
@@ -163,11 +163,12 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Prove it first: contract freeze paused; experiments decide the v1 scope |
 | 2026-11-08 | Name confirmed by owner: Phrone (domain stays reasonfrom.com) |
 | 2026-11-08 | v1 = judgment ledger (conversations + docs → confirmed decisions → principles → AGENTS.md / CLAUDE.md); act/ask engine and platform deferred |
+| 2026-11-08 | Question model: verbatim instances → canonical scoped questions; typed links (same_as, part_of, answers, raises, assumes, supersedes, reverses, follows); reversal flags dependents for review |
 
 ## Status
 
-**Last updated:** 2026-11-08 (end of session 2)
+**Last updated:** 2026-11-08 (session 3)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
-**Done this session:** API v0 sketch; miners + compilers spec; decisions 008–029 (origin tagged on all 001–029; 004–007 confirmed by owner); visual map `PLAN-visualization-for-human.html`; red-team review (`docs/reviews/`); Exp 1 FAIL for permission prompts, Exp 2 / 2b PASS for conversation extraction (`docs/experiments/`); roadmap re-cut around the ledger; review pack `~/Downloads/phrone-review-2026-11-08.zip`; question model designed (proposed 030).
-**Next action:** owner answers Exp Q1 checks 2–4 (merges §2, decomposition §3, chain §5 of the raw file); then record 030 (question model) if it passes, add the chain diagram to the page, then threat model + evaluation spec.
+**Done this session:** (session 3) Exp Q1 PASS; decision 030 question model; schema §5.7 + events 6.22–6.24; chain diagram on the page.
+**Next action:** threat model (`docs/security/threat-model.md`, decision 026), then evaluation spec. Owner to approve the 5 blueprint proposals (git project ledger, CLI + plugin, SessionEnd capture, two ledgers, re-litigation metric).
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.

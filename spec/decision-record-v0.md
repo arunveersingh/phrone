@@ -184,6 +184,31 @@ Confidence is **computed**, never authored. Owner-authored principles start with
 }
 ```
 
+### 5.7 Question and link (decision 030)
+```jsonc
+"question": {
+  "question_id": "q_01J…",
+  "text": "Which transport should the local API use: gRPC or HTTP+JSON?",   // canonical, short, neutral
+  "scope": { "project": "phrone", "area": "api", "referent": null },     // same words + different referent = different question
+  "status": "open" | "answered" | "superseded",
+  "inferred": false,                       // true = never asked out loud; needs owner confirmation
+  "instances": [                            // verbatim evidence, never edited (content-bearing, forgettable)
+    { "instance_id": "qi_…", "text": "which one is more efficient - grpc or http?", "asked_by": "owner" | "assistant" | "other", "source_ref": "session:…#turn", "at": "…" }
+  ]
+}
+"link": {
+  "link_id": "lnk_…",
+  "type": "same_as" | "part_of" | "answers" | "raises" | "assumes" | "supersedes" | "reverses" | "follows",
+  "from": "qi_… | q_… | evt_… (decision) | fnd_… (finding)",
+  "to":   "q_… | evt_… | fnd_…",
+  "status": "proposed" | "confirmed" | "rejected",      // only confirmed links drive recall and needs-review
+  "basis_quote": "…"                                     // why the extractor proposed it
+}
+```
+Allowed pairs: `same_as` instance → question; `part_of` question → question; `answers` decision → question; `raises` decision|finding → question; `assumes` decision → decision|finding; `supersedes` / `reverses` decision → decision; `follows` any → any (soft, time order only).
+
+Every decision also carries `approval { quote, certainty: "clear" | "uncertain", added_after_approval: ["…"] }`.
+
 ## 6. Event kinds
 
 | kind | provenance allowed | payload | notes |
@@ -209,6 +234,9 @@ Confidence is **computed**, never authored. Owner-authored principles start with
 | 6.19 `model.registered` | human_explicit | `model_id`, `trained_on: [dataset_id]`, `artifact_digest`, `role: policy_plugin\|external` | lets forget warn "this decision is in model X" and lets a trained model plug in as a policy engine |
 | 6.20 `source.scanned` | system | `repo`, `commit`, `miners: [..]`, `counts {candidates, duplicates, conflicts}` | marks how far a repo has been mined; re-scans are incremental from here |
 | 6.21 `artifacts.compiled` | human_explicit | `target` (claude_code\|cursor\|kiro\|copilot\|agents_md\|…), `paths`, `file_digests`, `principle_ids`, `head_hash` | which generated file came from which principles; digests detect hand edits |
+| 6.22 `question.recorded` / `question.revised` | human_explicit, mined, engine | question (full snapshot) | engine/mined questions are proposals until confirmed |
+| 6.23 `link.proposed` / `link.confirmed` / `link.rejected` | engine, mined (proposed); human_explicit (confirm/reject) | link | decision 030 |
+| 6.24 `review.flagged` / `review.cleared` | engine (flag), human_explicit (clear) | `target_id`, `cause_id` (the superseded/reversed decision or withdrawn finding), `path` | needs-review propagation; never changes a decision by itself |
 
 Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine acts, no notice) · **collaborator** (acts and notifies) · **consultant** (recommends, owner decides) · **approver** (asks, acts on yes) · **observer** (records only).
 
@@ -224,6 +252,8 @@ Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine act
 - `amended` patches are applied in order on top of the original.
 - A principle's effective state is its latest `introduced|revised` snapshot plus the latest `evaluated` confidence, unless `retired`.
 - Admissible evidence set for extraction = resolved decision points with provenance in {human_explicit, human_observed} at weight 1.0, {human_inferred, backfill-circumstances} at 0.5, not excluded/retracted, not engine/platform decided.
+- **Question model (decision 030).** A question's status is `answered` while a confirmed `answers` link points to it from a non-superseded decision. When a decision is superseded or reversed, or a finding is withdrawn, replay emits `review.flagged` for every decision reachable through confirmed `assumes` links (transitively). `follows` links never flag. A flag stays until the owner clears it, revises the decision or reverses it.
+- Recall matches a new question instance to canonical questions with the same scope only; a match across scopes is shown as "related", never as "already decided".
 - Nothing is ever deleted from the chain. Verification = recompute every `prev`, check every subject digest, check signatures if present, check anchors if present.
 
 ## 8. Minimal worked example (Claude Code permission prompt)

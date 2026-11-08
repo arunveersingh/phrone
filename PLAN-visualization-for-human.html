@@ -103,7 +103,7 @@ pre { background: var(--code-bg); border: 1px solid var(--border); border-radius
 .diagram .lane { stroke: var(--border); stroke-width: 1.3; stroke-dasharray: 3 4; }
 .diagram .dashed-box { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 6 5; }
 .mk-muted { fill: var(--muted); } .mk-teal { fill: var(--teal); } .mk-accent { fill: var(--accent); }
-.mk-amber { fill: var(--amber); } .mk-green { fill: var(--green); }
+.mk-amber { fill: var(--amber); } .mk-green { fill: var(--green); } .mk-red { fill: var(--red); }
 
 /* app mock */
 .app { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
@@ -184,6 +184,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
       <a href="#compile">Compile</a>
       <a href="#training">Training</a>
       <a href="#trust">Trust</a>
+      <a href="#chain">Chain</a>
       <a href="#decisions">Decisions</a>
     </nav>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">◐</button>
@@ -1269,8 +1270,101 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 </section>
 
 <!-- 13 DECISIONS -->
+<!-- 15 QUESTION CHAIN -->
+<section id="chain">
+  <div class="kicker">15 · Question chain (decision 030)</div>
+  <h2>Every decision answers a question and rests on earlier answers</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 980 580" role="img" aria-label="Left: five wordings of the transport question merge into one canonical question, answered by decision 010, which assumes decision 004. Right: this project's own chain from the red team through experiments to decision 028 and on to decision 030; withdrawing a finding flags every decision that assumes it.">
+    <text x="20" y="26" font-weight="700" font-size="14">Many wordings → one question</text>
+    <text x="500" y="26" font-weight="700" font-size="14">This project's real chain</text>
+    <line x1="470" y1="14" x2="470" y2="566" class="lane"/>
+
+    <!-- A: merge -->
+    <rect x="20" y="50" width="220" height="30" rx="6" class="box-2"/><text x="30" y="70" font-size="12">“more efficient - grpc or http?”</text>
+    <rect x="20" y="90" width="220" height="30" rx="6" class="box-2"/><text x="30" y="110" font-size="12">“grpc better or http+json?”</text>
+    <rect x="20" y="130" width="220" height="30" rx="6" class="box-2"/><text x="30" y="150" font-size="12">“gRPC or HTTP?” · assistant ×3</text>
+    <text x="130" y="180" text-anchor="middle" class="t-muted" font-size="12">verbatim instances (evidence)</text>
+    <path d="M240 65 C 265 65, 265 105, 284 105" class="line"/>
+    <path d="M240 105 L 284 105" class="line"/>
+    <path d="M240 145 C 265 145, 265 105, 284 105" class="line"/>
+    <polygon points="-6,-5 2,0 -6,5" class="mk-muted" transform="translate(290 105)"/>
+    <text x="262" y="44" text-anchor="middle" class="t-muted" font-size="11">same_as</text>
+    <rect x="292" y="80" width="160" height="50" rx="8" class="box-teal"/>
+    <text x="372" y="101" text-anchor="middle" font-weight="600">Q27 transport</text>
+    <text x="372" y="119" text-anchor="middle" class="t-muted" font-size="11">scope: phrone · api</text>
+
+    <rect x="292" y="200" width="160" height="40" rx="8" class="box-accent"/>
+    <text x="372" y="225" text-anchor="middle" font-weight="600">010 HTTP+JSON</text>
+    <line x1="372" y1="200" x2="372" y2="138" class="line"/>
+    <polygon points="-5,6 5,6 0,-2" class="mk-muted" transform="translate(372 136)"/>
+    <text x="380" y="172" class="t-muted" font-size="11">answers</text>
+
+    <rect x="292" y="300" width="160" height="40" rx="8" class="box-accent"/>
+    <text x="372" y="325" text-anchor="middle" font-weight="600">004 Rust + Tauri</text>
+    <line x1="372" y1="240" x2="372" y2="292" class="line"/>
+    <polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(372 296)"/>
+    <text x="380" y="272" class="t-muted" font-size="11">assumes</text>
+
+    <text x="20" y="226" font-size="12">Asked 5× in 2 sessions.</text>
+    <text x="20" y="246" font-size="12">With Phrone, the 2nd ask gets:</text>
+    <rect x="20" y="256" width="250" height="44" rx="8" class="box"/>
+    <text x="30" y="275" font-size="12">“Decided 11-07: HTTP+JSON,</text>
+    <text x="30" y="292" font-size="12">because … Still true?”</text>
+
+    <!-- legend -->
+    <rect x="20" y="420" width="14" height="14" rx="3" class="box-teal"/><text x="42" y="432" font-size="12">question (canonical, scoped)</text>
+    <rect x="20" y="446" width="14" height="14" rx="3" class="box-accent"/><text x="42" y="458" font-size="12">decision</text>
+    <rect x="20" y="472" width="14" height="14" rx="3" class="box-amber"/><text x="42" y="484" font-size="12">finding (review, experiment)</text>
+    <line x1="20" y1="506" x2="44" y2="506" class="line"/><text x="52" y="510" font-size="12">confirmed link: answers · raises · assumes</text>
+    <line x1="20" y1="530" x2="44" y2="530" class="line dash"/><text x="52" y="534" font-size="12">follows: time order only, never flags</text>
+    <line x1="20" y1="554" x2="44" y2="554" class="line-red dash"/><text x="52" y="558" font-size="12">needs-review propagation</text>
+
+    <!-- B: chain -->
+    <rect x="620" y="44" width="200" height="32" rx="8" class="box-amber"/><text x="720" y="65" text-anchor="middle" font-weight="600">Red team · 26 findings</text>
+    <line x1="720" y1="76" x2="720" y2="98" class="line"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 102)"/>
+    <text x="728" y="92" class="t-muted" font-size="11">raises</text>
+    <rect x="620" y="104" width="200" height="32" rx="8" class="box-teal"/><text x="720" y="125" text-anchor="middle" font-weight="600">How to proceed?</text>
+    <line x1="720" y1="136" x2="720" y2="158" class="line"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 162)"/>
+    <text x="728" y="152" class="t-muted" font-size="11">answered by</text>
+    <rect x="620" y="164" width="200" height="32" rx="8" class="box-accent"/><text x="720" y="185" text-anchor="middle" font-weight="600">027 prove it first</text>
+
+    <path d="M720 196 L720 214 M720 214 L570 214 L570 228 M720 214 L870 214 L870 228 M720 214 L720 228" class="line"/>
+    <polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(570 232)"/>
+    <polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 232)"/>
+    <polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(870 232)"/>
+    <text x="828" y="208" class="t-muted" font-size="11">raises</text>
+    <rect x="500" y="234" width="140" height="40" rx="8" class="box-amber"/><text x="570" y="252" text-anchor="middle" font-weight="600">Exp 1 ✗</text><text x="570" y="267" text-anchor="middle" class="t-muted" font-size="11">prompts: 6 of 1,118</text>
+    <rect x="650" y="234" width="140" height="40" rx="8" class="box-amber"/><text x="720" y="252" text-anchor="middle" font-weight="600">Exp 2 ✓</text><text x="720" y="267" text-anchor="middle" class="t-muted" font-size="11">chats: 20 / 20</text>
+    <rect x="800" y="234" width="140" height="40" rx="8" class="box-amber"/><text x="870" y="252" text-anchor="middle" font-weight="600">Exp 2b ✓</text><text x="870" y="267" text-anchor="middle" class="t-muted" font-size="11">unlabelled: 0 wrong</text>
+
+    <path d="M570 290 L870 290 M720 290 L720 312 M570 290 L570 274 M720 290 L720 274 M870 290 L870 274" class="line"/>
+    <polygon points="-5,6 5,6 0,-2" class="mk-muted" transform="translate(570 280)"/>
+    <polygon points="-5,6 5,6 0,-2" class="mk-muted" transform="translate(720 280)"/>
+    <polygon points="-5,6 5,6 0,-2" class="mk-muted" transform="translate(870 280)"/>
+    <rect x="620" y="314" width="200" height="34" rx="8" class="box-accent"/><text x="720" y="336" text-anchor="middle" font-weight="600">028 judgment ledger</text>
+    <text x="728" y="306" class="t-muted" font-size="11">assumes</text>
+
+    <path d="M500 254 C 470 254, 470 331, 618 336" class="line-red dash"/>
+    <text x="500" y="378" class="t-red" font-size="11">withdraw a finding →</text>
+    <text x="500" y="393" class="t-red" font-size="11">028 flagged “needs review”</text>
+
+    <line x1="720" y1="348" x2="720" y2="398" class="line dash"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 402)"/>
+    <text x="728" y="378" class="t-muted" font-size="11">follows</text>
+    <rect x="620" y="404" width="200" height="32" rx="8" class="box-teal"/><text x="720" y="425" text-anchor="middle" font-weight="600">How to store questions?</text>
+    <line x1="720" y1="436" x2="720" y2="458" class="line"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 462)"/>
+    <text x="728" y="452" class="t-muted" font-size="11">raises</text>
+    <rect x="620" y="464" width="200" height="32" rx="8" class="box-amber"/><text x="720" y="485" text-anchor="middle" font-weight="600">Exp Q1 ✓ 4 / 4</text>
+    <line x1="720" y1="496" x2="720" y2="518" class="line"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 522)"/>
+    <text x="728" y="512" class="t-muted" font-size="11">assumed by</text>
+    <rect x="620" y="524" width="200" height="34" rx="8" class="box-accent"/><text x="720" y="546" text-anchor="middle" font-weight="600">030 question model</text>
+  </svg></div>
+  <figcaption>Sessions 1 and 2 rebuilt as 77 questions, 15 merge groups and 55 decisions (Exp Q1 passed). The same structure lets Phrone answer a repeated question and flag what goes stale.</figcaption>
+  </figure>
+</section>
+
 <section id="decisions">
-  <div class="kicker">15 · Decisions</div>
+  <div class="kicker">16 · Decisions</div>
   <h2>Settled and open</h2>
   <div class="tiles">
     <div class="tile ok"><span class="n">001</span>Generic, not payments</div>
@@ -1298,6 +1392,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">027</span>Prove it first: Exp 1 fail (prompts), Exp 2 / 2b pass (conversations)</div>
     <div class="tile ok"><span class="n">028</span>v1 = judgment ledger; act/ask deferred</div>
     <div class="tile ok"><span class="n">029</span>Name confirmed: Phrone</div>
+    <div class="tile ok"><span class="n">030</span>Question model: wordings → one question; chain of answers; stale flags</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
   </div>
   <div class="tiles" style="margin-top:8px">
@@ -1307,7 +1402,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
       </div>
 </section>
 
-<footer>From PLAN.md, spec/ and docs/decisions/ · 2026-11-07 · UI and SDK shapes are examples, not final.</footer>
+<footer>From PLAN.md, spec/ and docs/decisions/ · 2026-11-08 · UI and SDK shapes are examples, not final.</footer>
 </main>
 
 <script>
