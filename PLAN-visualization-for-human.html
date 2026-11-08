@@ -1275,7 +1275,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
   <div class="kicker">15 · Question chain (decision 030)</div>
   <h2>Every decision answers a question and rests on earlier answers</h2>
   <figure class="card"><div class="fig-scroll">
-  <svg class="diagram" viewBox="0 0 980 580" role="img" aria-label="Left: five wordings of the transport question merge into one canonical question, answered by decision 010, which assumes decision 004. Right: this project's own chain from the red team through experiments to decision 028 and on to decision 030; withdrawing a finding flags every decision that assumes it.">
+  <svg class="diagram" viewBox="0 0 980 580" role="img" aria-label="Left: five wordings of the transport question merge into one canonical question, answered by decision 010, which assumes decision 004. Right: this project's own chain from the red team through experiments to decision 028 and on to decision 030; changing a fact flags every decision that assumes it.">
     <text x="20" y="26" font-weight="700" font-size="14">Many wordings → one question</text>
     <text x="500" y="26" font-weight="700" font-size="14">This project's real chain</text>
     <line x1="470" y1="14" x2="470" y2="566" class="lane"/>
@@ -1315,13 +1315,13 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <!-- legend -->
     <rect x="20" y="420" width="14" height="14" rx="3" class="box-teal"/><text x="42" y="432" font-size="12">question (canonical, scoped)</text>
     <rect x="20" y="446" width="14" height="14" rx="3" class="box-accent"/><text x="42" y="458" font-size="12">decision</text>
-    <rect x="20" y="472" width="14" height="14" rx="3" class="box-amber"/><text x="42" y="484" font-size="12">finding (review, experiment)</text>
+    <rect x="20" y="472" width="14" height="14" rx="3" class="box-amber"/><text x="42" y="484" font-size="12">fact (only what decisions rest on)</text>
     <line x1="20" y1="506" x2="44" y2="506" class="line"/><text x="52" y="510" font-size="12">confirmed link: answers · raises · assumes</text>
     <line x1="20" y1="530" x2="44" y2="530" class="line dash"/><text x="52" y="534" font-size="12">follows: time order only, never flags</text>
     <line x1="20" y1="554" x2="44" y2="554" class="line-red dash"/><text x="52" y="558" font-size="12">needs-review propagation</text>
 
     <!-- B: chain -->
-    <rect x="620" y="44" width="200" height="32" rx="8" class="box-amber"/><text x="720" y="65" text-anchor="middle" font-weight="600">Red team · 26 findings</text>
+    <rect x="620" y="44" width="200" height="32" rx="8" class="box-amber"/><text x="720" y="65" text-anchor="middle" font-weight="600">Red team · 26 issues</text>
     <line x1="720" y1="76" x2="720" y2="98" class="line"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 102)"/>
     <text x="728" y="92" class="t-muted" font-size="11">raises</text>
     <rect x="620" y="104" width="200" height="32" rx="8" class="box-teal"/><text x="720" y="125" text-anchor="middle" font-weight="600">How to proceed?</text>
@@ -1346,7 +1346,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <text x="728" y="306" class="t-muted" font-size="11">assumes</text>
 
     <path d="M500 254 C 470 254, 470 331, 618 336" class="line-red dash"/>
-    <text x="500" y="378" class="t-red" font-size="11">withdraw a finding →</text>
+    <text x="500" y="378" class="t-red" font-size="11">change a fact →</text>
     <text x="500" y="393" class="t-red" font-size="11">028 flagged “needs review”</text>
 
     <line x1="720" y1="348" x2="720" y2="398" class="line dash"/><polygon points="-5,-6 5,-6 0,2" class="mk-muted" transform="translate(720 402)"/>
@@ -1393,6 +1393,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">028</span>v1 = judgment ledger; act/ask deferred</div>
     <div class="tile ok"><span class="n">029</span>Name confirmed: Phrone</div>
     <div class="tile ok"><span class="n">030</span>Question model: wordings → one question; chain of answers; stale flags</div>
+    <div class="tile ok"><span class="n">031</span>Facts only as what decisions rest on; never compiled</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
   </div>
   <div class="tiles" style="margin-top:8px">

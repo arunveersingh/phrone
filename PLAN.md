@@ -164,11 +164,12 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Name confirmed by owner: Phrone (domain stays reasonfrom.com) |
 | 2026-11-08 | v1 = judgment ledger (conversations + docs → confirmed decisions → principles → AGENTS.md / CLAUDE.md); act/ask engine and platform deferred |
 | 2026-11-08 | Question model: verbatim instances → canonical scoped questions; typed links (same_as, part_of, answers, raises, assumes, supersedes, reverses, follows); reversal flags dependents for review |
+| 2026-11-08 | Facts are bounded: a fact exists only as what a decision rests on (or is added by hand); facts never compile; changing one flags dependents |
 
 ## Status
 
 **Last updated:** 2026-11-08 (session 3)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
-**Done this session:** (session 3) Exp Q1 PASS; decision 030 question model; schema §5.7 + events 6.22–6.24; chain diagram on the page.
+**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; schema §5.7 + events 6.22–6.24; chain diagram on the page.
 **Next action:** threat model (`docs/security/threat-model.md`, decision 026), then evaluation spec. Owner to approve the 5 blueprint proposals (git project ledger, CLI + plugin, SessionEnd capture, two ledgers, re-litigation metric).
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.

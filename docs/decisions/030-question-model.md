@@ -16,12 +16,12 @@
 2. **Typed links**, each with provenance and confirmation like any other candidate:
    - `part_of`: a compound question to its sub-questions.
    - `answers`: a decision to a canonical question.
-   - `raises`: a decision or finding to the next question.
-   - `assumes`: a decision to an earlier decision **or finding** it rests on.
+   - `raises`: a decision or fact to the next question.
+   - `assumes`: a decision to an earlier decision **or fact** it rests on (facts: decision 031).
    - `supersedes` / `reverses`: a new decision to an old one.
    - `follows`: soft, in time only; never used to flag "needs review".
 3. **Inferred questions** (never asked out loud) are allowed, marked `inferred`, and need the owner's confirmation.
-4. **Needs-review propagation.** When a decision is superseded or reversed, or a finding is withdrawn, everything that `assumes` it (transitively) is marked "needs review". Nothing changes automatically. The owner re-confirms or revises each one.
+4. **Needs-review propagation.** When a decision is superseded or reversed, or a fact is revised or withdrawn, everything that `assumes` it (transitively) is marked "needs review". Nothing changes automatically. The owner re-confirms or revises each one.
 5. **Recall uses the canonical question.** When a new instance matches an answered canonical question, Phrone shows "Decided on <date>: X, because Y. Still true?" (loop step ⑤).
 6. **Approval quality is recorded.** Every decision keeps the approval quote. An ambiguous approval is flagged `approval: uncertain`, and parts added by the assistant after the approval are listed separately (`added_after_approval`).
 
