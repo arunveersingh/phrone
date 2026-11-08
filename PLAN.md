@@ -93,6 +93,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [x] First-principles foundation written (`docs/foundations/first-principles.md`)
 - [x] Exp Q1 · question chain from sessions 1 + 2 → **PASS** (4/4 checks; 77 questions, 15 merge groups, 55 decisions) (`docs/experiments/2026-11-08-expq1-question-chain.md`) → decision 030
 - [x] Origin audit: every decision 001–028 tagged; assistant-only parts of 004–007 confirmed by the owner 2026-11-08
+- [ ] Exp K1 · what Kiro / Antigravity / Claude Code hooks pass (`docs/experiments/2026-11-08-expk1-host-hooks-criteria.md`), before their adapters
 - [ ] Exp 3 · one weekend of principle extraction: ≥ 5 new principles accepted unedited, review ≤ 10 min
 - [ ] Exp 4 · miner + AGENTS.md script shown to 5 developers: 3 of 5 keep the file after a week
 - [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
@@ -103,7 +104,9 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 ### Phase 1 — Judgment ledger v1 (decision 028; target: 2–3 weeks of the owner's real use)
 - [ ] Threat model (`docs/security/threat-model.md`, decision 026) and evaluation spec (baselines, held-out data) before core code
 - [ ] Rust core library: local append-only store, canonical serialization, hash chain, per-decision keys, `principal` field, `origin` + approval reference on every decision
-- [ ] Conversation capture: opt-in per project; reads Claude Code transcripts after a session ends (no hot path)
+- [ ] `phroned` daemon: single writer, warm indexes, review queue, live updates; socket API subset of `spec/api-v0.md` (decision 034)
+- [ ] Turn capture through host hooks only: `phrone turn --in/--out`, spool when the daemon is down, own turn log; adapters as mapping files for Claude Code, Kiro, Antigravity (decision 033); extraction after the session (no hot path)
+- [ ] Minimal MCP server (`phrone.recall`, `phrone.propose`) for hosts where hook output can't reach the agent; Kiro steering compiler (034)
 - [ ] Decision-doc / ADR miner and existing agent-file import (`spec/miners-and-compilers-v0.md`)
 - [ ] Extraction: candidates with origin tag, evidence quote, confidence; questions and links from the start (decision 030); learning loops L1–L4 from your reviews (decision 032); LLM modes none / local / cloud (decision 014)
 - [ ] Review queue: confirm / edit / reject, with a review budget (≤ 10 min / week, red team F6)
@@ -167,11 +170,13 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Question model: verbatim instances → canonical scoped questions; typed links (same_as, part_of, answers, raises, assumes, supersedes, reverses, follows); reversal flags dependents for review |
 | 2026-11-08 | Facts are bounded: a fact exists only as what a decision rests on (or is added by hand); facts never compile; changing one flags dependents |
 | 2026-11-08 | Learning loops L1–L4 learn only from your reviews; L5 earned auto-confirm per category (≥ 0.95 precision, ≥ 50 reviews, 5% audits, auto-revoke); principles still need your yes |
+| 2026-11-08 | Capture only through documented host hooks; Phrone keeps its own turn log; no host storage, no manual export; adapters are mapping files |
+| 2026-11-08 | One local daemon per user serves Claude Code, Kiro, Antigravity, the UI and the CLI; single writer; hooks spool when it is down; decisions scoped by project, not host |
 
 ## Status
 
 **Last updated:** 2026-11-08 (session 3)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
-**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; decision 032 learning loops + earned autonomy; v1 architecture page `ARCHITECTURE-v1.html` (C4 context/containers/components, runtime sequences, data model, storage, trust, budgets, build order); schema §5.7 + events 6.22–6.24; chain diagram on the page.
-**Next action:** threat model (`docs/security/threat-model.md`, decision 026), then evaluation spec. Owner to approve the 5 blueprint proposals (git project ledger, CLI + plugin, SessionEnd capture, two ledgers, re-litigation metric).
+**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; decision 032 learning loops + earned autonomy; decisions 033 hook-only capture and 034 one daemon for many hosts; Exp K1 checklist; v1 architecture page `ARCHITECTURE-v1.html` (C4 context/containers/components, runtime sequences, data model, storage, trust, budgets, build order); schema §5.7 + events 6.22–6.24; chain diagram on the page.
+**Next action:** owner runs Exp K1 (Kiro, Antigravity, Claude Code hook payloads) and answers the remaining blueprint proposals (git project ledger, two ledgers, SessionEnd capture → now hook turns, re-litigation metric); then threat model (WP0) + evaluation spec.
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.

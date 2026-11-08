@@ -44,6 +44,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
   },
   "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill" | "mined" | "engine_auto_confirmed",
   "correlation": {                      // optional; for joining events from one surface
+    "host": "claude_code" | "kiro" | "antigravity" | "phrone_ui" | "cli" | "…",   // decision 034
     "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "sha256:…"
   },
   "payload_key_id": "key_7f3a…",        // key that encrypts content-bearing fields; null if none

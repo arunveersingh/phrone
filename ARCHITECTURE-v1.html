@@ -184,140 +184,160 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <div class="stat"><b>0</b><span>LLM calls on any hot path</span></div>
 <div class="stat"><b>2</b><span>ledgers: project and personal</span></div>
 <div class="stat"><b>8</b><span>object types (lifecycles on the map, §16)</span></div>
-<div class="stat"><b>5</b><span>proposals waiting for you</span></div>
+<div class="stat"><b>3 + UI</b><span>hosts, one daemon behind them</span></div>
+<div class="stat"><b>3</b><span>proposals waiting for you</span></div>
 </div>
 </section>
 <section id="context">
 <div class="kicker">01 · Context</div>
-<h2>Who and what Phrone touches</h2>
-<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 340" role="img" aria-label="Context: you chat with Claude Code; hooks send sessions and prompts to Phrone; Phrone returns earlier decisions, takes your reviews, writes project decisions to the repo, and calls an LLM only in cloud mode.">
-<rect x="20" y="30" width="640" height="290" rx="14" class="lane" fill="none"/>
+<h2>One Phrone, many hosts</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 340" role="img" aria-label="Context: you work in Claude Code, Kiro, Antigravity and the Phrone UI; all talk to one phroned daemon per user, which writes project decisions to the repo and calls an LLM only in cloud mode.">
+<rect x="20" y="30" width="640" height="300" rx="14" class="lane" fill="none"/>
 <text x="34" y="52" text-anchor="start" class="t-muted" font-size="12" font-weight="600">Your machine</text>
-<rect x="40" y="70" width="130" height="50" rx="9" class="box-teal"/>
-<text x="105.0" y="92.5" text-anchor="middle" font-weight="600">You</text>
-<text x="105.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">owner</text>
-<rect x="250" y="70" width="160" height="50" rx="9" class="box"/>
-<text x="330.0" y="92.5" text-anchor="middle" font-weight="600">Claude Code</text>
-<text x="330.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">the agent you work with</text>
-<rect x="250" y="220" width="160" height="60" rx="9" class="box-accent"/>
-<text x="330.0" y="247.5" text-anchor="middle" font-weight="600">Phrone</text>
-<text x="330.0" y="263.5" text-anchor="middle" class="t-muted" font-size="11">judgment ledger</text>
-<rect x="490" y="70" width="150" height="50" rx="9" class="box"/>
-<text x="565.0" y="92.5" text-anchor="middle" font-weight="600">Project repo</text>
-<text x="565.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">code + .phrone/</text>
-<text x="640" y="65" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
-<rect x="730" y="70" width="200" height="50" rx="9" class="box-2"/>
-<text x="830.0" y="92.5" text-anchor="middle" font-weight="600">Teammates, other agents</text>
-<text x="830.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">read AGENTS.md via git</text>
-<rect x="730" y="225" width="200" height="50" rx="9" class="box-2"/>
-<text x="830.0" y="247.5" text-anchor="middle" font-weight="600">LLM provider</text>
-<text x="830.0" y="263.5" text-anchor="middle" class="t-muted" font-size="11">only in cloud mode</text>
-<path d="M170 95 L250 95" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(250 95) rotate(0)"/>
-<text x="210.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">chat</text>
-<path d="M410 95 L490 95" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(490 95) rotate(0)"/>
-<text x="450.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">edits code</text>
-<path d="M640 95 L730 95" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 95) rotate(0)"/>
-<text x="685.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">git push</text>
-<path d="M310 120 L310 220" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(310 220) rotate(90)"/>
-<text x="302" y="175" text-anchor="end" class="t-muted" font-size="11">session end · prompt</text>
-<path d="M350 220 L350 120" class="line-accent"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(350 120) rotate(-90)"/>
-<text x="358" y="175" text-anchor="start" class="t-accent" font-size="11">“decided before…”</text>
-<path d="M105 120 L105 250 L250 250" class="line-teal"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(250 250) rotate(0)"/>
-<text x="178" y="243" text-anchor="middle" class="t-teal" font-size="11">review</text>
-<path d="M410 235 L565 235 L565 120" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(565 120) rotate(-90)"/>
-<text x="488" y="228" text-anchor="middle" class="t-muted" font-size="11">decisions as Markdown</text>
-<path d="M410 265 L730 265" class="line dash"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 265) rotate(0)"/>
-<text x="570" y="258" text-anchor="middle" class="t-muted" font-size="11">extraction prompts (HTTPS)</text>
-</svg></div><figcaption><b>One trust boundary:</b> everything runs on your machine. The only thing that ever leaves it is extraction prompts, and only in cloud mode (decision 014). Teammates see project decisions through git, never through Phrone.</figcaption></figure>
+<rect x="36" y="150" width="110" height="50" rx="9" class="box-teal"/>
+<text x="91.0" y="172.5" text-anchor="middle" font-weight="600">You</text>
+<text x="91.0" y="188.5" text-anchor="middle" class="t-muted" font-size="11">owner</text>
+<rect x="200" y="70" width="150" height="42" rx="9" class="box"/>
+<text x="275.0" y="88.5" text-anchor="middle" font-weight="600">Claude Code</text>
+<text x="275.0" y="104.5" text-anchor="middle" class="t-muted" font-size="11">build here</text>
+<path d="M172 91 L200 91" class="line"/>
+<path d="M350 91 L382 91" class="line"/>
+<rect x="200" y="125" width="150" height="42" rx="9" class="box"/>
+<text x="275.0" y="143.5" text-anchor="middle" font-weight="600">Kiro IDE</text>
+<text x="275.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">test here</text>
+<path d="M172 146 L200 146" class="line"/>
+<path d="M350 146 L382 146" class="line"/>
+<rect x="200" y="180" width="150" height="42" rx="9" class="box"/>
+<text x="275.0" y="198.5" text-anchor="middle" font-weight="600">Antigravity</text>
+<text x="275.0" y="214.5" text-anchor="middle" class="t-muted" font-size="11">also</text>
+<path d="M172 201 L200 201" class="line"/>
+<path d="M350 201 L382 201" class="line"/>
+<rect x="200" y="235" width="150" height="42" rx="9" class="box-accent"/>
+<text x="275.0" y="253.5" text-anchor="middle" font-weight="600">Phrone UI</text>
+<text x="275.0" y="269.5" text-anchor="middle" class="t-muted" font-size="11">review · browse</text>
+<path d="M172 256 L200 256" class="line"/>
+<path d="M350 256 L382 256" class="line"/>
+<path d="M146 175 L172 175 M172 91 L172 256" class="line"/>
+<path d="M382 91 L382 256" class="line"/>
+<path d="M382 170 L430 170" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(430 170) rotate(0)"/>
+<text x="392" y="160" text-anchor="start" class="t-muted" font-size="10.5">hooks</text>
+<rect x="430" y="125" width="190" height="90" rx="9" class="box-accent"/>
+<text x="525.0" y="152.5" text-anchor="middle" font-weight="600">phroned</text>
+<text x="525.0" y="168.5" text-anchor="middle" class="t-muted" font-size="11">one per user</text>
+<text x="525.0" y="183.5" text-anchor="middle" class="t-muted" font-size="11">single writer</text>
+<text x="525.0" y="198.5" text-anchor="middle" class="t-muted" font-size="11">recall · review · learn</text>
+<rect x="430" y="255" width="190" height="50" rx="9" class="box"/>
+<text x="525.0" y="277.5" text-anchor="middle" font-weight="600">Project repo</text>
+<text x="525.0" y="293.5" text-anchor="middle" class="t-muted" font-size="11">.phrone/ in git</text>
+<text x="620" y="250" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="730" y="140" width="200" height="50" rx="9" class="box-2"/>
+<text x="830.0" y="162.5" text-anchor="middle" font-weight="600">LLM provider</text>
+<text x="830.0" y="178.5" text-anchor="middle" class="t-muted" font-size="11">only in cloud mode</text>
+<rect x="730" y="255" width="200" height="50" rx="9" class="box-2"/>
+<text x="830.0" y="277.5" text-anchor="middle" font-weight="600">Teammates, other agents</text>
+<text x="830.0" y="293.5" text-anchor="middle" class="t-muted" font-size="11">read via git</text>
+<path d="M525 215 L525 255" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(525 255) rotate(90)"/>
+<text x="517" y="240" text-anchor="end" class="t-muted" font-size="11">decisions .md</text>
+<path d="M620 165 L730 165" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 165) rotate(0)"/>
+<text x="675" y="158" text-anchor="middle" class="t-muted" font-size="11">extraction (HTTPS)</text>
+<path d="M620 280 L730 280" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 280) rotate(0)"/>
+<text x="675" y="273" text-anchor="middle" class="t-muted" font-size="11">git push</text>
+<text x="259" y="318" text-anchor="middle" class="t-muted" font-size="11">you work in any of them; one brain behind all</text>
+</svg></div><figcaption><b>One brain behind every host</b> (decision 034). Decide in Claude Code, and Kiro recalls it in the same project. The only thing that ever leaves the machine is extraction prompts, and only in cloud mode (014).</figcaption></figure>
 </section>
 <section id="containers">
 <div class="kicker">02 · Containers</div>
 <h2>What runs, where it stores, how the parts talk</h2>
-<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 470" role="img" aria-label="Containers: Claude Code with the Phrone plugin, the phrone CLI, the phrone core library, the project ledger in the repo, the personal store, compiled files, and an optional LLM.">
-<rect x="20" y="30" width="700" height="430" rx="14" class="lane" fill="none"/>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 480" role="img" aria-label="Containers: hook adapters for Claude Code, Kiro and Antigravity call a tiny phrone turn shim that spools if needed and talks to the phroned daemon over the socket API; the UI and CLI use the same API; phroned writes the personal store, project ledger and compiled files and calls an LLM only in cloud mode.">
+<rect x="20" y="30" width="710" height="440" rx="14" class="lane" fill="none"/>
 <text x="34" y="52" text-anchor="start" class="t-muted" font-size="12" font-weight="600">Your machine</text>
-<rect x="40" y="70" width="180" height="50" rx="9" class="box"/>
-<text x="130.0" y="92.5" text-anchor="middle" font-weight="600">Claude Code</text>
-<text x="130.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">agent process</text>
-<rect x="40" y="160" width="180" height="90" rx="9" class="box-accent"/>
-<text x="130.0" y="187.5" text-anchor="middle" font-weight="600">Phrone plugin</text>
-<text x="130.0" y="203.5" text-anchor="middle" class="t-muted" font-size="11">SessionEnd hook</text>
-<text x="130.0" y="218.5" text-anchor="middle" class="t-muted" font-size="11">UserPromptSubmit hook</text>
-<text x="130.0" y="233.5" text-anchor="middle" class="t-muted" font-size="11">/phrone review command</text>
-<text x="220" y="155" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
-<rect x="40" y="330" width="180" height="56" rx="9" class="box-2"/>
-<text x="130.0" y="348.0" text-anchor="middle" font-weight="600">Session transcripts</text>
-<text x="130.0" y="364.0" text-anchor="middle" class="t-muted" font-size="11">~/.claude/projects/*.jsonl</text>
-<text x="130.0" y="379.0" text-anchor="middle" class="t-muted" font-size="11">read-only</text>
-<rect x="290" y="170" width="180" height="60" rx="9" class="box-accent"/>
-<text x="380.0" y="190.0" text-anchor="middle" font-weight="600">phrone CLI</text>
-<text x="380.0" y="206.0" text-anchor="middle" class="t-muted" font-size="11">capture · review · recall</text>
-<text x="380.0" y="221.0" text-anchor="middle" class="t-muted" font-size="11">compile · verify</text>
-<text x="470" y="165" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
-<rect x="290" y="290" width="180" height="90" rx="9" class="box-accent"/>
-<text x="380.0" y="317.5" text-anchor="middle" font-weight="600">phrone core</text>
-<text x="380.0" y="333.5" text-anchor="middle" class="t-muted" font-size="11">Rust library</text>
-<text x="380.0" y="348.5" text-anchor="middle" class="t-muted" font-size="11">extract · link · ledger</text>
-<text x="380.0" y="363.5" text-anchor="middle" class="t-muted" font-size="11">replay · recall · compile</text>
-<rect x="540" y="160" width="170" height="70" rx="9" class="box-green"/>
-<text x="625.0" y="185.0" text-anchor="middle" font-weight="600">Project ledger</text>
-<text x="625.0" y="201.0" text-anchor="middle" class="t-muted" font-size="11">repo/.phrone/*.md</text>
-<text x="625.0" y="216.0" text-anchor="middle" class="t-muted" font-size="11">reviewed in git</text>
-<text x="710" y="155" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
-<rect x="540" y="280" width="170" height="80" rx="9" class="box-green"/>
-<text x="625.0" y="302.5" text-anchor="middle" font-weight="600">Personal store</text>
-<text x="625.0" y="318.5" text-anchor="middle" class="t-muted" font-size="11">~/.phrone/ledger.db</text>
-<text x="625.0" y="333.5" text-anchor="middle" class="t-muted" font-size="11">event log · hash chain</text>
-<text x="625.0" y="348.5" text-anchor="middle" class="t-muted" font-size="11">keys · indexes</text>
-<rect x="540" y="378" width="170" height="52" rx="9" class="box-2"/>
-<text x="625.0" y="401.5" text-anchor="middle" font-weight="600">Compiled files</text>
-<text x="625.0" y="417.5" text-anchor="middle" class="t-muted" font-size="11">AGENTS.md · CLAUDE.md</text>
-<rect x="770" y="160" width="170" height="70" rx="9" class="box-2"/>
-<text x="855.0" y="192.5" text-anchor="middle" font-weight="600">Git remote</text>
-<text x="855.0" y="208.5" text-anchor="middle" class="t-muted" font-size="11">your team</text>
-<rect x="770" y="290" width="170" height="70" rx="9" class="box-2"/>
-<text x="855.0" y="315.0" text-anchor="middle" font-weight="600">LLM (optional)</text>
-<text x="855.0" y="331.0" text-anchor="middle" class="t-muted" font-size="11">local model, or</text>
-<text x="855.0" y="346.0" text-anchor="middle" class="t-muted" font-size="11">Claude API</text>
-<path d="M70 120 L70 160" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(70 160) rotate(90)"/>
-<text x="78" y="141" text-anchor="start" class="t-muted" font-size="11">hook JSON</text>
-<path d="M150 160 L150 120" class="line-accent"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(150 120) rotate(-90)"/>
-<text x="156" y="141" text-anchor="start" class="t-accent" font-size="11">context</text>
-<path d="M220 200 L290 200" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(290 200) rotate(0)"/>
-<text x="255" y="193" text-anchor="middle" class="t-muted" font-size="11">exec</text>
-<path d="M380 230 L380 290" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(380 290) rotate(90)"/>
-<text x="388" y="265" text-anchor="start" class="t-muted" font-size="11">calls</text>
-<path d="M290 350 L255 350 L255 358 L220 358" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(220 358) rotate(180)"/>
-<text x="238" y="402" text-anchor="middle" class="t-muted" font-size="11">reads after the session</text>
-<path d="M470 330 L540 330" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 330) rotate(0)"/>
-<text x="505" y="345" text-anchor="middle" class="t-muted" font-size="11">append</text>
-<path d="M470 300 L505 300 L505 195 L540 195" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 195) rotate(0)"/>
-<text x="512" y="255" text-anchor="start" class="t-muted" font-size="11">.md you approve</text>
-<path d="M470 365 L500 365 L500 404 L540 404" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 404) rotate(0)"/>
-<text x="492" y="398" text-anchor="end" class="t-muted" font-size="11">diff → apply</text>
-<path d="M710 195 L770 195" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(770 195) rotate(0)"/>
-<text x="740" y="188" text-anchor="middle" class="t-muted" font-size="11">git push</text>
-<path d="M380 380 L380 448 L855 448 L855 360" class="line dash"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(855 360) rotate(-90)"/>
-<text x="745" y="441" text-anchor="middle" class="t-muted" font-size="11">HTTPS · cloud mode only</text>
-</svg></div><figcaption><b>No daemon in v1:</b> the plugin runs the CLI per hook, and the CLI links the core library. Items tagged <span class="pill amber">proposed</span> are blueprint proposals waiting for your approval; the rest follows settled decisions (010, 014, 015, 028).</figcaption></figure>
+<rect x="36" y="66" width="170" height="44" rx="9" class="box"/>
+<text x="121.0" y="85.5" text-anchor="middle" font-weight="600">Claude Code</text>
+<text x="121.0" y="101.5" text-anchor="middle" class="t-muted" font-size="11">hook adapter (mapping)</text>
+<path d="M206 88 L228 88" class="line"/>
+<rect x="36" y="122" width="170" height="44" rx="9" class="box"/>
+<text x="121.0" y="141.5" text-anchor="middle" font-weight="600">Kiro IDE</text>
+<text x="121.0" y="157.5" text-anchor="middle" class="t-muted" font-size="11">hook adapter (mapping)</text>
+<path d="M206 144 L228 144" class="line"/>
+<rect x="36" y="178" width="170" height="44" rx="9" class="box"/>
+<text x="121.0" y="197.5" text-anchor="middle" font-weight="600">Antigravity</text>
+<text x="121.0" y="213.5" text-anchor="middle" class="t-muted" font-size="11">hook adapter (mapping)</text>
+<path d="M206 200 L228 200" class="line"/>
+<path d="M228 88 L228 200" class="line"/>
+<path d="M228 145 L258 145" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(258 145) rotate(0)"/>
+<rect x="258" y="112" width="170" height="62" rx="9" class="box-accent"/>
+<text x="343.0" y="133.0" text-anchor="middle" font-weight="600">phrone turn</text>
+<text x="343.0" y="149.0" text-anchor="middle" class="t-muted" font-size="11">tiny hook shim</text>
+<text x="343.0" y="164.0" text-anchor="middle" class="t-muted" font-size="11">≤ 50 ms, never blocks</text>
+<rect x="258" y="56" width="170" height="40" rx="9" class="box-2"/>
+<text x="343.0" y="73.5" text-anchor="middle" font-weight="600">spool/</text>
+<text x="343.0" y="89.5" text-anchor="middle" class="t-muted" font-size="11">if daemon is down</text>
+<path d="M300 112 L300 96" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(300 96) rotate(-90)"/>
+<rect x="36" y="246" width="170" height="44" rx="9" class="box-accent"/>
+<text x="121.0" y="265.5" text-anchor="middle" font-weight="600">Phrone UI</text>
+<text x="121.0" y="281.5" text-anchor="middle" class="t-muted" font-size="11">live view, review</text>
+<rect x="36" y="306" width="170" height="44" rx="9" class="box-accent"/>
+<text x="121.0" y="325.5" text-anchor="middle" font-weight="600">phrone CLI</text>
+<text x="121.0" y="341.5" text-anchor="middle" class="t-muted" font-size="11">review · compile · verify</text>
+<rect x="258" y="215" width="190" height="150" rx="9" class="box-accent"/>
+<text x="353.0" y="257.5" text-anchor="middle" font-weight="600">phroned</text>
+<text x="353.0" y="273.5" text-anchor="middle" class="t-muted" font-size="11">single writer · hash chain</text>
+<text x="353.0" y="288.5" text-anchor="middle" class="t-muted" font-size="11">warm indexes · recall</text>
+<text x="353.0" y="303.5" text-anchor="middle" class="t-muted" font-size="11">review queue · learning</text>
+<text x="353.0" y="318.5" text-anchor="middle" class="t-muted" font-size="11">flags · compile</text>
+<text x="353.0" y="333.5" text-anchor="middle" class="t-muted" font-size="11">MCP server (stdio shim)</text>
+<path d="M343 174 L343 215" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(343 215) rotate(90)"/>
+<text x="335" y="198" text-anchor="end" class="t-muted" font-size="11">socket API (010)</text>
+<path d="M428 76 L440 76 L440 215" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(440 215) rotate(90)"/>
+<text x="446" y="100" text-anchor="start" class="t-muted" font-size="10.5">replay</text>
+<path d="M206 268 L258 268" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(258 268) rotate(0)"/>
+<text x="232" y="261" text-anchor="middle" class="t-muted" font-size="11">API</text>
+<path d="M206 328 L258 328" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(258 328) rotate(0)"/>
+<text x="232" y="321" text-anchor="middle" class="t-muted" font-size="11">API</text>
+<rect x="540" y="90" width="175" height="60" rx="9" class="box-green"/>
+<text x="627.5" y="117.5" text-anchor="middle" font-weight="600">Project ledger</text>
+<text x="627.5" y="133.5" text-anchor="middle" class="t-muted" font-size="11">repo/.phrone/*.md</text>
+<text x="715" y="85" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="540" y="215" width="175" height="70" rx="9" class="box-green"/>
+<text x="627.5" y="232.5" text-anchor="middle" font-weight="600">Personal store</text>
+<text x="627.5" y="248.5" text-anchor="middle" class="t-muted" font-size="11">~/.phrone</text>
+<text x="627.5" y="263.5" text-anchor="middle" class="t-muted" font-size="11">events · chain · keys</text>
+<text x="627.5" y="278.5" text-anchor="middle" class="t-muted" font-size="11">turn log · indexes</text>
+<rect x="540" y="320" width="175" height="50" rx="9" class="box-2"/>
+<text x="627.5" y="342.5" text-anchor="middle" font-weight="600">Compiled files</text>
+<text x="627.5" y="358.5" text-anchor="middle" class="t-muted" font-size="11">rules + steering files</text>
+<path d="M448 250 L540 250" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 250) rotate(0)"/>
+<text x="494" y="243" text-anchor="middle" class="t-muted" font-size="11">append</text>
+<path d="M448 230 L505 230 L505 120 L540 120" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 120) rotate(0)"/>
+<text x="512" y="175" text-anchor="start" class="t-muted" font-size="11">.md</text>
+<path d="M448 345 L540 345" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 345) rotate(0)"/>
+<text x="494" y="338" text-anchor="middle" class="t-muted" font-size="11">diff → apply</text>
+<rect x="780" y="90" width="160" height="60" rx="9" class="box-2"/>
+<text x="860.0" y="117.5" text-anchor="middle" font-weight="600">Git remote</text>
+<text x="860.0" y="133.5" text-anchor="middle" class="t-muted" font-size="11">your team</text>
+<rect x="780" y="215" width="160" height="60" rx="9" class="box-2"/>
+<text x="860.0" y="242.5" text-anchor="middle" font-weight="600">LLM (optional)</text>
+<text x="860.0" y="258.5" text-anchor="middle" class="t-muted" font-size="11">local, or Claude API</text>
+<path d="M715 120 L780 120" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(780 120) rotate(0)"/>
+<text x="747" y="113" text-anchor="middle" class="t-muted" font-size="11">git push</text>
+<path d="M353 365 L353 452 L860 452 L860 275" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(860 275) rotate(-90)"/>
+<text x="600" y="445" text-anchor="middle" class="t-muted" font-size="11">HTTPS · cloud mode only</text>
+</svg></div><figcaption><b>One daemon, many clients</b> (034). The shim keeps hooks fast and safe: if <span class="mono">phroned</span> is down, turns go to <span class="mono">spool/</span> and are replayed later. The adapters are mapping files (033). Items tagged <span class="pill amber">proposed</span> still wait for your approval.</figcaption></figure>
 </section>
 <section id="components">
 <div class="kicker">03 · Components</div>
@@ -329,8 +349,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <text x="680.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">RECORD</text>
 <text x="875.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">SERVE</text>
 <rect x="20" y="70" width="160" height="46" rx="9" class="box"/>
-<text x="100.0" y="90.5" text-anchor="middle" font-weight="600">Transcript reader</text>
-<text x="100.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">Claude Code JSONL</text>
+<text x="100.0" y="90.5" text-anchor="middle" font-weight="600">Turn logger</text>
+<text x="100.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">from host hooks</text>
 <rect x="20" y="140" width="160" height="46" rx="9" class="box"/>
 <text x="100.0" y="160.5" text-anchor="middle" font-weight="600">Doc / ADR miner</text>
 <text x="100.0" y="176.5" text-anchor="middle" class="t-muted" font-size="11">decision docs</text>
@@ -421,71 +441,79 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <section id="runtime">
 <div class="kicker">04 · Runtime</div>
 <h2>The three flows that matter</h2>
-<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 486" role="img" aria-label="Sequence: capture after a session, then review">
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 558" role="img" aria-label="Sequence: capture after a session, then review">
 <rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
-<line x1="80" y1="44" x2="80" y2="476" class="lane"/>
-<rect x="168" y="12" width="124" height="32" rx="8" class="box"/><text x="230" y="33" text-anchor="middle" font-size="12" font-weight="600">Claude Code</text>
-<line x1="230" y1="44" x2="230" y2="476" class="lane"/>
-<rect x="318" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="380" y="33" text-anchor="middle" font-size="12" font-weight="600">Plugin</text>
-<line x1="380" y1="44" x2="380" y2="476" class="lane"/>
-<rect x="478" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="540" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
-<line x1="540" y1="44" x2="540" y2="476" class="lane"/>
+<line x1="80" y1="44" x2="80" y2="548" class="lane"/>
+<rect x="168" y="12" width="124" height="32" rx="8" class="box"/><text x="230" y="33" text-anchor="middle" font-size="12" font-weight="600">Any host</text>
+<line x1="230" y1="44" x2="230" y2="548" class="lane"/>
+<rect x="318" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="380" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone turn</text>
+<line x1="380" y1="44" x2="380" y2="548" class="lane"/>
+<rect x="478" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="540" y="33" text-anchor="middle" font-size="12" font-weight="600">phroned</text>
+<line x1="540" y1="44" x2="540" y2="548" class="lane"/>
 <rect x="638" y="12" width="124" height="32" rx="8" class="box-2"/><text x="700" y="33" text-anchor="middle" font-size="12" font-weight="600">LLM</text>
-<line x1="700" y1="44" x2="700" y2="476" class="lane"/>
+<line x1="700" y1="44" x2="700" y2="548" class="lane"/>
 <rect x="798" y="12" width="124" height="32" rx="8" class="box-green"/><text x="860" y="33" text-anchor="middle" font-size="12" font-weight="600">Store</text>
-<line x1="860" y1="44" x2="860" y2="476" class="lane"/>
+<line x1="860" y1="44" x2="860" y2="548" class="lane"/>
 <text x="14" y="74" text-anchor="start" class="t-muted" font-size="10" font-weight="700">1</text>
 <path d="M80 74 L228 74" class="line-teal"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(228 74) rotate(0)"/>
-<text x="155.0" y="67" text-anchor="middle" font-size="12">work and chat as usual</text>
+<text x="155.0" y="67" text-anchor="middle" font-size="12">prompt</text>
 <text x="14" y="110" text-anchor="start" class="t-muted" font-size="10" font-weight="700">2</text>
 <path d="M230 110 L378 110" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(378 110) rotate(0)"/>
-<text x="305.0" y="103" text-anchor="middle" font-size="12">SessionEnd (transcript path)</text>
+<text x="305.0" y="103" text-anchor="middle" font-size="12">Prompt Submit hook (verbatim)</text>
 <text x="14" y="146" text-anchor="start" class="t-muted" font-size="10" font-weight="700">3</text>
 <path d="M380 146 L538 146" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(538 146) rotate(0)"/>
-<text x="460.0" y="139" text-anchor="middle" font-size="12">phrone capture --async</text>
+<text x="460.0" y="139" text-anchor="middle" font-size="12">turn.in (spool if down)</text>
 <text x="14" y="182" text-anchor="start" class="t-muted" font-size="10" font-weight="700">4</text>
-<path d="M540 172 L574 172 L574 186 L546 186" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 186) rotate(180)"/>
-<text x="582" y="183" text-anchor="start" font-size="12">segment; strip tool output and secrets</text>
+<path d="M230 182 L378 182" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(378 182) rotate(0)"/>
+<text x="305.0" y="175" text-anchor="middle" font-size="12">Agent Stop hook (reply)</text>
 <text x="14" y="218" text-anchor="start" class="t-muted" font-size="10" font-weight="700">5</text>
-<path d="M540 218 L698 218" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(698 218) rotate(0)"/>
-<text x="620.0" y="211" text-anchor="middle" font-size="12">extract questions · decisions · links</text>
+<path d="M380 218 L538 218" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(538 218) rotate(0)"/>
+<text x="460.0" y="211" text-anchor="middle" font-size="12">turn.out</text>
 <text x="14" y="254" text-anchor="start" class="t-muted" font-size="10" font-weight="700">6</text>
-<path d="M700 254 L542 254" class="line dash"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 254) rotate(180)"/>
-<text x="620.0" y="247" text-anchor="middle" font-size="12">candidates + quotes</text>
+<path d="M540 244 L574 244 L574 258 L546 258" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 258) rotate(180)"/>
+<text x="582" y="255" text-anchor="start" font-size="12">session idle → segment; strip secrets</text>
 <text x="14" y="290" text-anchor="start" class="t-muted" font-size="10" font-weight="700">7</text>
-<path d="M540 290 L858 290" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 290) rotate(0)"/>
-<text x="700.0" y="283" text-anchor="middle" font-size="12">candidate events (proposed)</text>
+<path d="M540 290 L698 290" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(698 290) rotate(0)"/>
+<text x="620.0" y="283" text-anchor="middle" font-size="12">extract questions · decisions · links</text>
 <text x="14" y="326" text-anchor="start" class="t-muted" font-size="10" font-weight="700">8</text>
-<path d="M540 326 L82 326" class="line-accent"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(82 326) rotate(180)"/>
-<text x="310.0" y="319" text-anchor="middle" font-size="12">“5 to review” at your next prompt</text>
+<path d="M700 326 L542 326" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 326) rotate(180)"/>
+<text x="620.0" y="319" text-anchor="middle" font-size="12">candidates + quotes</text>
 <text x="14" y="362" text-anchor="start" class="t-muted" font-size="10" font-weight="700">9</text>
-<path d="M80 362 L538 362" class="line-teal"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(538 362) rotate(0)"/>
-<text x="310.0" y="355" text-anchor="middle" font-size="12">/phrone review: confirm · edit · reject</text>
+<path d="M540 362 L858 362" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 362) rotate(0)"/>
+<text x="700.0" y="355" text-anchor="middle" font-size="12">candidate events (proposed)</text>
 <text x="14" y="398" text-anchor="start" class="t-muted" font-size="10" font-weight="700">10</text>
-<path d="M540 398 L858 398" class="line"/>
-<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 398) rotate(0)"/>
-<text x="700.0" y="391" text-anchor="middle" font-size="12">human_explicit events; project .md files</text>
+<path d="M540 398 L82 398" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(82 398) rotate(180)"/>
+<text x="310.0" y="391" text-anchor="middle" font-size="12">“5 to review”, in any client</text>
 <text x="14" y="434" text-anchor="start" class="t-muted" font-size="10" font-weight="700">11</text>
-<path d="M540 424 L574 424 L574 438 L546 438" class="line-accent"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(542 438) rotate(180)"/>
-<text x="582" y="435" text-anchor="start" font-size="12">learn from your edits (L1–L3)</text>
-</svg></div><figcaption><b>After a session (async).</b> Nothing happens while you work. Capture starts on SessionEnd, and the review happens when you choose.</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 414" role="img" aria-label="Sequence: recall during a session">
+<path d="M80 434 L538 434" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(538 434) rotate(0)"/>
+<text x="310.0" y="427" text-anchor="middle" font-size="12">review: confirm · edit · reject</text>
+<text x="14" y="470" text-anchor="start" class="t-muted" font-size="10" font-weight="700">12</text>
+<path d="M540 470 L858 470" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 470) rotate(0)"/>
+<text x="700.0" y="463" text-anchor="middle" font-size="12">human_explicit events; project .md files</text>
+<text x="14" y="506" text-anchor="start" class="t-muted" font-size="10" font-weight="700">13</text>
+<path d="M540 496 L574 496 L574 510 L546 510" class="line-accent"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(542 510) rotate(180)"/>
+<text x="582" y="507" text-anchor="start" font-size="12">learn from your edits (L1–L3)</text>
+</svg></div><figcaption><b>Capture (decision 033).</b> Each turn is logged by the hook, verbatim, into Phrone&rsquo;s own log. Extraction waits until the session is idle. A host that doesn&rsquo;t pass the reply runs in <i>owner-only</i> mode.</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 414" role="img" aria-label="Sequence: recall during a session">
 <rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
 <line x1="80" y1="44" x2="80" y2="404" class="lane"/>
-<rect x="198" y="12" width="124" height="32" rx="8" class="box"/><text x="260" y="33" text-anchor="middle" font-size="12" font-weight="600">Claude Code</text>
+<rect x="198" y="12" width="124" height="32" rx="8" class="box"/><text x="260" y="33" text-anchor="middle" font-size="12" font-weight="600">Kiro (any host)</text>
 <line x1="260" y1="44" x2="260" y2="404" class="lane"/>
-<rect x="378" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="440" y="33" text-anchor="middle" font-size="12" font-weight="600">Plugin</text>
+<rect x="378" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="440" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone turn</text>
 <line x1="440" y1="44" x2="440" y2="404" class="lane"/>
-<rect x="558" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="620" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
+<rect x="558" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="620" y="33" text-anchor="middle" font-size="12" font-weight="600">phroned</text>
 <line x1="620" y1="44" x2="620" y2="404" class="lane"/>
-<rect x="758" y="12" width="124" height="32" rx="8" class="box-2"/><text x="820" y="33" text-anchor="middle" font-size="12" font-weight="600">Index</text>
+<rect x="758" y="12" width="124" height="32" rx="8" class="box-2"/><text x="820" y="33" text-anchor="middle" font-size="12" font-weight="600">Warm index</text>
 <line x1="820" y1="44" x2="820" y2="404" class="lane"/>
 <text x="14" y="74" text-anchor="start" class="t-muted" font-size="10" font-weight="700">1</text>
 <path d="M80 74 L258 74" class="line-teal"/>
@@ -494,15 +522,15 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <text x="14" y="110" text-anchor="start" class="t-muted" font-size="10" font-weight="700">2</text>
 <path d="M260 110 L438 110" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(438 110) rotate(0)"/>
-<text x="350.0" y="103" text-anchor="middle" font-size="12">UserPromptSubmit (prompt, cwd)</text>
+<text x="350.0" y="103" text-anchor="middle" font-size="12">Prompt Submit hook</text>
 <text x="14" y="146" text-anchor="start" class="t-muted" font-size="10" font-weight="700">3</text>
 <path d="M440 146 L618 146" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(618 146) rotate(0)"/>
-<text x="530.0" y="139" text-anchor="middle" font-size="12">phrone recall</text>
+<text x="530.0" y="139" text-anchor="middle" font-size="12">recall (socket)</text>
 <text x="14" y="182" text-anchor="start" class="t-muted" font-size="10" font-weight="700">4</text>
 <path d="M620 182 L818 182" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(818 182) rotate(0)"/>
-<text x="720.0" y="175" text-anchor="middle" font-size="12">full-text, same scope only; no LLM</text>
+<text x="720.0" y="175" text-anchor="middle" font-size="12">full-text, same project only; no LLM</text>
 <text x="14" y="218" text-anchor="start" class="t-muted" font-size="10" font-weight="700">5</text>
 <path d="M820 218 L622 218" class="line dash"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(622 218) rotate(180)"/>
@@ -514,7 +542,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <text x="14" y="290" text-anchor="start" class="t-muted" font-size="10" font-weight="700">7</text>
 <path d="M440 290 L262 290" class="line dash"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(262 290) rotate(180)"/>
-<text x="350.0" y="283" text-anchor="middle" font-size="12">additionalContext</text>
+<text x="350.0" y="283" text-anchor="middle" font-size="12">hook output → agent context</text>
 <text x="14" y="326" text-anchor="start" class="t-muted" font-size="10" font-weight="700">8</text>
 <path d="M260 326 L82 326" class="line-accent"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(82 326) rotate(180)"/>
@@ -523,10 +551,10 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <path d="M80 362 L258 362" class="line-teal"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(258 362) rotate(0)"/>
 <text x="170.0" y="355" text-anchor="middle" font-size="12">yes → “as of” moves · no → new decision</text>
-</svg></div><figcaption><b>During a session (hot path).</b> The only synchronous path: a full-text lookup in the same scope, no LLM, ≤ 150 ms. The same path runs when the agent itself is about to ask you something (PreToolUse on AskUserQuestion).</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 378" role="img" aria-label="Sequence: a fact changes, dependents are flagged, compiled file updated">
-<rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
+</svg></div><figcaption><b>During a session (hot path).</b> The only synchronous path: a full-text lookup in the same scope, no LLM, ≤ 150 ms. The decision may have been made in another host: scope is the project, not the host (034). If a host doesn&rsquo;t let hook output reach the agent, the MCP tool <span class="mono">phrone.recall</span> is the fallback.</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 378" role="img" aria-label="Sequence: a fact changes, dependents are flagged, compiled file updated">
+<rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You (any client)</text>
 <line x1="80" y1="44" x2="80" y2="368" class="lane"/>
-<rect x="238" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="300" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
+<rect x="238" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="300" y="33" text-anchor="middle" font-size="12" font-weight="600">phroned</text>
 <line x1="300" y1="44" x2="300" y2="368" class="lane"/>
 <rect x="458" y="12" width="124" height="32" rx="8" class="box-green"/><text x="520" y="33" text-anchor="middle" font-size="12" font-weight="600">Store</text>
 <line x1="520" y1="44" x2="520" y2="368" class="lane"/>
@@ -682,6 +710,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 ├── ledger.db      <span class="tok-c"># SQLite: append-only events, hash chain</span>
 ├── keys/          <span class="tok-c"># per-decision keys (OS keychain)</span>
 ├── index/         <span class="tok-c"># full-text, vectors: derived, rebuildable</span>
+├── turns/         <span class="tok-c"># Phrone&#x27;s own turn log (encrypted)</span>
+├── spool/         <span class="tok-c"># hook writes while phroned is down</span>
 ├── candidates/    <span class="tok-c"># proposed, not yet reviewed</span>
 └── config.toml    <span class="tok-c"># LLM mode, opted-in projects</span></pre>
 <p class="small muted" style="margin:8px 0 0">Personal judgment, candidates, learning state. Forget = destroy the key and purge the indexes (decision 015).</p></div>
@@ -718,7 +748,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <h2>The numbers the design is held to</h2>
 <div class="stat-row">
 <div class="stat"><b>≤ 150 ms</b><span>recall on the prompt hook (p95), no LLM</span></div>
-<div class="stat"><b>0 ms</b><span>added while you work: capture runs after the session</span></div>
+<div class="stat"><b>≤ 50 ms</b><span>per turn hook; spools, never blocks</span></div>
 <div class="stat"><b>≤ 2 min</b><span>review per session (R3)</span></div>
 <div class="stat"><b>≤ 5</b><span>items per review, ranked by L3</span></div>
 <div class="stat"><b>≈ 2 KB</b><span>per decision; years fit in megabytes</span></div>
@@ -785,27 +815,31 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <text x="80.0" y="143.5" text-anchor="middle" font-weight="600">Threat model</text>
 <text x="80.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">+ eval spec</text>
 <text x="140" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">gate</text>
+<rect x="20" y="200" width="120" height="52" rx="9" class="box-amber"/>
+<text x="80.0" y="223.5" text-anchor="middle" font-weight="600">Exp K1</text>
+<text x="80.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">hook payloads</text>
+<text x="140" y="195" text-anchor="end" class="t-amber" font-size="10" font-weight="600">test</text>
 <rect x="155" y="40" width="120" height="52" rx="9" class="box"/>
 <text x="215.0" y="63.5" text-anchor="middle" font-weight="600">Core ledger</text>
 <text x="215.0" y="79.5" text-anchor="middle" class="t-muted" font-size="11">events · chain · keys</text>
 <rect x="155" y="200" width="120" height="52" rx="9" class="box"/>
-<text x="215.0" y="223.5" text-anchor="middle" font-weight="600">Transcript reader</text>
-<text x="215.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">+ segmenter</text>
+<text x="215.0" y="223.5" text-anchor="middle" font-weight="600">phroned + turns</text>
+<text x="215.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">adapters · spool</text>
 <rect x="290" y="120" width="120" height="52" rx="9" class="box"/>
 <text x="350.0" y="143.5" text-anchor="middle" font-weight="600">Extractor + linker</text>
 <text x="350.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">LLM modes</text>
 <text x="410" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R1</text>
 <rect x="425" y="120" width="120" height="52" rx="9" class="box"/>
-<text x="485.0" y="143.5" text-anchor="middle" font-weight="600">Review CLI</text>
-<text x="485.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">/phrone review</text>
+<text x="485.0" y="143.5" text-anchor="middle" font-weight="600">Review</text>
+<text x="485.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">CLI + UI</text>
 <text x="545" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R3</text>
 <rect x="560" y="40" width="120" height="52" rx="9" class="box"/>
 <text x="620.0" y="63.5" text-anchor="middle" font-weight="600">Project ledger</text>
 <text x="620.0" y="79.5" text-anchor="middle" class="t-muted" font-size="11">.md + git</text>
 <text x="680" y="35" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
 <rect x="560" y="120" width="120" height="52" rx="9" class="box"/>
-<text x="620.0" y="143.5" text-anchor="middle" font-weight="600">Recall hook</text>
-<text x="620.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">FTS, ≤ 150 ms</text>
+<text x="620.0" y="143.5" text-anchor="middle" font-weight="600">Recall</text>
+<text x="620.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">hook or MCP</text>
 <text x="680" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R2</text>
 <rect x="560" y="200" width="120" height="52" rx="9" class="box"/>
 <text x="620.0" y="223.5" text-anchor="middle" font-weight="600">Propagator</text>
@@ -816,7 +850,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <text x="620.0" y="319.5" text-anchor="middle" class="t-muted" font-size="11">from reviews</text>
 <rect x="695" y="200" width="120" height="52" rx="9" class="box"/>
 <text x="755.0" y="223.5" text-anchor="middle" font-weight="600">Compiler</text>
-<text x="755.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">AGENTS, CLAUDE</text>
+<text x="755.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">+ Kiro steering</text>
 <rect x="830" y="120" width="120" height="52" rx="9" class="box-green"/>
 <text x="890.0" y="143.5" text-anchor="middle" font-weight="600">Dogfood</text>
 <text x="890.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">2–3 weeks</text>
@@ -824,6 +858,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <path d="M140 146 L147 146 L147 66 L155 66" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(155 66) rotate(0)"/>
 <path d="M140 146 L147 146 L147 226 L155 226" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(155 226) rotate(0)"/>
+<path d="M140 226 L155 226" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(155 226) rotate(0)"/>
 <path d="M275 66 L282 66 L282 146 L290 146" class="line"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(290 146) rotate(0)"/>
@@ -849,7 +885,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(830 146) rotate(0)"/>
 <path d="M680 306 L822 306 L822 226" class="line"/>
 <text x="20" y="375" text-anchor="start" class="t-muted" font-size="11">Tags: the riskiest assumption (first-principles §9) each work package retires first.</text>
-</svg></div><figcaption><b>Critical path:</b> WP0 → WP1 → WP3 → WP4 → WP6 → WP10. Recall (WP6) is what makes Phrone different, so it comes right after review, before the compiler.</figcaption></figure>
+</svg></div><figcaption><b>Critical path:</b> WP0 / K1 → WP2 → WP3 → WP4 → WP6 → WP10. Recall (WP6) is what makes Phrone different, so it comes right after review, before the compiler.</figcaption></figure>
 </section>
 <section id="status">
 <div class="kicker">11 · Status</div>
@@ -864,10 +900,11 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <div class="tile ok"><span class="n">settled</span>Facts bounded (031)</div>
 <div class="tile ok"><span class="n">settled</span>Learning loops, earned autonomy (032)</div>
 <div class="tile wait"><span class="n">proposed · you</span>Project decisions as Markdown in git</div>
-<div class="tile wait"><span class="n">proposed · you</span>CLI + Claude Code plugin (revises 004)</div>
-<div class="tile wait"><span class="n">proposed · you</span>Capture on SessionEnd</div>
+<div class="tile ok"><span class="n">settled</span>Capture only through host hooks (033)</div>
+<div class="tile ok"><span class="n">settled</span>One daemon, many hosts (034)</div>
 <div class="tile wait"><span class="n">proposed · you</span>Two ledgers: project + personal</div>
 <div class="tile wait"><span class="n">proposed · you</span>North star: re-litigation rate</div>
+<div class="tile q"><span class="n">open · you</span>Exp K1: run in Kiro, Antigravity</div>
 <div class="tile q"><span class="n">open</span>Threat model (WP0)</div>
 <div class="tile q"><span class="n">open</span>Evaluation spec (WP0)</div>
 <div class="tile q"><span class="n">open</span>Register names</div>
