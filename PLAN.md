@@ -99,10 +99,11 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [ ] Exp 5 · 5 embedder conversations: 2 agree to a shadow run
 - [x] Scope decision → judgment ledger first (decision 028)
 - [ ] Threat model `docs/security/threat-model.md` (decision 026)
-- [ ] Evaluation spec: baselines, time-split held-out data, coverage at fixed precision (red team F7)
+- [x] Evaluation spec → folded into the test harness L4 / L5 (decision 035)
 
 ### Phase 1 — Judgment ledger v1 (decision 028; target: 2–3 weeks of the owner's real use)
-- [ ] Threat model (`docs/security/threat-model.md`, decision 026) and evaluation spec (baselines, held-out data) before core code
+- [ ] Test harness first (decision 035, `spec/test-harness-v0.md`): L1 properties + scenario runner, L2 adapter fixtures (from K1), L3 multi-host sim, L4 golden evals with cassettes, L5 simulated owner; protected test paths
+- [ ] Threat model (`docs/security/threat-model.md`, decision 026) before core code
 - [ ] Rust core library: local append-only store, canonical serialization, hash chain, per-decision keys, `principal` field, `origin` + approval reference on every decision
 - [ ] `phroned` daemon: single writer, warm indexes, review queue, live updates; socket API subset of `spec/api-v0.md` (decision 034)
 - [ ] Turn capture through host hooks only: `phrone turn --in/--out`, spool when the daemon is down, own turn log; adapters as mapping files for Claude Code, Kiro, Antigravity (decision 033); extraction after the session (no hot path)
@@ -172,11 +173,12 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | Learning loops L1–L4 learn only from your reviews; L5 earned auto-confirm per category (≥ 0.95 precision, ≥ 50 reviews, 5% audits, auto-revoke); principles still need your yes |
 | 2026-11-08 | Capture only through documented host hooks; Phrone keeps its own turn log; no host storage, no manual export; adapters are mapping files |
 | 2026-11-08 | One local daemon per user serves Claude Code, Kiro, Antigravity, the UI and the CLI; single writer; hooks spool when it is down; decisions scoped by project, not host |
+| 2026-11-09 | Test harness before code: six layers, tests first, separate test and implementation sessions, protected tests changeable only with owner approval |
 
 ## Status
 
-**Last updated:** 2026-11-08 (session 3)
+**Last updated:** 2026-11-09 (session 3)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
-**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; decision 032 learning loops + earned autonomy; decisions 033 hook-only capture and 034 one daemon for many hosts; Exp K1 checklist; v1 architecture page `ARCHITECTURE-v1.html` (C4 context/containers/components, runtime sequences, data model, storage, trust, budgets, build order); schema §5.7 + events 6.22–6.24; chain diagram on the page.
-**Next action:** owner runs Exp K1 (Kiro, Antigravity, Claude Code hook payloads) and answers the remaining blueprint proposals (git project ledger, two ledgers, SessionEnd capture → now hook turns, re-litigation metric); then threat model (WP0) + evaluation spec.
+**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; decision 032 learning loops + earned autonomy; decisions 033 hook-only capture and 034 one daemon for many hosts; Exp K1 checklist; decision 035 test harness before code (`spec/test-harness-v0.md`); v1 architecture page `ARCHITECTURE-v1.html` (C4 context/containers/components, runtime sequences, data model, storage, trust, budgets, build order); schema §5.7 + events 6.22–6.24; chain diagram on the page.
+**Next action:** owner reviews the 20 scenarios (`spec/test-harness-v0.md` §7) and runs Exp K1; owner answers the 3 remaining proposals (git project ledger, two ledgers, re-litigation metric); then WP-T (L1 + scenario runner) and threat model (WP0).
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.
