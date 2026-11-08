@@ -1,10 +1,4 @@
-now:
-  id: T1
-  title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
-  step: review
-  round: 1
-  since: 2026-11-09 00:45
-  tests: 7/7 harness + 1 unit
+now: null
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -15,12 +9,6 @@ needs_you:
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
-- id: T1
-  wp: WP-T
-  title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
-  spec: spec/test-harness-v0.md §1
-  depends: []
-  status: in_progress
 - id: T2
   wp: WP-T
   title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
@@ -197,7 +185,19 @@ items:
   - X1
   - P1
   status: ready
-done: []
+done:
+- id: T1
+  title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
+  commit: 2e5eb6a
+  when: 2026-11-09 00:56
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
+- '2026-11-09 00:56 T1 tests-first: 7 harness cases failing (separate author)'
+- '2026-11-09 00:56 T1 review: 4 findings fixed with regression tests (9 cases)'
+- 2026-11-09 00:56 T1 merged 2e5eb6a; installed cargo-deny + cargo-mutants (brew)
+health:
+  tests: 1 unit + 9 harness
+  mutants_caught: 2/2
+  clippy: clean
+  last_run: 2026-11-09 00:56
