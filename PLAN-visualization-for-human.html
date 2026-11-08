@@ -217,7 +217,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 <section style="padding-top:0">
   <h1>Phrone: judgment for everyone else's agents</h1>
   <p class="lead">Learns how its principal decides, acts when it's sure, asks when it isn't, and records everything in a chain whose changes are detectable.</p>
-  <div class="card" style="margin-top:16px;border-left:4px solid var(--accent)"><b>v1 scope (decision 028): the judgment ledger.</b> Capture your decisions from conversations and decision docs → you confirm → principles → AGENTS.md / CLAUDE.md. Experiments showed permission prompts carry almost no judgment, while conversations carry a lot. The act/ask engine, SDKs, embedders, training and extra compilers below are the <b>long-term direction</b>, deferred, not cancelled.</div>
+  <div class="card" style="margin-top:16px;border-left:4px solid var(--teal)"><b>How v1 is built</b> (context, containers, components, runtime flows, data model, storage, trust, budgets, learning loops, build order): <a href="ARCHITECTURE-v1.html">ARCHITECTURE-v1.html</a>. This page is the long-term map.</div>
+  <div class="card" style="margin-top:8px;border-left:4px solid var(--accent)"><b>v1 scope (decision 028): the judgment ledger.</b> Capture your decisions from conversations and decision docs → you confirm → principles → AGENTS.md / CLAUDE.md. Experiments showed permission prompts carry almost no judgment, while conversations carry a lot. The act/ask engine, SDKs, embedders, training and extra compilers below are the <b>long-term direction</b>, deferred, not cancelled.</div>
   <div class="stat-row">
     <div class="stat"><b>Phase 1</b><span>judgment ledger next</span></div>
     <div class="stat"><b>4</b><span>contracts hold it together</span></div>
@@ -768,8 +769,9 @@ system      health · tokens · stream (SSE)</pre>
 
 <!-- 07 LEARNING -->
 <section id="learn">
-  <div class="kicker">07 · Learning loop</div>
+  <div class="kicker">07 · Learning loop (act/ask engine, deferred by 028)</div>
   <h2>The engine proposes, you decide</h2>
+  <p class="muted" style="margin:-6px 0 12px">This loop belongs to the deferred act/ask engine. The v1 learning loops (decision 032) are in <a href="ARCHITECTURE-v1.html#learning">ARCHITECTURE-v1 §09</a>.</p>
   <figure class="card"><div class="fig-scroll">
   <svg class="diagram" viewBox="0 0 980 410" role="img" aria-label="Eight-step loop: capture, propose, score, accept, predict, gate, override, calibrate">
     <circle cx="490" cy="210" r="150" class="line dash"/>
@@ -1799,6 +1801,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">029</span>Name confirmed: Phrone</div>
     <div class="tile ok"><span class="n">030</span>Question model: wordings → one question; chain of answers; stale flags</div>
     <div class="tile ok"><span class="n">031</span>Facts only as what decisions rest on; never compiled</div>
+    <div class="tile ok"><span class="n">032</span>Learns from every review; earned auto-confirm (L5)</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names</div>
   </div>
   <div class="tiles" style="margin-top:8px">

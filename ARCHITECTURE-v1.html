@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phrone v1 Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0efeb; --text: #1c1c1a; --muted: #6b6a63; --border: #dcdad2;
+  --accent: #4b47c9; --accent-soft: #e9e8fb; --teal: #0f7c72; --teal-soft: #dff2ef;
+  --amber: #a15c00; --amber-soft: #fbefdc; --red: #b42318; --red-soft: #fde8e6; --green: #2f7d32; --green-soft: #e3f3e3;
+  --code-bg: #f3f2ee; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131312; --surface: #1c1c1a; --surface-2: #26261f; --text: #ecebe6; --muted: #a3a29b; --border: #3a3934;
+    --accent: #a19eff; --accent-soft: #2a2950; --teal: #5cc8bb; --teal-soft: #173430;
+    --amber: #f0b45a; --amber-soft: #3a2a12; --red: #ff8a80; --red-soft: #3d1c19; --green: #81c784; --green-soft: #1d3320;
+    --code-bg: #232320; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131312; --surface: #1c1c1a; --surface-2: #26261f; --text: #ecebe6; --muted: #a3a29b; --border: #3a3934;
+  --accent: #a19eff; --accent-soft: #2a2950; --teal: #5cc8bb; --teal-soft: #173430;
+  --amber: #f0b45a; --amber-soft: #3a2a12; --red: #ff8a80; --red-soft: #3d1c19; --green: #81c784; --green-soft: #1d3320;
+  --code-bg: #232320; --shadow: none;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.top-inner { max-width: 1160px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 14px; align-items: center; }
+.brand { font-weight: 700; white-space: nowrap; }
+.brand span { color: var(--muted); font-weight: 500; }
+nav.toc { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+nav.toc::-webkit-scrollbar { display: none; }
+nav.toc a { color: var(--muted); text-decoration: none; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+.theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+main { max-width: 1160px; margin: 0 auto; padding: 0 16px 80px; }
+section { padding: 52px 0 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -.025em; margin: 40px 0 10px; }
+h2 { font-size: 24px; letter-spacing: -.015em; margin: 0 0 16px; }
+.kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 14px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+figure { margin: 0 0 14px; }
+figure.card { padding: 14px 14px 10px; }
+.fig-scroll { overflow-x: auto; }
+.fig-scroll svg { min-width: 720px; }
+figcaption { font-size: 13.5px; color: var(--muted); padding: 8px 4px 2px; border-top: 1px solid var(--border); margin-top: 8px; }
+figcaption b { color: var(--text); font-weight: 600; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+.pill.teal { background: var(--teal-soft); color: var(--teal); }
+.pill.amber { background: var(--amber-soft); color: var(--amber); }
+.pill.red { background: var(--red-soft); color: var(--red); }
+.pill.green { background: var(--green-soft); color: var(--green); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 0; line-height: 1.5; }
+.tok-k { color: var(--accent); } .tok-s { color: var(--teal); } .tok-c { color: var(--muted); font-style: italic; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 18px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.stat b { display: block; font-size: 22px; letter-spacing: -.02em; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+.quote { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 17px; font-weight: 500; margin: 16px 0 0; }
+
+/* svg */
+.diagram { width: 100%; height: auto; display: block; }
+.diagram text { font-family: Inter, system-ui, sans-serif; fill: var(--text); font-size: 13px; }
+.diagram .mono { font-family: "JetBrains Mono", monospace; }
+.diagram .t-muted { fill: var(--muted); }
+.diagram .t-accent { fill: var(--accent); }
+.diagram .t-teal { fill: var(--teal); }
+.diagram .t-amber { fill: var(--amber); }
+.diagram .t-red { fill: var(--red); }
+.diagram .t-green { fill: var(--green); }
+.diagram .t-on { fill: var(--surface); }
+.diagram .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.3; }
+.diagram .box-2 { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.3; }
+.diagram .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.3; }
+.diagram .box-teal { fill: var(--teal-soft); stroke: var(--teal); stroke-width: 1.3; }
+.diagram .box-amber { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 1.3; }
+.diagram .box-green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.3; }
+.diagram .box-red { fill: var(--red-soft); stroke: var(--red); stroke-width: 1.3; }
+.diagram .fill-accent { fill: var(--accent); }
+.diagram .fill-teal { fill: var(--teal); }
+.diagram .fill-muted { fill: var(--surface-2); }
+.diagram .line { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.diagram .line-accent { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.diagram .line-teal { stroke: var(--teal); stroke-width: 1.8; fill: none; }
+.diagram .line-green { stroke: var(--green); stroke-width: 1.8; fill: none; }
+.diagram .line-amber { stroke: var(--amber); stroke-width: 1.8; fill: none; }
+.diagram .line-red { stroke: var(--red); stroke-width: 1.5; fill: none; }
+.diagram .dash { stroke-dasharray: 5 4; }
+.diagram .lane { stroke: var(--border); stroke-width: 1.3; stroke-dasharray: 3 4; }
+.diagram .dashed-box { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-dasharray: 6 5; }
+.mk-muted { fill: var(--muted); } .mk-teal { fill: var(--teal); } .mk-accent { fill: var(--accent); }
+.mk-amber { fill: var(--amber); } .mk-green { fill: var(--green); } .mk-red { fill: var(--red); }
+
+/* app mock */
+.app { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.app-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.app-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+.app-bar span { margin-left: 10px; font-size: 12.5px; color: var(--muted); }
+.app-body { display: grid; grid-template-columns: 190px 1fr; min-height: 420px; }
+@media (max-width: 720px) { .app-body { grid-template-columns: 1fr; } .app-side { display: none; } }
+.app-side { border-right: 1px solid var(--border); padding: 12px 8px; }
+.app-side button { display: flex; justify-content: space-between; width: 100%; text-align: left; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.app-side button:hover { background: var(--surface-2); color: var(--text); }
+.app-side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.app-side .badge { background: var(--amber); color: var(--surface); border-radius: 99px; font-size: 11px; padding: 0 7px; font-weight: 700; }
+.app-side .sep { height: 1px; background: var(--border); margin: 8px 6px; }
+.app-main { padding: 16px; min-width: 0; }
+.mock-tabs { display: none; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+@media (max-width: 720px) { .mock-tabs { display: flex; } }
+.tab { border: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.screen[hidden] { display: none; }
+.screen h4 { margin: 0 0 4px; font-size: 17px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.filter { border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); }
+.filter b { color: var(--text); font-weight: 600; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; font-size: 13.5px; }
+.row .meta { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row .right { text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13.5px; margin: 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; color: var(--text); }
+.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.danger { color: var(--red); }
+.conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.cbar { width: 70px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: inline-block; }
+.cbar i { display: block; height: 100%; background: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.tile .n { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--muted); display: block; }
+.tile.ok { border-left: 4px solid var(--green); }
+.tile.wait { border-left: 4px solid var(--amber); background: var(--amber-soft); }
+.tile.q { border-left: 4px solid var(--accent); }
+footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+.diagram .fill-amber { fill: var(--amber); } .diagram .fill-red { fill: var(--red); } .diagram .fill-text { fill: var(--text); }
+.lc-legend { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; margin:16px 0 12px; font-size:13px; color:var(--muted); }
+.lc-legend span { display:inline-flex; align-items:center; gap:6px; } .lc-legend .sep { width:1px; height:16px; background:var(--border); }
+.lc-legend .lcb { width:14px; height:14px; } .sw { width:16px; height:12px; border-radius:4px; display:inline-block; border:1.3px solid; }
+.box-accent-sw { background:var(--accent-soft); border-color:var(--accent); } .box-green-sw { background:var(--green-soft); border-color:var(--green); }
+.box-amber-sw { background:var(--amber-soft); border-color:var(--amber); } .box-2-sw { background:var(--surface-2); border-color:var(--border); }
+.box-red-sw { background:var(--red-soft); border-color:var(--red); }
+.lc-grid { display:grid; gap:14px; }
+.lc-head h3 { margin:0 0 2px; font-size:16px; } .lc-head p { margin:0 0 10px; color:var(--muted); font-size:13px; }
+.lc-body { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:18px; align-items:start; }
+@media (max-width:760px) { .lc-body { grid-template-columns:1fr; } }
+.lc-why { list-style:none; margin:0; padding:0; display:grid; gap:7px; font-size:13px; line-height:1.45; }
+.lc-why li { display:grid; grid-template-columns:22px 1fr; gap:8px; align-items:start; }
+.lcb { display:inline-flex; width:20px; height:20px; border-radius:50%; align-items:center; justify-content:center; color:var(--surface); font-size:11px; font-weight:700; font-style:normal; }
+.lcb-you { background:var(--teal); } .lcb-eng { background:var(--accent); } .lcb-world { background:var(--amber); } .lcb-del { background:var(--red); }
+.lca-you { color:var(--teal); } .lca-eng { color:var(--accent); } .lca-world { color:var(--amber); } .lca-del { color:var(--red); }
+.lc-table { width:100%; border-collapse:collapse; font-size:13px; } .lc-table th, .lc-table td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+.lc-table th { color:var(--muted); font-weight:600; }
+.lc-table .mono { font-family:"JetBrains Mono",monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner"><div class="brand">Phrone <span>v1 architecture</span></div><nav class="toc"><a href="#context">Context</a><a href="#containers">Containers</a><a href="#components">Components</a><a href="#runtime">Runtime</a><a href="#data">Data</a><a href="#storage">Storage</a><a href="#trust">Trust</a><a href="#budgets">Budgets</a><a href="#learning">Learning</a><a href="#build">Build</a><a href="#status">Status</a></nav><button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">◐</button></div></header>
+<main>
+<section style="padding-top:0">
+<h1>Phrone v1: the judgment ledger, as built</h1>
+<p class="lead">Context → containers → components → runtime → data → storage → trust → budgets → learning → build order. Long-term direction (act/ask engine, SDKs, training) lives in <a href="PLAN-visualization-for-human.html">the architecture map</a>.</p>
+<div class="stat-row">
+<div class="stat"><b>1</b><span>synchronous path (recall)</span></div>
+<div class="stat"><b>0</b><span>LLM calls on any hot path</span></div>
+<div class="stat"><b>2</b><span>ledgers: project and personal</span></div>
+<div class="stat"><b>8</b><span>object types (lifecycles on the map, §16)</span></div>
+<div class="stat"><b>5</b><span>proposals waiting for you</span></div>
+</div>
+</section>
+<section id="context">
+<div class="kicker">01 · Context</div>
+<h2>Who and what Phrone touches</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 340" role="img" aria-label="Context: you chat with Claude Code; hooks send sessions and prompts to Phrone; Phrone returns earlier decisions, takes your reviews, writes project decisions to the repo, and calls an LLM only in cloud mode.">
+<rect x="20" y="30" width="640" height="290" rx="14" class="lane" fill="none"/>
+<text x="34" y="52" text-anchor="start" class="t-muted" font-size="12" font-weight="600">Your machine</text>
+<rect x="40" y="70" width="130" height="50" rx="9" class="box-teal"/>
+<text x="105.0" y="92.5" text-anchor="middle" font-weight="600">You</text>
+<text x="105.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">owner</text>
+<rect x="250" y="70" width="160" height="50" rx="9" class="box"/>
+<text x="330.0" y="92.5" text-anchor="middle" font-weight="600">Claude Code</text>
+<text x="330.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">the agent you work with</text>
+<rect x="250" y="220" width="160" height="60" rx="9" class="box-accent"/>
+<text x="330.0" y="247.5" text-anchor="middle" font-weight="600">Phrone</text>
+<text x="330.0" y="263.5" text-anchor="middle" class="t-muted" font-size="11">judgment ledger</text>
+<rect x="490" y="70" width="150" height="50" rx="9" class="box"/>
+<text x="565.0" y="92.5" text-anchor="middle" font-weight="600">Project repo</text>
+<text x="565.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">code + .phrone/</text>
+<text x="640" y="65" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="730" y="70" width="200" height="50" rx="9" class="box-2"/>
+<text x="830.0" y="92.5" text-anchor="middle" font-weight="600">Teammates, other agents</text>
+<text x="830.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">read AGENTS.md via git</text>
+<rect x="730" y="225" width="200" height="50" rx="9" class="box-2"/>
+<text x="830.0" y="247.5" text-anchor="middle" font-weight="600">LLM provider</text>
+<text x="830.0" y="263.5" text-anchor="middle" class="t-muted" font-size="11">only in cloud mode</text>
+<path d="M170 95 L250 95" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(250 95) rotate(0)"/>
+<text x="210.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">chat</text>
+<path d="M410 95 L490 95" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(490 95) rotate(0)"/>
+<text x="450.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">edits code</text>
+<path d="M640 95 L730 95" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 95) rotate(0)"/>
+<text x="685.0" y="89.0" text-anchor="middle" class="t-muted" font-size="11">git push</text>
+<path d="M310 120 L310 220" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(310 220) rotate(90)"/>
+<text x="302" y="175" text-anchor="end" class="t-muted" font-size="11">session end · prompt</text>
+<path d="M350 220 L350 120" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(350 120) rotate(-90)"/>
+<text x="358" y="175" text-anchor="start" class="t-accent" font-size="11">“decided before…”</text>
+<path d="M105 120 L105 250 L250 250" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(250 250) rotate(0)"/>
+<text x="178" y="243" text-anchor="middle" class="t-teal" font-size="11">review</text>
+<path d="M410 235 L565 235 L565 120" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(565 120) rotate(-90)"/>
+<text x="488" y="228" text-anchor="middle" class="t-muted" font-size="11">decisions as Markdown</text>
+<path d="M410 265 L730 265" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 265) rotate(0)"/>
+<text x="570" y="258" text-anchor="middle" class="t-muted" font-size="11">extraction prompts (HTTPS)</text>
+</svg></div><figcaption><b>One trust boundary:</b> everything runs on your machine. The only thing that ever leaves it is extraction prompts, and only in cloud mode (decision 014). Teammates see project decisions through git, never through Phrone.</figcaption></figure>
+</section>
+<section id="containers">
+<div class="kicker">02 · Containers</div>
+<h2>What runs, where it stores, how the parts talk</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 470" role="img" aria-label="Containers: Claude Code with the Phrone plugin, the phrone CLI, the phrone core library, the project ledger in the repo, the personal store, compiled files, and an optional LLM.">
+<rect x="20" y="30" width="700" height="430" rx="14" class="lane" fill="none"/>
+<text x="34" y="52" text-anchor="start" class="t-muted" font-size="12" font-weight="600">Your machine</text>
+<rect x="40" y="70" width="180" height="50" rx="9" class="box"/>
+<text x="130.0" y="92.5" text-anchor="middle" font-weight="600">Claude Code</text>
+<text x="130.0" y="108.5" text-anchor="middle" class="t-muted" font-size="11">agent process</text>
+<rect x="40" y="160" width="180" height="90" rx="9" class="box-accent"/>
+<text x="130.0" y="187.5" text-anchor="middle" font-weight="600">Phrone plugin</text>
+<text x="130.0" y="203.5" text-anchor="middle" class="t-muted" font-size="11">SessionEnd hook</text>
+<text x="130.0" y="218.5" text-anchor="middle" class="t-muted" font-size="11">UserPromptSubmit hook</text>
+<text x="130.0" y="233.5" text-anchor="middle" class="t-muted" font-size="11">/phrone review command</text>
+<text x="220" y="155" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="40" y="330" width="180" height="56" rx="9" class="box-2"/>
+<text x="130.0" y="348.0" text-anchor="middle" font-weight="600">Session transcripts</text>
+<text x="130.0" y="364.0" text-anchor="middle" class="t-muted" font-size="11">~/.claude/projects/*.jsonl</text>
+<text x="130.0" y="379.0" text-anchor="middle" class="t-muted" font-size="11">read-only</text>
+<rect x="290" y="170" width="180" height="60" rx="9" class="box-accent"/>
+<text x="380.0" y="190.0" text-anchor="middle" font-weight="600">phrone CLI</text>
+<text x="380.0" y="206.0" text-anchor="middle" class="t-muted" font-size="11">capture · review · recall</text>
+<text x="380.0" y="221.0" text-anchor="middle" class="t-muted" font-size="11">compile · verify</text>
+<text x="470" y="165" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="290" y="290" width="180" height="90" rx="9" class="box-accent"/>
+<text x="380.0" y="317.5" text-anchor="middle" font-weight="600">phrone core</text>
+<text x="380.0" y="333.5" text-anchor="middle" class="t-muted" font-size="11">Rust library</text>
+<text x="380.0" y="348.5" text-anchor="middle" class="t-muted" font-size="11">extract · link · ledger</text>
+<text x="380.0" y="363.5" text-anchor="middle" class="t-muted" font-size="11">replay · recall · compile</text>
+<rect x="540" y="160" width="170" height="70" rx="9" class="box-green"/>
+<text x="625.0" y="185.0" text-anchor="middle" font-weight="600">Project ledger</text>
+<text x="625.0" y="201.0" text-anchor="middle" class="t-muted" font-size="11">repo/.phrone/*.md</text>
+<text x="625.0" y="216.0" text-anchor="middle" class="t-muted" font-size="11">reviewed in git</text>
+<text x="710" y="155" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="540" y="280" width="170" height="80" rx="9" class="box-green"/>
+<text x="625.0" y="302.5" text-anchor="middle" font-weight="600">Personal store</text>
+<text x="625.0" y="318.5" text-anchor="middle" class="t-muted" font-size="11">~/.phrone/ledger.db</text>
+<text x="625.0" y="333.5" text-anchor="middle" class="t-muted" font-size="11">event log · hash chain</text>
+<text x="625.0" y="348.5" text-anchor="middle" class="t-muted" font-size="11">keys · indexes</text>
+<rect x="540" y="378" width="170" height="52" rx="9" class="box-2"/>
+<text x="625.0" y="401.5" text-anchor="middle" font-weight="600">Compiled files</text>
+<text x="625.0" y="417.5" text-anchor="middle" class="t-muted" font-size="11">AGENTS.md · CLAUDE.md</text>
+<rect x="770" y="160" width="170" height="70" rx="9" class="box-2"/>
+<text x="855.0" y="192.5" text-anchor="middle" font-weight="600">Git remote</text>
+<text x="855.0" y="208.5" text-anchor="middle" class="t-muted" font-size="11">your team</text>
+<rect x="770" y="290" width="170" height="70" rx="9" class="box-2"/>
+<text x="855.0" y="315.0" text-anchor="middle" font-weight="600">LLM (optional)</text>
+<text x="855.0" y="331.0" text-anchor="middle" class="t-muted" font-size="11">local model, or</text>
+<text x="855.0" y="346.0" text-anchor="middle" class="t-muted" font-size="11">Claude API</text>
+<path d="M70 120 L70 160" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(70 160) rotate(90)"/>
+<text x="78" y="141" text-anchor="start" class="t-muted" font-size="11">hook JSON</text>
+<path d="M150 160 L150 120" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(150 120) rotate(-90)"/>
+<text x="156" y="141" text-anchor="start" class="t-accent" font-size="11">context</text>
+<path d="M220 200 L290 200" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(290 200) rotate(0)"/>
+<text x="255" y="193" text-anchor="middle" class="t-muted" font-size="11">exec</text>
+<path d="M380 230 L380 290" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(380 290) rotate(90)"/>
+<text x="388" y="265" text-anchor="start" class="t-muted" font-size="11">calls</text>
+<path d="M290 350 L255 350 L255 358 L220 358" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(220 358) rotate(180)"/>
+<text x="238" y="402" text-anchor="middle" class="t-muted" font-size="11">reads after the session</text>
+<path d="M470 330 L540 330" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 330) rotate(0)"/>
+<text x="505" y="345" text-anchor="middle" class="t-muted" font-size="11">append</text>
+<path d="M470 300 L505 300 L505 195 L540 195" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 195) rotate(0)"/>
+<text x="512" y="255" text-anchor="start" class="t-muted" font-size="11">.md you approve</text>
+<path d="M470 365 L500 365 L500 404 L540 404" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(540 404) rotate(0)"/>
+<text x="492" y="398" text-anchor="end" class="t-muted" font-size="11">diff → apply</text>
+<path d="M710 195 L770 195" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(770 195) rotate(0)"/>
+<text x="740" y="188" text-anchor="middle" class="t-muted" font-size="11">git push</text>
+<path d="M380 380 L380 448 L855 448 L855 360" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(855 360) rotate(-90)"/>
+<text x="745" y="441" text-anchor="middle" class="t-muted" font-size="11">HTTPS · cloud mode only</text>
+</svg></div><figcaption><b>No daemon in v1:</b> the plugin runs the CLI per hook, and the CLI links the core library. Items tagged <span class="pill amber">proposed</span> are blueprint proposals waiting for your approval; the rest follows settled decisions (010, 014, 015, 028).</figcaption></figure>
+</section>
+<section id="components">
+<div class="kicker">03 · Components</div>
+<h2>Inside the core: ingest → understand → you → record → serve</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 395" role="img" aria-label="Components: transcript reader, doc miner and manual add feed a segmenter, extractor, linker and ranker; the review queue is the only path into the ledger writer; replay feeds the propagator, principle miner, recall, compiler, verifier and indexes.">
+<text x="100.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">INGEST</text>
+<text x="300.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">UNDERSTAND</text>
+<text x="490.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">YOU</text>
+<text x="680.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">RECORD</text>
+<text x="875.0" y="40" text-anchor="middle" class="t-muted" font-size="11" font-weight="700">SERVE</text>
+<rect x="20" y="70" width="160" height="46" rx="9" class="box"/>
+<text x="100.0" y="90.5" text-anchor="middle" font-weight="600">Transcript reader</text>
+<text x="100.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">Claude Code JSONL</text>
+<rect x="20" y="140" width="160" height="46" rx="9" class="box"/>
+<text x="100.0" y="160.5" text-anchor="middle" font-weight="600">Doc / ADR miner</text>
+<text x="100.0" y="176.5" text-anchor="middle" class="t-muted" font-size="11">decision docs</text>
+<rect x="20" y="210" width="160" height="46" rx="9" class="box"/>
+<text x="100.0" y="230.5" text-anchor="middle" font-weight="600">Manual add</text>
+<text x="100.0" y="246.5" text-anchor="middle" class="t-muted" font-size="11">facts, decisions</text>
+<rect x="215" y="70" width="170" height="46" rx="9" class="box"/>
+<text x="300.0" y="90.5" text-anchor="middle" font-weight="600">Segmenter</text>
+<text x="300.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">drop tool noise</text>
+<rect x="215" y="140" width="170" height="46" rx="9" class="box-accent"/>
+<text x="300.0" y="160.5" text-anchor="middle" font-weight="600">Extractor · L1</text>
+<text x="300.0" y="176.5" text-anchor="middle" class="t-muted" font-size="11">questions, decisions</text>
+<rect x="215" y="210" width="170" height="46" rx="9" class="box-accent"/>
+<text x="300.0" y="230.5" text-anchor="middle" font-weight="600">Linker · L2</text>
+<text x="300.0" y="246.5" text-anchor="middle" class="t-muted" font-size="11">same_as, assumes</text>
+<rect x="215" y="280" width="170" height="46" rx="9" class="box-accent"/>
+<text x="300.0" y="300.5" text-anchor="middle" font-weight="600">Ranker · L3</text>
+<text x="300.0" y="316.5" text-anchor="middle" class="t-muted" font-size="11">what is worth asking</text>
+<rect x="420" y="120" width="140" height="140" rx="9" class="box-teal"/>
+<text x="490.0" y="165.0" text-anchor="middle" font-weight="600">Review queue</text>
+<text x="490.0" y="181.0" text-anchor="middle" class="t-muted" font-size="11">confirm</text>
+<text x="490.0" y="196.0" text-anchor="middle" class="t-muted" font-size="11">edit</text>
+<text x="490.0" y="211.0" text-anchor="middle" class="t-muted" font-size="11">reject</text>
+<text x="490.0" y="226.0" text-anchor="middle" class="t-muted" font-size="11">≤ 2 min / session</text>
+<rect x="595" y="70" width="170" height="46" rx="9" class="box-green"/>
+<text x="680.0" y="90.5" text-anchor="middle" font-weight="600">Ledger writer</text>
+<text x="680.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">hash chain · keys</text>
+<rect x="595" y="140" width="170" height="46" rx="9" class="box-green"/>
+<text x="680.0" y="160.5" text-anchor="middle" font-weight="600">Replay</text>
+<text x="680.0" y="176.5" text-anchor="middle" class="t-muted" font-size="11">events → state</text>
+<rect x="595" y="210" width="170" height="46" rx="9" class="box-amber"/>
+<text x="680.0" y="230.5" text-anchor="middle" font-weight="600">Propagator</text>
+<text x="680.0" y="246.5" text-anchor="middle" class="t-muted" font-size="11">needs-review flags</text>
+<rect x="595" y="280" width="170" height="46" rx="9" class="box-accent"/>
+<text x="680.0" y="300.5" text-anchor="middle" font-weight="600">Principle miner · L4</text>
+<text x="680.0" y="316.5" text-anchor="middle" class="t-muted" font-size="11">drafts need your yes</text>
+<rect x="800" y="70" width="150" height="46" rx="9" class="box"/>
+<text x="875.0" y="90.5" text-anchor="middle" font-weight="600">Recall</text>
+<text x="875.0" y="106.5" text-anchor="middle" class="t-muted" font-size="11">no LLM · ≤ 150 ms</text>
+<rect x="800" y="140" width="150" height="46" rx="9" class="box"/>
+<text x="875.0" y="160.5" text-anchor="middle" font-weight="600">Compiler</text>
+<text x="875.0" y="176.5" text-anchor="middle" class="t-muted" font-size="11">AGENTS / CLAUDE.md</text>
+<rect x="800" y="210" width="150" height="46" rx="9" class="box"/>
+<text x="875.0" y="230.5" text-anchor="middle" font-weight="600">Verifier</text>
+<text x="875.0" y="246.5" text-anchor="middle" class="t-muted" font-size="11">invariants I1–I9</text>
+<rect x="800" y="280" width="150" height="46" rx="9" class="box-2"/>
+<text x="875.0" y="300.5" text-anchor="middle" font-weight="600">Indexes</text>
+<text x="875.0" y="316.5" text-anchor="middle" class="t-muted" font-size="11">full-text, vectors</text>
+<path d="M180 163 L198 163 M180 233 L198 233 M198 233 L198 93" class="line"/>
+<path d="M198 93 L215 93" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(215 93) rotate(0)"/>
+<path d="M300 116 L300 140" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(300 140) rotate(90)"/>
+<path d="M300 186 L300 210" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(300 210) rotate(90)"/>
+<path d="M300 256 L300 280" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(300 280) rotate(90)"/>
+<path d="M385 303 L402 303 L402 190 L420 190" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(420 190) rotate(0)"/>
+<path d="M560 190 L578 190 L578 93 L595 93" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(595 93) rotate(0)"/>
+<path d="M680 116 L680 140" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(680 140) rotate(90)"/>
+<path d="M680 186 L680 210" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(680 210) rotate(90)"/>
+<path d="M595 172 L586 172 L586 300 L595 300" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(595 300) rotate(0)"/>
+<path d="M765 163 L782 163 M782 93 L782 303" class="line"/>
+<path d="M782 93 L800 93" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(800 93) rotate(0)"/>
+<path d="M782 163 L800 163" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(800 163) rotate(0)"/>
+<path d="M782 233 L800 233" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(800 233) rotate(0)"/>
+<path d="M782 303 L800 303" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(800 303) rotate(0)"/>
+<path d="M595 233 L560 233" class="line-amber dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(560 233) rotate(180)"/>
+<text x="577" y="226" text-anchor="middle" class="t-amber" font-size="10">flags</text>
+<path d="M595 318 L540 318 L540 260" class="line-accent dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(540 260) rotate(-90)"/>
+<text x="560" y="334" text-anchor="middle" class="t-accent" font-size="10">drafts</text>
+<path d="M450 260 L450 365 L240 365 L240 326" class="line-teal dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(240 326) rotate(-90)"/>
+<text x="345" y="383" text-anchor="middle" class="t-teal" font-size="11">your reactions train L1 · L2 · L3 (decision 032)</text>
+</svg></div><figcaption><b>The only way into the ledger is through the review queue,</b> or earned auto-confirm later (L5). Purple components learn from your reactions. Recall never calls an LLM, so it is fast and works offline.</figcaption></figure>
+</section>
+<section id="runtime">
+<div class="kicker">04 · Runtime</div>
+<h2>The three flows that matter</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 486" role="img" aria-label="Sequence: capture after a session, then review">
+<rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
+<line x1="80" y1="44" x2="80" y2="476" class="lane"/>
+<rect x="168" y="12" width="124" height="32" rx="8" class="box"/><text x="230" y="33" text-anchor="middle" font-size="12" font-weight="600">Claude Code</text>
+<line x1="230" y1="44" x2="230" y2="476" class="lane"/>
+<rect x="318" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="380" y="33" text-anchor="middle" font-size="12" font-weight="600">Plugin</text>
+<line x1="380" y1="44" x2="380" y2="476" class="lane"/>
+<rect x="478" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="540" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
+<line x1="540" y1="44" x2="540" y2="476" class="lane"/>
+<rect x="638" y="12" width="124" height="32" rx="8" class="box-2"/><text x="700" y="33" text-anchor="middle" font-size="12" font-weight="600">LLM</text>
+<line x1="700" y1="44" x2="700" y2="476" class="lane"/>
+<rect x="798" y="12" width="124" height="32" rx="8" class="box-green"/><text x="860" y="33" text-anchor="middle" font-size="12" font-weight="600">Store</text>
+<line x1="860" y1="44" x2="860" y2="476" class="lane"/>
+<text x="14" y="74" text-anchor="start" class="t-muted" font-size="10" font-weight="700">1</text>
+<path d="M80 74 L228 74" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(228 74) rotate(0)"/>
+<text x="155.0" y="67" text-anchor="middle" font-size="12">work and chat as usual</text>
+<text x="14" y="110" text-anchor="start" class="t-muted" font-size="10" font-weight="700">2</text>
+<path d="M230 110 L378 110" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(378 110) rotate(0)"/>
+<text x="305.0" y="103" text-anchor="middle" font-size="12">SessionEnd (transcript path)</text>
+<text x="14" y="146" text-anchor="start" class="t-muted" font-size="10" font-weight="700">3</text>
+<path d="M380 146 L538 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(538 146) rotate(0)"/>
+<text x="460.0" y="139" text-anchor="middle" font-size="12">phrone capture --async</text>
+<text x="14" y="182" text-anchor="start" class="t-muted" font-size="10" font-weight="700">4</text>
+<path d="M540 172 L574 172 L574 186 L546 186" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 186) rotate(180)"/>
+<text x="582" y="183" text-anchor="start" font-size="12">segment; strip tool output and secrets</text>
+<text x="14" y="218" text-anchor="start" class="t-muted" font-size="10" font-weight="700">5</text>
+<path d="M540 218 L698 218" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(698 218) rotate(0)"/>
+<text x="620.0" y="211" text-anchor="middle" font-size="12">extract questions · decisions · links</text>
+<text x="14" y="254" text-anchor="start" class="t-muted" font-size="10" font-weight="700">6</text>
+<path d="M700 254 L542 254" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(542 254) rotate(180)"/>
+<text x="620.0" y="247" text-anchor="middle" font-size="12">candidates + quotes</text>
+<text x="14" y="290" text-anchor="start" class="t-muted" font-size="10" font-weight="700">7</text>
+<path d="M540 290 L858 290" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 290) rotate(0)"/>
+<text x="700.0" y="283" text-anchor="middle" font-size="12">candidate events (proposed)</text>
+<text x="14" y="326" text-anchor="start" class="t-muted" font-size="10" font-weight="700">8</text>
+<path d="M540 326 L82 326" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(82 326) rotate(180)"/>
+<text x="310.0" y="319" text-anchor="middle" font-size="12">“5 to review” at your next prompt</text>
+<text x="14" y="362" text-anchor="start" class="t-muted" font-size="10" font-weight="700">9</text>
+<path d="M80 362 L538 362" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(538 362) rotate(0)"/>
+<text x="310.0" y="355" text-anchor="middle" font-size="12">/phrone review: confirm · edit · reject</text>
+<text x="14" y="398" text-anchor="start" class="t-muted" font-size="10" font-weight="700">10</text>
+<path d="M540 398 L858 398" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(858 398) rotate(0)"/>
+<text x="700.0" y="391" text-anchor="middle" font-size="12">human_explicit events; project .md files</text>
+<text x="14" y="434" text-anchor="start" class="t-muted" font-size="10" font-weight="700">11</text>
+<path d="M540 424 L574 424 L574 438 L546 438" class="line-accent"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(542 438) rotate(180)"/>
+<text x="582" y="435" text-anchor="start" font-size="12">learn from your edits (L1–L3)</text>
+</svg></div><figcaption><b>After a session (async).</b> Nothing happens while you work. Capture starts on SessionEnd, and the review happens when you choose.</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 414" role="img" aria-label="Sequence: recall during a session">
+<rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
+<line x1="80" y1="44" x2="80" y2="404" class="lane"/>
+<rect x="198" y="12" width="124" height="32" rx="8" class="box"/><text x="260" y="33" text-anchor="middle" font-size="12" font-weight="600">Claude Code</text>
+<line x1="260" y1="44" x2="260" y2="404" class="lane"/>
+<rect x="378" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="440" y="33" text-anchor="middle" font-size="12" font-weight="600">Plugin</text>
+<line x1="440" y1="44" x2="440" y2="404" class="lane"/>
+<rect x="558" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="620" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
+<line x1="620" y1="44" x2="620" y2="404" class="lane"/>
+<rect x="758" y="12" width="124" height="32" rx="8" class="box-2"/><text x="820" y="33" text-anchor="middle" font-size="12" font-weight="600">Index</text>
+<line x1="820" y1="44" x2="820" y2="404" class="lane"/>
+<text x="14" y="74" text-anchor="start" class="t-muted" font-size="10" font-weight="700">1</text>
+<path d="M80 74 L258 74" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(258 74) rotate(0)"/>
+<text x="170.0" y="67" text-anchor="middle" font-size="12">“is gRPC better here?”</text>
+<text x="14" y="110" text-anchor="start" class="t-muted" font-size="10" font-weight="700">2</text>
+<path d="M260 110 L438 110" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(438 110) rotate(0)"/>
+<text x="350.0" y="103" text-anchor="middle" font-size="12">UserPromptSubmit (prompt, cwd)</text>
+<text x="14" y="146" text-anchor="start" class="t-muted" font-size="10" font-weight="700">3</text>
+<path d="M440 146 L618 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(618 146) rotate(0)"/>
+<text x="530.0" y="139" text-anchor="middle" font-size="12">phrone recall</text>
+<text x="14" y="182" text-anchor="start" class="t-muted" font-size="10" font-weight="700">4</text>
+<path d="M620 182 L818 182" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(818 182) rotate(0)"/>
+<text x="720.0" y="175" text-anchor="middle" font-size="12">full-text, same scope only; no LLM</text>
+<text x="14" y="218" text-anchor="start" class="t-muted" font-size="10" font-weight="700">5</text>
+<path d="M820 218 L622 218" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(622 218) rotate(180)"/>
+<text x="720.0" y="211" text-anchor="middle" font-size="12">Q27 · P(same) 0.96</text>
+<text x="14" y="254" text-anchor="start" class="t-muted" font-size="10" font-weight="700">6</text>
+<path d="M620 254 L442 254" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(442 254) rotate(180)"/>
+<text x="530.0" y="247" text-anchor="middle" font-size="12">Decided 11-07: HTTP+JSON, because … (≤ 150 ms)</text>
+<text x="14" y="290" text-anchor="start" class="t-muted" font-size="10" font-weight="700">7</text>
+<path d="M440 290 L262 290" class="line dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(262 290) rotate(180)"/>
+<text x="350.0" y="283" text-anchor="middle" font-size="12">additionalContext</text>
+<text x="14" y="326" text-anchor="start" class="t-muted" font-size="10" font-weight="700">8</text>
+<path d="M260 326 L82 326" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(82 326) rotate(180)"/>
+<text x="170.0" y="319" text-anchor="middle" font-size="12">“Decided 11-07: HTTP+JSON… still true?”</text>
+<text x="14" y="362" text-anchor="start" class="t-muted" font-size="10" font-weight="700">9</text>
+<path d="M80 362 L258 362" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(258 362) rotate(0)"/>
+<text x="170.0" y="355" text-anchor="middle" font-size="12">yes → “as of” moves · no → new decision</text>
+</svg></div><figcaption><b>During a session (hot path).</b> The only synchronous path: a full-text lookup in the same scope, no LLM, ≤ 150 ms. The same path runs when the agent itself is about to ask you something (PreToolUse on AskUserQuestion).</figcaption></figure><figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 378" role="img" aria-label="Sequence: a fact changes, dependents are flagged, compiled file updated">
+<rect x="18" y="12" width="124" height="32" rx="8" class="box-teal"/><text x="80" y="33" text-anchor="middle" font-size="12" font-weight="600">You</text>
+<line x1="80" y1="44" x2="80" y2="368" class="lane"/>
+<rect x="238" y="12" width="124" height="32" rx="8" class="box-accent"/><text x="300" y="33" text-anchor="middle" font-size="12" font-weight="600">phrone core</text>
+<line x1="300" y1="44" x2="300" y2="368" class="lane"/>
+<rect x="458" y="12" width="124" height="32" rx="8" class="box-green"/><text x="520" y="33" text-anchor="middle" font-size="12" font-weight="600">Store</text>
+<line x1="520" y1="44" x2="520" y2="368" class="lane"/>
+<rect x="678" y="12" width="124" height="32" rx="8" class="box-2"/><text x="740" y="33" text-anchor="middle" font-size="12" font-weight="600">AGENTS.md</text>
+<line x1="740" y1="44" x2="740" y2="368" class="lane"/>
+<text x="14" y="74" text-anchor="start" class="t-muted" font-size="10" font-weight="700">1</text>
+<path d="M80 74 L298 74" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(298 74) rotate(0)"/>
+<text x="190.0" y="67" text-anchor="middle" font-size="12">“we’re 3 people now” (revise fact)</text>
+<text x="14" y="110" text-anchor="start" class="t-muted" font-size="10" font-weight="700">2</text>
+<path d="M300 110 L518 110" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(518 110) rotate(0)"/>
+<text x="410.0" y="103" text-anchor="middle" font-size="12">fact.revised</text>
+<text x="14" y="146" text-anchor="start" class="t-muted" font-size="10" font-weight="700">3</text>
+<path d="M300 136 L334 136 L334 150 L306 150" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(302 150) rotate(180)"/>
+<text x="342" y="147" text-anchor="start" font-size="12">BFS over assumes⁺ → 3 decisions</text>
+<text x="14" y="182" text-anchor="start" class="t-muted" font-size="10" font-weight="700">4</text>
+<path d="M300 182 L518 182" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(518 182) rotate(0)"/>
+<text x="410.0" y="175" text-anchor="middle" font-size="12">review.flagged ×3</text>
+<text x="14" y="218" text-anchor="start" class="t-muted" font-size="10" font-weight="700">5</text>
+<path d="M300 218 L82 218" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(82 218) rotate(180)"/>
+<text x="190.0" y="211" text-anchor="middle" font-size="12">3 decisions need review</text>
+<text x="14" y="254" text-anchor="start" class="t-muted" font-size="10" font-weight="700">6</text>
+<path d="M80 254 L298 254" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(298 254) rotate(0)"/>
+<text x="190.0" y="247" text-anchor="middle" font-size="12">revise “two ledgers” → new decision</text>
+<text x="14" y="290" text-anchor="start" class="t-muted" font-size="10" font-weight="700">7</text>
+<path d="M300 280 L334 280 L334 294 L306 294" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(302 294) rotate(180)"/>
+<text x="342" y="291" text-anchor="start" font-size="12">principle basis changed → file stale</text>
+<text x="14" y="326" text-anchor="start" class="t-muted" font-size="10" font-weight="700">8</text>
+<path d="M300 326 L738 326" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(738 326) rotate(0)"/>
+<text x="520.0" y="319" text-anchor="middle" font-size="12">diff (written only when you apply)</text>
+</svg></div><figcaption><b>When the basis changes.</b> One fact change flags exactly the decisions resting on it (formal model §6). Nothing changes until you act.</figcaption></figure>
+</section>
+<section id="data">
+<div class="kicker">05 · Data model</div>
+<h2>Entities, fields and cardinalities</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 380" role="img" aria-label="Data model: Wording many-to-one Question via same_as; Decision many-to-one Question via answers; Decision assumes decisions and facts; Principle based on many decisions; compiled file from principles; review flags mark decisions and principles; every object is a fold of events.">
+<rect x="20" y="40" width="170" height="111" rx="9" class="box"/>
+<text x="30" y="59" text-anchor="start" font-size="13" font-weight="700">Wording</text>
+<line x1="20" y1="67" x2="190" y2="67" class="lane"/>
+<text x="30" y="84" text-anchor="start" class="mono t-muted" font-size="11">id</text>
+<text x="30" y="99" text-anchor="start" class="mono t-muted" font-size="11">text (encrypted)</text>
+<text x="30" y="114" text-anchor="start" class="mono t-muted" font-size="11">asked_by</text>
+<text x="30" y="129" text-anchor="start" class="mono t-muted" font-size="11">source_ref</text>
+<text x="30" y="144" text-anchor="start" class="mono t-muted" font-size="11">at</text>
+<rect x="255" y="40" width="180" height="111" rx="9" class="box-teal"/>
+<text x="265" y="59" text-anchor="start" font-size="13" font-weight="700">Question</text>
+<line x1="255" y1="67" x2="435" y2="67" class="lane"/>
+<text x="265" y="84" text-anchor="start" class="mono t-muted" font-size="11">id</text>
+<text x="265" y="99" text-anchor="start" class="mono t-muted" font-size="11">text</text>
+<text x="265" y="114" text-anchor="start" class="mono t-muted" font-size="11">scope</text>
+<text x="265" y="129" text-anchor="start" class="mono t-muted" font-size="11">status</text>
+<text x="265" y="144" text-anchor="start" class="mono t-muted" font-size="11">inferred</text>
+<rect x="500" y="40" width="200" height="126" rx="9" class="box-accent"/>
+<text x="510" y="59" text-anchor="start" font-size="13" font-weight="700">Decision</text>
+<line x1="500" y1="67" x2="700" y2="67" class="lane"/>
+<text x="510" y="84" text-anchor="start" class="mono t-muted" font-size="11">id</text>
+<text x="510" y="99" text-anchor="start" class="mono t-muted" font-size="11">answer · why</text>
+<text x="510" y="114" text-anchor="start" class="mono t-muted" font-size="11">alternatives[]</text>
+<text x="510" y="129" text-anchor="start" class="mono t-muted" font-size="11">origin</text>
+<text x="510" y="144" text-anchor="start" class="mono t-muted" font-size="11">approval (quote)</text>
+<text x="510" y="159" text-anchor="start" class="mono t-muted" font-size="11">status · as_of</text>
+<rect x="770" y="40" width="170" height="96" rx="9" class="box-amber"/>
+<text x="780" y="59" text-anchor="start" font-size="13" font-weight="700">Fact</text>
+<line x1="770" y1="67" x2="940" y2="67" class="lane"/>
+<text x="780" y="84" text-anchor="start" class="mono t-muted" font-size="11">id</text>
+<text x="780" y="99" text-anchor="start" class="mono t-muted" font-size="11">statement</text>
+<text x="780" y="114" text-anchor="start" class="mono t-muted" font-size="11">scope · kind</text>
+<text x="780" y="129" text-anchor="start" class="mono t-muted" font-size="11">as_of · status</text>
+<rect x="20" y="250" width="170" height="96" rx="9" class="box-2"/>
+<text x="30" y="269" text-anchor="start" font-size="13" font-weight="700">Event</text>
+<line x1="20" y1="277" x2="190" y2="277" class="lane"/>
+<text x="30" y="294" text-anchor="start" class="mono t-muted" font-size="11">event_id</text>
+<text x="30" y="309" text-anchor="start" class="mono t-muted" font-size="11">kind · provenance</text>
+<text x="30" y="324" text-anchor="start" class="mono t-muted" font-size="11">prev (hash)</text>
+<text x="30" y="339" text-anchor="start" class="mono t-muted" font-size="11">payload_key_id</text>
+<rect x="255" y="250" width="180" height="81" rx="9" class="box-amber"/>
+<text x="265" y="269" text-anchor="start" font-size="13" font-weight="700">Review flag</text>
+<line x1="255" y1="277" x2="435" y2="277" class="lane"/>
+<text x="265" y="294" text-anchor="start" class="mono t-muted" font-size="11">target</text>
+<text x="265" y="309" text-anchor="start" class="mono t-muted" font-size="11">cause</text>
+<text x="265" y="324" text-anchor="start" class="mono t-muted" font-size="11">path</text>
+<rect x="500" y="250" width="200" height="96" rx="9" class="box-green"/>
+<text x="510" y="269" text-anchor="start" font-size="13" font-weight="700">Principle</text>
+<line x1="500" y1="277" x2="700" y2="277" class="lane"/>
+<text x="510" y="294" text-anchor="start" class="mono t-muted" font-size="11">id</text>
+<text x="510" y="309" text-anchor="start" class="mono t-muted" font-size="11">statement · kind</text>
+<text x="510" y="324" text-anchor="start" class="mono t-muted" font-size="11">basis[] → decisions</text>
+<text x="510" y="339" text-anchor="start" class="mono t-muted" font-size="11">status</text>
+<rect x="770" y="250" width="170" height="81" rx="9" class="box-2"/>
+<text x="780" y="269" text-anchor="start" font-size="13" font-weight="700">Compiled file</text>
+<line x1="770" y1="277" x2="940" y2="277" class="lane"/>
+<text x="780" y="294" text-anchor="start" class="mono t-muted" font-size="11">target · path</text>
+<text x="780" y="309" text-anchor="start" class="mono t-muted" font-size="11">digest</text>
+<text x="780" y="324" text-anchor="start" class="mono t-muted" font-size="11">principle_ids[]</text>
+<path d="M190 85 L255 85" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(255 85) rotate(0)"/>
+<text x="222" y="78" text-anchor="middle" class="t-muted" font-size="11">same_as</text>
+<text x="198" y="100" text-anchor="start" class="t-muted" font-size="12">*</text>
+<text x="245" y="100" text-anchor="start" class="t-muted" font-size="12">1</text>
+<path d="M500 85 L435 85" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(435 85) rotate(180)"/>
+<text x="467" y="78" text-anchor="middle" class="t-muted" font-size="11">answers</text>
+<text x="490" y="100" text-anchor="start" class="t-muted" font-size="12">*</text>
+<text x="441" y="100" text-anchor="start" class="t-muted" font-size="12">1</text>
+<path d="M700 85 L770 85" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(770 85) rotate(0)"/>
+<text x="735" y="78" text-anchor="middle" class="t-muted" font-size="11">assumes</text>
+<text x="708" y="100" text-anchor="start" class="t-muted" font-size="12">*</text>
+<text x="760" y="100" text-anchor="start" class="t-muted" font-size="12">*</text>
+<path d="M330 40 L330 22 L370 22 L370 40" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(370 40) rotate(90)"/>
+<text x="350" y="16" text-anchor="middle" class="t-muted" font-size="11">part_of</text>
+<path d="M560 40 L560 22 L640 22 L640 40" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(640 40) rotate(90)"/>
+<text x="600" y="16" text-anchor="middle" class="t-muted" font-size="11">supersedes · assumes</text>
+<path d="M600 163 L600 250" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(600 250) rotate(90)"/>
+<text x="608" y="212" text-anchor="start" class="t-muted" font-size="11">basis  * ↔ *</text>
+<path d="M700 295 L770 295" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(770 295) rotate(0)"/>
+<text x="735" y="288" text-anchor="middle" class="t-muted" font-size="11">compiled</text>
+<path d="M435 280 L470 280 L470 140 L500 140" class="line-amber dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(500 140) rotate(0)"/>
+<text x="478" y="215" text-anchor="start" class="t-amber" font-size="11">marks</text>
+<path d="M435 300 L500 300" class="line-amber dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(500 300) rotate(0)"/>
+<text x="105" y="366" text-anchor="middle" class="t-muted" font-size="11">every object = fold of its events</text>
+</svg></div><figcaption><b>Links are first-class</b> (decision 030): each has a type, a status and a quote, and only confirmed links drive recall and flags. Content fields are encrypted per decision so <i>forget</i> works (formal model §3).</figcaption></figure>
+</section>
+<section id="storage">
+<div class="kicker">06 · Storage</div>
+<h2>Two ledgers: what goes where, and why</h2>
+<p class="muted" style="margin:-6px 0 14px;max-width:820px">Project decisions travel with the project; your personal judgment stays on your machine (first-principles constraint 6).</p><div class="grid g2">
+<div class="card"><div class="small muted" style="margin-bottom:6px"><b style="color:var(--text)">Project ledger</b> · in the repo, shared by git <span class="pill amber">proposed</span></div>
+<pre>repo/.phrone/
+├── decisions/
+│   ├── D-010-transport-http-json.md
+│   └── D-015-two-ledgers.md
+├── questions/
+│   └── Q-027-transport.md   <span class="tok-c"># canonical + wordings</span>
+├── facts/
+│   └── F-003-single-user.md
+└── principles/
+    └── P-007-local-first.md  <span class="tok-c"># only accepted ones</span></pre>
+<p class="small muted" style="margin:8px 0 0">History comes from git; no hash chain is needed (first-principles §8.4). Readable without Phrone. Only short quotes you approved: transcripts never enter the repo.</p></div>
+<div class="card"><div class="small muted" style="margin-bottom:6px"><b style="color:var(--text)">Personal store</b> · on this machine only</div>
+<pre>~/.phrone/
+├── ledger.db      <span class="tok-c"># SQLite: append-only events, hash chain</span>
+├── keys/          <span class="tok-c"># per-decision keys (OS keychain)</span>
+├── index/         <span class="tok-c"># full-text, vectors: derived, rebuildable</span>
+├── candidates/    <span class="tok-c"># proposed, not yet reviewed</span>
+└── config.toml    <span class="tok-c"># LLM mode, opted-in projects</span></pre>
+<p class="small muted" style="margin:8px 0 0">Personal judgment, candidates, learning state. Forget = destroy the key and purge the indexes (decision 015).</p></div>
+</div>
+<div class="card" style="margin-top:14px"><div class="small muted" style="margin-bottom:6px"><b style="color:var(--text)">One decision file</b> · what a teammate sees in a pull request</div>
+<pre><span class="tok-c">---</span>
+<span class="tok-k">id</span>: D-010
+<span class="tok-k">question</span>: Q-027            <span class="tok-c"># Which transport for the local API?</span>
+<span class="tok-k">answer</span>: <span class="tok-s">HTTP+JSON, all operations in one catalog</span>
+<span class="tok-k">alternatives</span>: [gRPC, both]
+<span class="tok-k">assumes</span>: [D-004]           <span class="tok-c"># Rust daemon + Tauri</span>
+<span class="tok-k">raises</span>: [Q-029]
+<span class="tok-k">origin</span>: owner_approved_proposal
+<span class="tok-k">approval</span>: { <span class="tok-k">quote</span>: <span class="tok-s">"I am okay wothout decisions on 010-013"</span>, <span class="tok-k">certainty</span>: uncertain }
+<span class="tok-k">status</span>: active
+<span class="tok-k">as_of</span>: 2026-11-07
+<span class="tok-c">---</span>
+<span class="tok-k">Why:</span> one catalog serves the UI, CLI and SDKs; the Tauri webview speaks HTTP natively; gRPC can be added later as a second binding.</pre></div>
+</section>
+<section id="trust">
+<div class="kicker">07 · Trust and cost</div>
+<h2>What leaves the machine in each mode</h2>
+<div class="card" style="overflow-x:auto"><table>
+<thead><tr><th>LLM mode (014)</th><th>Extraction runs on</th><th>Leaves your machine</th><th>Quality</th><th>Cost / session*</th></tr></thead>
+<tbody>
+<tr><td><b>none</b></td><td>rules + what you add by hand</td><td>nothing</td><td>low: explicit decisions only</td><td>$0</td></tr>
+<tr><td><b>local</b></td><td>a local model</td><td>nothing</td><td>medium, depends on the model</td><td>$0 (your hardware)</td></tr>
+<tr><td><b>cloud</b></td><td>Claude API</td><td>conversation segments, tool output and secrets stripped</td><td>high (Exp 2 / 2b: 0 wrong)</td><td>≈ $0.13 Sonnet 5.5 · ≈ $0.01 Haiku 5.5 · half with Batch</td></tr>
+</tbody></table>
+<p class="small muted" style="margin:8px 0 0">* Assumes about 50k tokens in and 3k out per session. <b>In every mode:</b> recall, replay, propagation and compiling never call an LLM; nothing is stored remotely; the same-user-agent threat is handled in the threat model (decision 026).</p></div>
+</section>
+<section id="budgets">
+<div class="kicker">08 · Budgets</div>
+<h2>The numbers the design is held to</h2>
+<div class="stat-row">
+<div class="stat"><b>≤ 150 ms</b><span>recall on the prompt hook (p95), no LLM</span></div>
+<div class="stat"><b>0 ms</b><span>added while you work: capture runs after the session</span></div>
+<div class="stat"><b>≤ 2 min</b><span>review per session (R3)</span></div>
+<div class="stat"><b>≤ 5</b><span>items per review, ranked by L3</span></div>
+<div class="stat"><b>≈ 2 KB</b><span>per decision; years fit in megabytes</span></div>
+<div class="stat"><b>↓ weekly</b><span>review minutes: the measure of “getting smarter” (032)</span></div>
+</div>
+</section>
+<section id="learning">
+<div class="kicker">09 · Learning (decision 032)</div>
+<h2>Smarter from every review; less review over time</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 400" role="img" aria-label="Learning loops: your reactions train the extractor, recall and ranking; principles still wait for your yes; earned auto-confirm per category bypasses review with 5 percent audits.">
+<rect x="20" y="140" width="130" height="56" rx="9" class="box-2"/>
+<text x="85.0" y="165.5" text-anchor="middle" font-weight="600">Conversations</text>
+<text x="85.0" y="181.5" text-anchor="middle" class="t-muted" font-size="11">and decision docs</text>
+<rect x="190" y="140" width="150" height="56" rx="9" class="box-accent"/>
+<text x="265.0" y="165.5" text-anchor="middle" font-weight="600">Extractor · L1</text>
+<text x="265.0" y="181.5" text-anchor="middle" class="t-muted" font-size="11">proposes</text>
+<rect x="380" y="140" width="150" height="56" rx="9" class="box-accent"/>
+<text x="455.0" y="165.5" text-anchor="middle" font-weight="600">Review queue · L3</text>
+<text x="455.0" y="181.5" text-anchor="middle" class="t-muted" font-size="11">ranked, ≤ 5 items</text>
+<rect x="565" y="140" width="145" height="56" rx="9" class="box-teal"/>
+<text x="637.5" y="165.5" text-anchor="middle" font-weight="600">You</text>
+<text x="637.5" y="181.5" text-anchor="middle" class="t-muted" font-size="11">confirm · edit · reject</text>
+<rect x="730" y="140" width="110" height="56" rx="9" class="box-green"/>
+<text x="785.0" y="165.5" text-anchor="middle" font-weight="600">Ledger</text>
+<text x="785.0" y="181.5" text-anchor="middle" class="t-muted" font-size="11">binding</text>
+<rect x="860" y="90" width="90" height="46" rx="9" class="box-accent"/>
+<text x="905.0" y="118.0" text-anchor="middle" font-weight="600">Recall · L2</text>
+<rect x="860" y="200" width="90" height="46" rx="9" class="box-accent"/>
+<text x="905.0" y="228.0" text-anchor="middle" font-weight="600">Principles · L4</text>
+<path d="M150 168 L190 168" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(190 168) rotate(0)"/>
+<path d="M340 168 L380 168" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(380 168) rotate(0)"/>
+<path d="M530 168 L565 168" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(565 168) rotate(0)"/>
+<path d="M710 168 L730 168" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(730 168) rotate(0)"/>
+<path d="M840 158 L850 158 L850 113 L860 113" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(860 113) rotate(0)"/>
+<path d="M840 178 L850 178 L850 223 L860 223" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(860 223) rotate(0)"/>
+<path d="M630 196 L630 290 L265 290 L265 196" class="line-teal dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(265 196) rotate(-90)"/>
+<text x="272" y="308" text-anchor="start" class="t-teal" font-size="11">your reactions are labels → L1 · L2 · L3 learn</text>
+<path d="M455 290 L455 196" class="line-teal dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(455 196) rotate(-90)"/>
+<path d="M905 246 L905 330 L690 330 L690 196" class="line-accent dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(690 196) rotate(-90)"/>
+<text x="800" y="345" text-anchor="middle" class="t-accent" font-size="11">drafts wait for your yes (009)</text>
+<path d="M455 140 L455 60 L785 60 L785 140" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(785 140) rotate(90)"/>
+<text x="620" y="52" text-anchor="middle" class="t-accent" font-size="11">L5 earned auto-confirm: precision ≥ 0.95 over ≥ 50 reviews, per category</text>
+<path d="M630 60 L630 140" class="line-amber dash"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(630 140) rotate(90)"/>
+<text x="638" y="100" text-anchor="start" class="t-amber" font-size="11">5% audits</text>
+<text x="480" y="385" text-anchor="middle" class="t-red" font-size="12" font-weight="600">Never: learn from its own unconfirmed output · change past decisions · auto-accept principles</text>
+</svg></div><figcaption><b>Approval is how Phrone starts, not how it has to stay.</b> L1–L4 run in v1 and learn only from what you reviewed. L5 unlocks per category once measured precision clears the bar, and falls back by itself when it drops (formal model §13).</figcaption></figure>
+</section>
+<section id="build">
+<div class="kicker">10 · Build order</div>
+<h2>What gets built, in what order, and which risk each step retires</h2>
+<figure class="card"><div class="fig-scroll"><svg class="diagram" viewBox="0 0 960 385" role="img" aria-label="Build order: threat model gates the core ledger and transcript reader; extractor and linker; review CLI; then project ledger, recall hook, propagator and learning loops in parallel; compiler; dogfood as exit.">
+<rect x="20" y="120" width="120" height="52" rx="9" class="box-amber"/>
+<text x="80.0" y="143.5" text-anchor="middle" font-weight="600">Threat model</text>
+<text x="80.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">+ eval spec</text>
+<text x="140" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">gate</text>
+<rect x="155" y="40" width="120" height="52" rx="9" class="box"/>
+<text x="215.0" y="63.5" text-anchor="middle" font-weight="600">Core ledger</text>
+<text x="215.0" y="79.5" text-anchor="middle" class="t-muted" font-size="11">events · chain · keys</text>
+<rect x="155" y="200" width="120" height="52" rx="9" class="box"/>
+<text x="215.0" y="223.5" text-anchor="middle" font-weight="600">Transcript reader</text>
+<text x="215.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">+ segmenter</text>
+<rect x="290" y="120" width="120" height="52" rx="9" class="box"/>
+<text x="350.0" y="143.5" text-anchor="middle" font-weight="600">Extractor + linker</text>
+<text x="350.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">LLM modes</text>
+<text x="410" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R1</text>
+<rect x="425" y="120" width="120" height="52" rx="9" class="box"/>
+<text x="485.0" y="143.5" text-anchor="middle" font-weight="600">Review CLI</text>
+<text x="485.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">/phrone review</text>
+<text x="545" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R3</text>
+<rect x="560" y="40" width="120" height="52" rx="9" class="box"/>
+<text x="620.0" y="63.5" text-anchor="middle" font-weight="600">Project ledger</text>
+<text x="620.0" y="79.5" text-anchor="middle" class="t-muted" font-size="11">.md + git</text>
+<text x="680" y="35" text-anchor="end" class="t-amber" font-size="10" font-weight="600">proposed</text>
+<rect x="560" y="120" width="120" height="52" rx="9" class="box"/>
+<text x="620.0" y="143.5" text-anchor="middle" font-weight="600">Recall hook</text>
+<text x="620.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">FTS, ≤ 150 ms</text>
+<text x="680" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R2</text>
+<rect x="560" y="200" width="120" height="52" rx="9" class="box"/>
+<text x="620.0" y="223.5" text-anchor="middle" font-weight="600">Propagator</text>
+<text x="620.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">flags</text>
+<text x="680" y="195" text-anchor="end" class="t-amber" font-size="10" font-weight="600">R4</text>
+<rect x="560" y="280" width="120" height="52" rx="9" class="box"/>
+<text x="620.0" y="303.5" text-anchor="middle" font-weight="600">Learning L1–L4</text>
+<text x="620.0" y="319.5" text-anchor="middle" class="t-muted" font-size="11">from reviews</text>
+<rect x="695" y="200" width="120" height="52" rx="9" class="box"/>
+<text x="755.0" y="223.5" text-anchor="middle" font-weight="600">Compiler</text>
+<text x="755.0" y="239.5" text-anchor="middle" class="t-muted" font-size="11">AGENTS, CLAUDE</text>
+<rect x="830" y="120" width="120" height="52" rx="9" class="box-green"/>
+<text x="890.0" y="143.5" text-anchor="middle" font-weight="600">Dogfood</text>
+<text x="890.0" y="159.5" text-anchor="middle" class="t-muted" font-size="11">2–3 weeks</text>
+<text x="950" y="115" text-anchor="end" class="t-amber" font-size="10" font-weight="600">exit</text>
+<path d="M140 146 L147 146 L147 66 L155 66" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(155 66) rotate(0)"/>
+<path d="M140 146 L147 146 L147 226 L155 226" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(155 226) rotate(0)"/>
+<path d="M275 66 L282 66 L282 146 L290 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(290 146) rotate(0)"/>
+<path d="M275 226 L282 226 L282 146 L290 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(290 146) rotate(0)"/>
+<path d="M410 146 L425 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(425 146) rotate(0)"/>
+<path d="M545 146 L552 146 L552 66 L560 66" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(560 66) rotate(0)"/>
+<path d="M545 146 L560 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(560 146) rotate(0)"/>
+<path d="M545 146 L552 146 L552 226 L560 226" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(560 226) rotate(0)"/>
+<path d="M545 146 L552 146 L552 306 L560 306" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(560 306) rotate(0)"/>
+<path d="M680 226 L695 226" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(695 226) rotate(0)"/>
+<path d="M680 66 L687 66 L687 146 L830 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(830 146) rotate(0)"/>
+<path d="M680 146 L830 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(830 146) rotate(0)"/>
+<path d="M815 226 L822 226 L822 146 L830 146" class="line"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(830 146) rotate(0)"/>
+<path d="M680 306 L822 306 L822 226" class="line"/>
+<text x="20" y="375" text-anchor="start" class="t-muted" font-size="11">Tags: the riskiest assumption (first-principles §9) each work package retires first.</text>
+</svg></div><figcaption><b>Critical path:</b> WP0 → WP1 → WP3 → WP4 → WP6 → WP10. Recall (WP6) is what makes Phrone different, so it comes right after review, before the compiler.</figcaption></figure>
+</section>
+<section id="status">
+<div class="kicker">11 · Status</div>
+<h2>What is settled, what waits for you, what is open</h2>
+<div class="tiles">
+<div class="tile ok"><span class="n">settled</span>v1 = judgment ledger (028)</div>
+<div class="tile ok"><span class="n">settled</span>Local-first LLM modes (014)</div>
+<div class="tile ok"><span class="n">settled</span>Indexes are derived (015)</div>
+<div class="tile ok"><span class="n">settled</span>Three ways to delete (005)</div>
+<div class="tile ok"><span class="n">settled</span>Drafts wait for your yes (009)</div>
+<div class="tile ok"><span class="n">settled</span>Question model (030)</div>
+<div class="tile ok"><span class="n">settled</span>Facts bounded (031)</div>
+<div class="tile ok"><span class="n">settled</span>Learning loops, earned autonomy (032)</div>
+<div class="tile wait"><span class="n">proposed · you</span>Project decisions as Markdown in git</div>
+<div class="tile wait"><span class="n">proposed · you</span>CLI + Claude Code plugin (revises 004)</div>
+<div class="tile wait"><span class="n">proposed · you</span>Capture on SessionEnd</div>
+<div class="tile wait"><span class="n">proposed · you</span>Two ledgers: project + personal</div>
+<div class="tile wait"><span class="n">proposed · you</span>North star: re-litigation rate</div>
+<div class="tile q"><span class="n">open</span>Threat model (WP0)</div>
+<div class="tile q"><span class="n">open</span>Evaluation spec (WP0)</div>
+<div class="tile q"><span class="n">open</span>Register names</div>
+</div>
+</section>
+
+<footer>From PLAN.md, docs/decisions/ (to 032), docs/foundations/ and spec/ · 2026-11-08 · <span class="pill amber">proposed</span> = not yet approved.</footer>
+</main>
+<script>
+(function(){var r=document.documentElement;try{var s=localStorage.getItem('phrone-theme');if(s)r.setAttribute('data-theme',s);}catch(e){}
+document.getElementById('themeBtn').addEventListener('click',function(){var d=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&window.matchMedia('(prefers-color-scheme: dark)').matches);var n=d?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('phrone-theme',n);}catch(e){}});})();
+</script>
+</body></html>

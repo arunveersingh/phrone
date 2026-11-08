@@ -105,7 +105,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [ ] Rust core library: local append-only store, canonical serialization, hash chain, per-decision keys, `principal` field, `origin` + approval reference on every decision
 - [ ] Conversation capture: opt-in per project; reads Claude Code transcripts after a session ends (no hot path)
 - [ ] Decision-doc / ADR miner and existing agent-file import (`spec/miners-and-compilers-v0.md`)
-- [ ] Extraction: candidates with origin tag, evidence quote, confidence; questions and links from the start (decision 030); LLM modes none / local / cloud (decision 014)
+- [ ] Extraction: candidates with origin tag, evidence quote, confidence; questions and links from the start (decision 030); learning loops L1–L4 from your reviews (decision 032); LLM modes none / local / cloud (decision 014)
 - [ ] Review queue: confirm / edit / reject, with a review budget (≤ 10 min / week, red team F6)
 - [ ] Principles: owner accepts; basis + origin shown
 - [ ] Compile to AGENTS.md and user-level CLAUDE.md (diff → apply; personal principles never written to shared repo files)
@@ -114,6 +114,7 @@ Two contracts everything hangs off: **the decision-record schema** and **the API
 - [ ] Exp 3 (one weekend of principle extraction) and Exp 4 (miner + AGENTS.md shown to 5 developers) as v1 pass criteria
 
 ### Deferred (decision 028) — long-term direction, not cancelled
+**Earned autonomy (L5, decision 032):** auto-confirm per category once precision ≥ 0.95 over ≥ 50 reviews; 5% audits; auto-revoke.
 **Act/ask engine:** PermissionRequest / AskUserQuestion hook adapter (decision 022); similarity kNN and vector index; abstention and calibration (Brier); stakes classification; autonomy controls and levels; overrides; explanations with a graph index.
 **More capture and outputs:** git-history and PR-review miners; Cursor, Kiro, Copilot, skills and permissions compilers; round-trip drift detection; MCP proxy; live principles MCP server.
 **Platform:** Python / TypeScript SDKs; engine worker job queue at scale; embeddable review components; first embedder; importer role; verifier CLI.
@@ -165,11 +166,12 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-08 | v1 = judgment ledger (conversations + docs → confirmed decisions → principles → AGENTS.md / CLAUDE.md); act/ask engine and platform deferred |
 | 2026-11-08 | Question model: verbatim instances → canonical scoped questions; typed links (same_as, part_of, answers, raises, assumes, supersedes, reverses, follows); reversal flags dependents for review |
 | 2026-11-08 | Facts are bounded: a fact exists only as what a decision rests on (or is added by hand); facts never compile; changing one flags dependents |
+| 2026-11-08 | Learning loops L1–L4 learn only from your reviews; L5 earned auto-confirm per category (≥ 0.95 precision, ≥ 50 reviews, 5% audits, auto-revoke); principles still need your yes |
 
 ## Status
 
 **Last updated:** 2026-11-08 (session 3)
 **Phase:** 0.5 → 1. v1 scope decided: judgment ledger first (decision 028). Name confirmed: Phrone (029).
-**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; schema §5.7 + events 6.22–6.24; chain diagram on the page.
+**Done this session:** (session 3) Exp Q1 PASS; decisions 030 question model and 031 bounded facts; object lifecycles + math on the page (sections 16–17); `docs/foundations/formal-model.md`; decision 032 learning loops + earned autonomy; v1 architecture page `ARCHITECTURE-v1.html` (C4 context/containers/components, runtime sequences, data model, storage, trust, budgets, build order); schema §5.7 + events 6.22–6.24; chain diagram on the page.
 **Next action:** threat model (`docs/security/threat-model.md`, decision 026), then evaluation spec. Owner to approve the 5 blueprint proposals (git project ledger, CLI + plugin, SessionEnd capture, two ledgers, re-litigation metric).
 **Blockers:** None. Open item (owner): register `phrone` on crates.io / PyPI / npm; confirm reasonfrom.com ownership; optionally phrone.dev. Waiting on reviewer feedback from the zip.

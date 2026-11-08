@@ -42,7 +42,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
     "type": "adapter" | "engine" | "owner_ui" | "cli" | "system",
     "id": "claude-code-hooks@0.1.0"
   },
-  "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill" | "mined",
+  "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill" | "mined" | "engine_auto_confirmed",
   "correlation": {                      // optional; for joining events from one surface
     "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "sha256:…"
   },
@@ -61,6 +61,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
 | engine | the engine predicted or acted | never |
 | platform | vendor classifier / policy denied or allowed | never |
 | backfill | owner-entered past decision without captured context | full for statement, weak for circumstances |
+| engine_auto_confirmed | Phrone confirmed a candidate in a category where autonomy was earned (decision 032) | never until audited by the owner or shown in a digest without objection |
 | mined | candidate found by a miner in a codebase or its history (`spec/miners-and-compilers-v0.md`) | never, until the owner confirms it (confirmation = human_explicit resolution) |
 
 "Silence is not assent": absence of a choice is never recorded as a choice. It resolves as `unknown` and is not evidence (decision 024). `human_inferred` is only for inferences backed by a positive signal.
@@ -249,13 +250,15 @@ Every decision also carries `approval { quote, certainty: "clear" | "uncertain",
 | 6.22 `question.recorded` / `question.revised` | human_explicit, mined, engine | question (full snapshot) | engine/mined questions are proposals until confirmed |
 | 6.23 `link.proposed` / `link.confirmed` / `link.rejected` | engine, mined (proposed); human_explicit (confirm/reject) | link | decision 030 |
 | 6.22b `fact.recorded` / `fact.revised` / `fact.withdrawn` | human_explicit, mined, engine | fact | decision 031; engine/mined facts are proposals until confirmed |
+| 6.23b `learning.updated` | engine | `loop: L1\|L2\|L3\|L4`, `change` (prompt examples / threshold / ranking weights), `metric_before`, `metric_after`, `trained_on_event_ids_root` | only owner-reviewed events may be inputs (decision 032) |
+| 6.23c `autonomy.earned` / `autonomy.revoked` | engine (earned/revoked by rule), human_explicit (owner switch) | `category`, `precision_lower_bound`, `n`, `audit_rate` | L5 unlock and fallback |
 | 6.24 `review.flagged` / `review.cleared` | engine (flag), human_explicit (clear) | `target_id`, `cause_id` (the superseded/reversed decision or revised/withdrawn fact), `path` | needs-review propagation; never changes a decision by itself |
 
 Autonomy level vocabulary (Feng, McDonald, Zhang 2025): **operator** (engine acts, no notice) · **collaborator** (acts and notifies) · **consultant** (recommends, owner decides) · **approver** (asks, acts on yes) · **observer** (records only).
 
 ## 7. Replay rules (derived state)
 
-- A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest. Order: human_explicit > human_observed > backfill > human_inferred > mined > platform > engine.
+- A decision point's effective choice is the `resolved` event with the strongest provenance; ties go to the latest. Order: human_explicit > human_observed > backfill > human_inferred > engine_auto_confirmed > mined > platform > engine.
 - A point with an `action.taken` has decider `engine` and is never evidence; only an `owner_ui` override resolution can make it evidence (decision 023).
 - A point resolved `unknown` is never evidence (decision 024).
 - `excluded`/`retracted`/`forgotten` set flags; `included` clears `excluded`.

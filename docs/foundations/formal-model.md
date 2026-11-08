@@ -166,12 +166,39 @@ $$\theta \sim \mathrm{Beta}(k + 1,\ m + 1)$$
 | I2 | Link signatures | every link matches its type signature (§4) |
 | I3 | `assumes` is time-ordered, hence acyclic | $t(x) < t(d)$ for every `assumes` link (§4.2) |
 | I4 | At most one active answer per question | count per $q$ (§4.3) |
-| I5 | Human gate | every active decision, fact and principle has a `human_explicit` event (§5) |
+| I5 | Human gate | every active fact and principle has a `human_explicit` event; every active decision has one **or** an `engine_auto_confirmed` event inside an unrevoked `autonomy.earned` window for its category (§5, §13) |
 | I6 | Forgotten means gone | no plaintext of a forgotten item in any index (§3) |
 | I7 | Flags come only from confirmed `assumes` links | recompute $\mathrm{Flag}$ and compare (§6) |
 | I8 | Replay determinism | fold twice, compare state digests (§1) |
+| I9 | No self-training | inputs of every `learning.updated` are owner-reviewed events (§12) |
 
-## 12. What the math does not cover
+## 12. Learning without self-reference (decision 032)
+
+Let $R$ be the set of owner-reviewed events. Every learning loop $L_1 \dots L_4$ is a function of $R$ only:
+
+$$\theta_{t+1} = \mathrm{update}(\theta_t,\ R_{\le t}), \qquad \text{inputs} \cap \{\text{unaudited engine\_auto\_confirmed}\} = \emptyset$$
+
+- This blocks the feedback loop in which Phrone's errors become its own training data.
+- `learning.updated` records the Merkle root of its inputs, so a verifier can check that the rule held.
+
+## 13. Earned autonomy (L5)
+
+For a category $c$, let $a$ be the number of candidates the owner accepted unedited and $r$ the number edited or rejected. The precision is
+
+$$\pi_c \sim \mathrm{Beta}(a + 1,\ r + 1)$$
+
+| Rule | Condition |
+|---|---|
+| **Unlock** | $Q_{0.05}(\pi_c) \ge 0.95$ and $a + r \ge 50$ |
+| **Audit** | each auto-confirmed item is sent to the owner with probability $\rho = 0.05$; audited outcomes update $a$ and $r$ |
+| **Revoke** | as soon as $Q_{0.05}(\pi_c) < 0.95$ |
+
+- The audits keep the estimate unbiased: the audited sample is uniformly random.
+- **Expected review load:** with $N_c$ candidates per week in category $c$, the owner sees
+  $$\sum_{c\ \text{unlocked}} \rho N_c + \sum_{c\ \text{locked}} N_c$$
+  items. "Getting smarter" means this number falls.
+
+## 14. What the math does not cover
 
 - Whether the extractor finds the right questions and decisions (empirical: Exp 2, 2b, Q1).
 - Whether resurfacing is welcome (R2) or confirming is cheap (R3): user studies.
