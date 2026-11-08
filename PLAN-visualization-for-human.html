@@ -152,6 +152,25 @@ th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color:
 .tile.wait { border-left: 4px solid var(--amber); background: var(--amber-soft); }
 .tile.q { border-left: 4px solid var(--accent); }
 footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 14px; }
+.diagram .fill-amber { fill: var(--amber); } .diagram .fill-red { fill: var(--red); } .diagram .fill-text { fill: var(--text); }
+.lc-legend { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; margin:16px 0 12px; font-size:13px; color:var(--muted); }
+.lc-legend span { display:inline-flex; align-items:center; gap:6px; } .lc-legend .sep { width:1px; height:16px; background:var(--border); }
+.lc-legend .lcb { width:14px; height:14px; } .sw { width:16px; height:12px; border-radius:4px; display:inline-block; border:1.3px solid; }
+.box-accent-sw { background:var(--accent-soft); border-color:var(--accent); } .box-green-sw { background:var(--green-soft); border-color:var(--green); }
+.box-amber-sw { background:var(--amber-soft); border-color:var(--amber); } .box-2-sw { background:var(--surface-2); border-color:var(--border); }
+.box-red-sw { background:var(--red-soft); border-color:var(--red); }
+.lc-grid { display:grid; gap:14px; }
+.lc-head h3 { margin:0 0 2px; font-size:16px; } .lc-head p { margin:0 0 10px; color:var(--muted); font-size:13px; }
+.lc-body { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:18px; align-items:start; }
+@media (max-width:760px) { .lc-body { grid-template-columns:1fr; } }
+.lc-why { list-style:none; margin:0; padding:0; display:grid; gap:7px; font-size:13px; line-height:1.45; }
+.lc-why li { display:grid; grid-template-columns:22px 1fr; gap:8px; align-items:start; }
+.lcb { display:inline-flex; width:20px; height:20px; border-radius:50%; align-items:center; justify-content:center; color:var(--surface); font-size:11px; font-weight:700; font-style:normal; }
+.lcb-you { background:var(--teal); } .lcb-eng { background:var(--accent); } .lcb-world { background:var(--amber); } .lcb-del { background:var(--red); }
+.lca-you { color:var(--teal); } .lca-eng { color:var(--accent); } .lca-world { color:var(--amber); } .lca-del { color:var(--red); }
+.lc-table { width:100%; border-collapse:collapse; font-size:13px; } .lc-table th, .lc-table td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+.lc-table th { color:var(--muted); font-weight:600; }
+.lc-table .mono { font-family:"JetBrains Mono",monospace; font-size:12px; }
 </style>
 </head>
 <body>
@@ -185,6 +204,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
       <a href="#training">Training</a>
       <a href="#trust">Trust</a>
       <a href="#chain">Chain</a>
+      <a href="#objects">Objects</a>
+      <a href="#math">Math</a>
       <a href="#decisions">Decisions</a>
     </nav>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">◐</button>
@@ -1363,8 +1384,392 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
   </figure>
 </section>
 
+<!-- 16 OBJECTS -->
+<section id="objects">
+  <div class="kicker">16 · Objects and lifecycles</div>
+  <h2>Eight objects, and why each one is born, goes stale or goes away</h2>
+  <figure class="card"><div class="fig-scroll">
+  <svg class="diagram" viewBox="0 0 960 300" role="img" aria-label="Object map: a source yields wordings, which point to a question; a decision answers the question, raises new ones, assumes facts and earlier decisions, and is the basis for principles, which compile to files; flags mark stale decisions and principles; everything is rebuilt from an append-only event chain.">
+    <rect x="20" y="40" width="130" height="50" rx="8" class="box-2 dash"/><text x="85" y="61" text-anchor="middle" font-weight="600">Source</text><text x="85" y="78" text-anchor="middle" class="t-muted" font-size="11">chat, doc (refs)</text>
+    <rect x="210" y="40" width="130" height="50" rx="8" class="box"/><text x="275" y="61" text-anchor="middle" font-weight="600">Wording</text><text x="275" y="78" text-anchor="middle" class="t-muted" font-size="11">exact words</text>
+    <rect x="400" y="40" width="130" height="50" rx="8" class="box-teal"/><text x="465" y="61" text-anchor="middle" font-weight="600">Question</text><text x="465" y="78" text-anchor="middle" class="t-muted" font-size="11">canonical, scoped</text>
+    <rect x="610" y="40" width="130" height="50" rx="8" class="box-accent"/><text x="675" y="61" text-anchor="middle" font-weight="600">Decision</text><text x="675" y="78" text-anchor="middle" class="t-muted" font-size="11">answer + why</text>
+    <rect x="810" y="40" width="130" height="50" rx="8" class="box-amber"/><text x="875" y="61" text-anchor="middle" font-weight="600">Fact</text><text x="875" y="78" text-anchor="middle" class="t-muted" font-size="11">what it rests on</text>
+    <rect x="610" y="165" width="130" height="50" rx="8" class="box-green"/><text x="675" y="186" text-anchor="middle" font-weight="600">Principle</text><text x="675" y="203" text-anchor="middle" class="t-muted" font-size="11">a rule you accept</text>
+    <rect x="810" y="165" width="130" height="50" rx="8" class="box-2"/><text x="875" y="186" text-anchor="middle" font-weight="600">Compiled file</text><text x="875" y="203" text-anchor="middle" class="t-muted" font-size="11">agent rule files</text>
+    <rect x="400" y="165" width="130" height="50" rx="8" class="box-amber"/><text x="465" y="186" text-anchor="middle" font-weight="600">Review flag</text><text x="465" y="203" text-anchor="middle" class="t-muted" font-size="11">needs review</text>
+
+    <line x1="150" y1="65" x2="202" y2="65" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(210 65)"/><text x="180" y="57" text-anchor="middle" class="t-muted" font-size="11">extract</text>
+    <line x1="340" y1="65" x2="392" y2="65" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(400 65)"/><text x="368" y="57" text-anchor="middle" class="t-muted" font-size="10.5">same_as</text>
+    <line x1="610" y1="65" x2="538" y2="65" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(530 65) rotate(180)"/><text x="570" y="82" text-anchor="middle" class="t-muted" font-size="11">answers</text>
+    <path d="M650 40 C 650 8, 500 8, 500 32" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(500 40) rotate(90)"/><text x="575" y="10" text-anchor="middle" class="t-muted" font-size="11">raises</text>
+    <path d="M440 40 C 440 18, 420 18, 420 36" class="line"/><text x="408" y="22" text-anchor="end" class="t-muted" font-size="11">part_of</text>
+    <line x1="740" y1="65" x2="802" y2="65" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(810 65)"/><text x="775" y="57" text-anchor="middle" class="t-muted" font-size="11">assumes</text>
+    <path d="M700 40 C 700 14, 728 14, 728 34" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(728 40) rotate(90)"/><text x="736" y="22" class="t-muted" font-size="11">assumes · supersedes</text>
+    <line x1="675" y1="90" x2="675" y2="157" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(675 165) rotate(90)"/><text x="683" y="132" class="t-muted" font-size="11">basis for (many → one)</text>
+    <line x1="740" y1="190" x2="802" y2="190" class="line"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-muted" transform="translate(810 190)"/><text x="771" y="182" text-anchor="middle" class="t-muted" font-size="10.5">compiles</text>
+    <line x1="530" y1="190" x2="602" y2="190" class="line-amber dash"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(610 190)"/><text x="570" y="182" text-anchor="middle" class="t-amber" font-size="11">marks</text>
+    <line x1="520" y1="165" x2="604" y2="96" class="line-amber dash"/><polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(610 91) rotate(-39)"/><text x="580" y="146" class="t-amber" font-size="11">marks</text>
+
+    <rect x="20" y="250" width="920" height="36" rx="8" class="box-2"/>
+    <text x="480" y="273" text-anchor="middle" font-size="12"><tspan font-weight="700">Event chain</tspan> · every box above is rebuilt from append-only events · nothing is erased · forget destroys content, keeps hashes</text>
+  </svg></div>
+  <figcaption>Wordings, questions, decisions, facts and links are proposed by Phrone and confirmed by you. Principles start as drafts and wait for your yes. Files and flags are derived and rebuilt from the chain.</figcaption>
+  </figure>
+
+  <div class="lc-legend">
+    <span><i class="lcb lcb-you"></i>you</span><span><i class="lcb lcb-eng"></i>Phrone</span><span><i class="lcb lcb-world"></i>world changed</span><span><i class="lcb lcb-del"></i>you delete</span>
+    <span class="sep"></span>
+    <span><i class="sw box-accent-sw"></i>just born</span><span><i class="sw box-green-sw"></i>in use</span><span><i class="sw box-amber-sw"></i>needs attention</span><span><i class="sw box-2-sw"></i>history</span><span><i class="sw box-red-sw"></i>content gone</span>
+  </div>
+  <div class="lc-grid">
+<div class="card lc"><div class="lc-head"><h3>Decision</h3><p>A choice among alternatives that answers a question. The heart of the ledger.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Decision lifecycle: proposed, active, needs review, superseded, rejected, deleted">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M95 58 L95 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(95 92) rotate(90)"/>
+<circle cx="95.0" cy="75.0" r="9" class="fill-teal"/><text x="95.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M303 40 L337 40" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-amber"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M395 58 L395 74 L265 74 L265 58" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(265 58) rotate(-90)"/>
+<circle cx="330.0" cy="74.0" r="9" class="fill-teal"/><text x="330.0" y="78.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<path d="M453 40 L487 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(487 40) rotate(0)"/>
+<circle cx="470.0" cy="40.0" r="9" class="fill-teal"/><text x="470.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">6</text>
+<path d="M245 22 L245 8 L545 8 L545 22" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(545 22) rotate(90)"/>
+<circle cx="395" cy="8" r="9" class="fill-teal"/><text x="395" y="12" text-anchor="middle" font-size="11" font-weight="700" class="t-on">7</text>
+<path d="M245 58 L245 92" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(245 92) rotate(90)"/>
+<circle cx="245" cy="82" r="9" class="fill-red"/><text x="245" y="86" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Active</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Needs review</text>
+<rect x="487" y="22" width="116" height="36" rx="10" class="box-2"/><text x="545" y="44" text-anchor="middle" font-weight="600" font-size="12">Superseded</text>
+<rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-red"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Deleted (3 ways)</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> after a session ends, the extractor finds a choice in the conversation or a decision doc, with the quote, origin, alternatives and what it assumes.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> confirm or edit it in the review queue. Skipping leaves it proposed: never recalled, never counted.</span></li>
+<li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> reject it: not a decision, wrong, or the assistant's idea you never approved.</span></li>
+<li><span class="lcb lcb-world">4</span><span><b class="lca-world">world changed:</b> something it assumes changed: a fact was revised or withdrawn, or an earlier decision was superseded.</span></li>
+<li><span class="lcb lcb-you">5</span><span><b class="lca-you">you:</b> re-confirm: still true. Its "as of" date moves forward.</span></li>
+<li><span class="lcb lcb-you">6</span><span><b class="lca-you">you:</b> revise it: a new decision answers the same question; this one stays as history.</span></li>
+<li><span class="lcb lcb-you">7</span><span><b class="lca-you">you:</b> change your mind, or answer "no" when a repeat question shows "Decided on …, still true?".</span></li>
+<li><span class="lcb lcb-del">8</span><span><b class="lca-del">you delete:</b> exclude, retract or forget it (see Deleting). Decisions resting on it are flagged.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Question</h3><p>One canonical, scoped question. Every wording of it points here.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Question lifecycle: proposed, open, answered, merged, rejected">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M95 58 L95 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(95 92) rotate(90)"/>
+<circle cx="95.0" cy="75.0" r="9" class="fill-teal"/><text x="95.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M140 58 L205 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(205 92) rotate(28)"/>
+<circle cx="172" cy="75" r="9" class="fill-teal"/><text x="172" y="79" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M303 40 L337 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-teal"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<path d="M395 58 L395 74 L265 74 L265 58" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(265 58) rotate(-90)"/>
+<circle cx="330.0" cy="74.0" r="9" class="fill-amber"/><text x="330.0" y="78.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">6</text>
+<path d="M380 22 L380 6 L410 6 L410 22" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(410 22) rotate(90)"/>
+<circle cx="442" cy="8" r="9" class="fill-accent"/><text x="442" y="12" text-anchor="middle" font-size="11" font-weight="700" class="t-on">7</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Open</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-green"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Answered</text>
+<rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Merged</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> heard in a conversation, or inferred because a decision answered something never asked out loud (marked inferred).</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> confirm it is a real question in this scope.</span></li>
+<li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> confirm it is the same meaning <i>and</i> scope as an existing question; its wordings join that one.</span></li>
+<li><span class="lcb lcb-you">4</span><span><b class="lca-you">you:</b> reject it: not worth keeping.</span></li>
+<li><span class="lcb lcb-you">5</span><span><b class="lca-you">you:</b> confirm a decision that answers it.</span></li>
+<li><span class="lcb lcb-world">6</span><span><b class="lca-world">world changed:</b> its answer was superseded, withdrawn or forgotten, so it is open again.</span></li>
+<li><span class="lcb lcb-eng">7</span><span><b class="lca-eng">Phrone:</b> it is asked again: the new wording attaches and Phrone shows "Decided on …, because …, still true?"</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Wording</h3><p>The exact words someone used. Evidence only; never edited.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 70" role="img" aria-label="Wording lifecycle: captured, linked, forgotten">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M303 40 L337 40" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-red"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Captured</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Linked</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-red"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Forgotten</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> captured with who asked and where (session and turn).</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> its link to a canonical question is confirmed, usually together with the question.</span></li>
+<li><span class="lcb lcb-del">3</span><span><b class="lca-del">you delete:</b> you forget the conversation or decision it belongs to: the words are destroyed and the hash stays.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Fact</h3><p>How things are, kept only because a decision rests on it (decision 031).</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Fact lifecycle: proposed, current, unused, withdrawn, old value, rejected">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M150 6 L225 6 L225 22" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(225 22) rotate(90)"/>
+<circle cx="150" cy="6" r="4.5" class="fill-text"/>
+<circle cx="180" cy="6" r="9" class="fill-teal"/><text x="180" y="10" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M95 58 L95 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(95 92) rotate(90)"/>
+<circle cx="95.0" cy="75.0" r="9" class="fill-teal"/><text x="95.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M235 58 L235 92" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(235 92) rotate(90)"/>
+<circle cx="235" cy="75" r="9" class="fill-amber"/><text x="235" y="79" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<path d="M303 40 L337 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-accent"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">6</text>
+<path d="M395 22 L395 6 L265 6 L265 22" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(265 22) rotate(90)"/>
+<circle cx="330" cy="6" r="9" class="fill-accent"/><text x="330" y="10" text-anchor="middle" font-size="11" font-weight="700" class="t-on">7</text>
+<path d="M453 40 L487 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(487 40) rotate(0)"/>
+<circle cx="470.0" cy="40.0" r="9" class="fill-teal"/><text x="470.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
+<path d="M275 58 L275 74 L545 74 L545 58" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(545 58) rotate(-90)"/>
+<circle cx="460" cy="74" r="9" class="fill-amber"/><text x="460" y="78" text-anchor="middle" font-size="11" font-weight="700" class="t-on">9</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Current</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Unused</text>
+<rect x="487" y="22" width="116" height="36" rx="10" class="box-2"/><text x="545" y="44" text-anchor="middle" font-weight="600" font-size="12">Withdrawn</text>
+<rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Old value</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> proposed only when a candidate decision rests on it (its "because").</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> add one by hand ("remember: we deploy to Fly.io").</span></li>
+<li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> confirm it, usually together with the decision.</span></li>
+<li><span class="lcb lcb-you">4</span><span><b class="lca-you">you:</b> reject it: wrong, or not needed.</span></li>
+<li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> the value changed: the new value becomes current, the old one is kept as history, and every decision resting on it needs review.</span></li>
+<li><span class="lcb lcb-eng">6</span><span><b class="lca-eng">Phrone:</b> no active decision rests on it anymore. Listed as unused so facts cannot pile up silently.</span></li>
+<li><span class="lcb lcb-eng">7</span><span><b class="lca-eng">Phrone:</b> a new decision rests on it again.</span></li>
+<li><span class="lcb lcb-you">8</span><span><b class="lca-you">you:</b> clean up an unused fact.</span></li>
+<li><span class="lcb lcb-world">9</span><span><b class="lca-world">world changed:</b> no longer true, or was wrong: withdrawn, and decisions resting on it are flagged.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Link</h3><p>A typed connection: same_as, part_of, answers, raises, assumes, supersedes, reverses, follows.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Link lifecycle: proposed, confirmed, history, rejected, content gone">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M95 58 L95 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(95 92) rotate(90)"/>
+<circle cx="95.0" cy="75.0" r="9" class="fill-teal"/><text x="95.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M303 40 L337 40" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-amber"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M245 58 L245 92" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(245 92) rotate(90)"/>
+<circle cx="245.0" cy="75.0" r="9" class="fill-red"/><text x="245.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Confirmed</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-2"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">History</text>
+<rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-red"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Content gone</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> proposed with the quote that suggests it.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> confirm it. Only confirmed links drive recall and needs-review flags.</span></li>
+<li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> reject it: a wrong connection.</span></li>
+<li><span class="lcb lcb-world">4</span><span><b class="lca-world">world changed:</b> one end is superseded: the link is kept as history and stops flagging.</span></li>
+<li><span class="lcb lcb-del">5</span><span><b class="lca-del">you delete:</b> one end is forgotten: its content goes too, and the hash stays.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Principle</h3><p>A rule you follow, drawn from many decisions. Inactive until you accept it (decision 009).</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Principle lifecycle: proposed, active, needs review, superseded, rejected, retired">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M150 6 L225 6 L225 22" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(225 22) rotate(90)"/>
+<circle cx="150" cy="6" r="4.5" class="fill-text"/>
+<circle cx="180" cy="6" r="9" class="fill-teal"/><text x="180" y="10" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M95 58 L95 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(95 92) rotate(90)"/>
+<circle cx="95.0" cy="75.0" r="9" class="fill-teal"/><text x="95.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M303 40 L337 40" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-amber"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<path d="M395 58 L395 74 L265 74 L265 58" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(265 58) rotate(-90)"/>
+<circle cx="330.0" cy="74.0" r="9" class="fill-teal"/><text x="330.0" y="78.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">6</text>
+<path d="M453 40 L487 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(487 40) rotate(0)"/>
+<circle cx="470.0" cy="40.0" r="9" class="fill-teal"/><text x="470.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">7</text>
+<path d="M235 58 L235 92" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(235 92) rotate(90)"/>
+<circle cx="235" cy="75" r="9" class="fill-teal"/><text x="235" y="79" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Active</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Needs review</text>
+<rect x="487" y="22" width="116" height="36" rx="10" class="box-2"/><text x="545" y="44" text-anchor="middle" font-weight="600" font-size="12">Superseded</text>
+<rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Retired</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> spots a pattern across several confirmed decisions, or imports one from an existing CLAUDE.md / AGENTS.md.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> write one yourself.</span></li>
+<li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> accept it, or edit and accept.</span></li>
+<li><span class="lcb lcb-you">4</span><span><b class="lca-you">you:</b> reject the draft.</span></li>
+<li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> a decision it was based on was superseded or deleted, or a new decision contradicts it.</span></li>
+<li><span class="lcb lcb-you">6</span><span><b class="lca-you">you:</b> re-confirm: it still holds.</span></li>
+<li><span class="lcb lcb-you">7</span><span><b class="lca-you">you:</b> revise it: a new version replaces it, and compiled files become stale.</span></li>
+<li><span class="lcb lcb-you">8</span><span><b class="lca-you">you:</b> retire it: it no longer applies, and it leaves compiled files on the next apply.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Compiled file</h3><p>A section of AGENTS.md or CLAUDE.md generated from active principles. A delivery channel, never the source.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Compiled file lifecycle: preview, written, stale, drifted">
+<path d="M12 40 L37 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-teal"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M303 40 L337 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-accent"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M395 22 L395 6 L95 6 L95 22" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(95 22) rotate(90)"/>
+<circle cx="245" cy="6" r="9" class="fill-accent"/><text x="245" y="10" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M245 58 L245 92" class="line-amber"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-amber" transform="translate(245 92) rotate(90)"/>
+<circle cx="245.0" cy="75.0" r="9" class="fill-amber"/><text x="245.0" y="79.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">5</text>
+<path d="M187 110 L95 110 L95 58" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(95 58) rotate(-90)"/>
+<circle cx="140" cy="110" r="9" class="fill-accent"/><text x="140" y="114" text-anchor="middle" font-size="11" font-weight="700" class="t-on">6</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Preview (diff)</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Written</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Stale</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-amber"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Drifted</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-you">1</span><span><b class="lca-you">you:</b> ask to compile, or Phrone offers because active principles changed. Shows a diff; nothing is written yet.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> apply: the file is written with a header listing principle ids and a digest.</span></li>
+<li><span class="lcb lcb-eng">3</span><span><b class="lca-eng">Phrone:</b> a principle in it was revised, retired or forgotten.</span></li>
+<li><span class="lcb lcb-eng">4</span><span><b class="lca-eng">Phrone:</b> recompiles, producing a new diff for you.</span></li>
+<li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> someone edited the file by hand (the digest no longer matches).</span></li>
+<li><span class="lcb lcb-eng">6</span><span><b class="lca-eng">Phrone:</b> turns the hand edit into a proposed principle revision; once you handle it, a new diff follows.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Needs-review flag</h3><p>A marker on a decision or principle whose basis changed. Never changes anything by itself.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 70" role="img" aria-label="Flag lifecycle: raised, cleared">
+<path d="M12 40 L37 40" class="line-accent"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
+<circle cx="12" cy="40" r="4.5" class="fill-text"/>
+<circle cx="24" cy="40" r="9" class="fill-accent"/><text x="24" y="44" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M153 40 L187 40" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-teal"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Raised</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-2"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Cleared</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> replay finds a path: a decision or fact this item rests on changed. The cause and path are recorded.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> re-confirm, revise or reverse the flagged item. Only you can clear it.</span></li>
+</ol></div></div>
+<div class="card lc"><div class="lc-head"><h3>Deleting (any decision, fact, wording or principle)</h3><p>Three levels (decision 005). The chain is append-only: nothing is hard-deleted, and it always verifies.</p></div>
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 110" role="img" aria-label="Deleting: live, excluded, retracted, forgotten">
+<path d="M153 40 L187 40" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(187 40) rotate(0)"/>
+<circle cx="170.0" cy="40.0" r="9" class="fill-red"/><text x="170.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">1</text>
+<path d="M245 58 L245 74 L115 74 L115 58" class="line-teal"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-teal" transform="translate(115 58) rotate(-90)"/>
+<circle cx="180" cy="74" r="9" class="fill-teal"/><text x="180" y="78" text-anchor="middle" font-size="11" font-weight="700" class="t-on">2</text>
+<path d="M95 22 L95 6 L395 6 L395 22" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(395 22) rotate(90)"/>
+<circle cx="245" cy="6" r="9" class="fill-red"/><text x="245" y="10" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M303 40 L337 40" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(337 40) rotate(0)"/>
+<circle cx="320.0" cy="40.0" r="9" class="fill-red"/><text x="320.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">3</text>
+<path d="M453 40 L487 40" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(487 40) rotate(0)"/>
+<circle cx="470.0" cy="40.0" r="9" class="fill-red"/><text x="470.0" y="44.0" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<path d="M75 58 L75 94 L545 94 L545 58" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(545 58) rotate(-90)"/>
+<circle cx="460" cy="94" r="9" class="fill-red"/><text x="460" y="98" text-anchor="middle" font-size="11" font-weight="700" class="t-on">4</text>
+<rect x="37" y="22" width="116" height="36" rx="10" class="box-green"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Live</text>
+<rect x="187" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Excluded</text>
+<rect x="337" y="22" width="116" height="36" rx="10" class="box-2"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Retracted</text>
+<rect x="487" y="22" width="116" height="36" rx="10" class="box-red"/><text x="545" y="44" text-anchor="middle" font-weight="600" font-size="12">Forgotten</text>
+</svg></div><ol class="lc-why">
+<li><span class="lcb lcb-del">1</span><span><b class="lca-del">you delete:</b> <b>exclude</b>: keep it visible, but don't learn from it or recall it (a one-off).</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> include it again.</span></li>
+<li><span class="lcb lcb-del">3</span><span><b class="lca-del">you delete:</b> <b>retract</b>: it was wrong. Hidden everywhere, but kept in the chain for audit.</span></li>
+<li><span class="lcb lcb-del">4</span><span><b class="lca-del">you delete:</b> <b>forget</b>: the content must be gone (privacy). Keys are destroyed, indexes purged, and compiled files and dependents flagged; the hash stays so the chain still verifies.</span></li>
+</ol></div></div>  </div>
+
+  <div class="card" style="margin-top:16px;overflow-x:auto">
+  <table class="lc-table">
+    <thead><tr><th>Object</th><th>Born when</th><th>Stale when</th><th>Gone when</th></tr></thead>
+    <tbody>
+      <tr><td><b>Wording</b></td><td>said in a captured session</td><td>never (evidence)</td><td>you forget its source</td></tr>
+      <tr><td><b>Question</b></td><td>heard or inferred, you confirm</td><td>its answer is superseded → open again</td><td>merged or rejected (kept as history)</td></tr>
+      <tr><td><b>Decision</b></td><td>extracted, you confirm</td><td>something it assumes changed</td><td>superseded, or you exclude / retract / forget it</td></tr>
+      <tr><td><b>Fact</b></td><td>a decision rests on it, or you add it</td><td>the world changed (revise)</td><td>withdrawn; unused ones are listed</td></tr>
+      <tr><td><b>Link</b></td><td>proposed, you confirm</td><td>an end is superseded → history</td><td>an end is forgotten</td></tr>
+      <tr><td><b>Principle</b></td><td>pattern found or written, you accept</td><td>its basis changed or is contradicted</td><td>retired or superseded</td></tr>
+      <tr><td><b>Compiled file</b></td><td>you apply a diff</td><td>a principle in it changed; hand edit = drifted</td><td>you turn the target off</td></tr>
+      <tr><td><b>Review flag</b></td><td>a basis changed</td><td>n/a</td><td>you clear it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="t-note" style="color:var(--muted);font-size:13px;margin-top:8px">Deferred objects (decision 028): decision point, prediction, action, dataset, model. Their lifecycles are in the specs and return with the act/ask engine.</p>
+</section>
+
+<!-- 17 MATH -->
+<section id="math">
+  <div class="kicker">17 · Why it holds</div>
+  <h2>Each structure has a mathematical shape, and each shape gives a guarantee</h2>
+  <div class="card" style="overflow-x:auto">
+  <table class="lc-table">
+    <thead><tr><th>Structure</th><th>Math</th><th>Guarantee</th></tr></thead>
+    <tbody>
+      <tr><td><b>State</b></td><td class="mono">S = fold(δ, S₀, log)</td><td>Same log → same state everywhere; every view is derived</td></tr>
+      <tr><td><b>Chain</b></td><td class="mono">hᵢ = H(hᵢ₋₁ ‖ JCS(eᵢ))</td><td>Editing the past needs a hash collision (up to the last anchor)</td></tr>
+      <tr><td><b>Forget</b></td><td class="mono">hash covers Enc_k(c); destroy k</td><td>Content gone, chain still verifies</td></tr>
+      <tr><td><b>same_as</b></td><td class="mono">function W→Q ⇒ partition; merge only within one scope</td><td>"May I run it?" ×3 stays three questions</td></tr>
+      <tr><td><b>assumes</b></td><td class="mono">(d,x) ⇒ t(x) &lt; t(d) ⇒ DAG</td><td>No circular reasoning can enter</td></tr>
+      <tr><td><b>answers</b></td><td class="mono">|active answers of q| ≤ 1</td><td>Need A (consistency) by structure</td></tr>
+      <tr><td><b>Lifecycles</b></td><td class="mono">FSM; no path to Active without a "you" edge</td><td>Phrone can't make anything binding alone</td></tr>
+      <tr><td><b>Staleness</b></td><td class="mono">Flag(x) = {d : x ∈ assumes⁺(d)}, BFS O(V+E)</td><td>Everything resting on a change is flagged; nothing else is</td></tr>
+      <tr><td><b>Conflicts</b></td><td class="mono">eff = argmax (provenance rank, time): a semilattice</td><td>Order-independent; a weaker source never overrides you</td></tr>
+      <tr><td><b>Recall</b></td><td class="mono">show if P(same | s) &gt; c / (b + c)</td><td>A wrong "already decided" costs more than a miss, so the bar is high</td></tr>
+      <tr><td><b>Principles</b></td><td class="mono">θ ~ Beta(k+1, m+1); propose if the 5th percentile &gt; τ</td><td>3 agreeing decisions aren't enough; 12 of 13 are</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="color:var(--muted);font-size:13px;margin-top:8px">Full derivations and verifier invariants I1–I8: <span class="mono">docs/foundations/formal-model.md</span>. The math proves the bookkeeping; extraction quality is proven by experiments.</p>
+</section>
+
 <section id="decisions">
-  <div class="kicker">16 · Decisions</div>
+  <div class="kicker">18 · Decisions</div>
   <h2>Settled and open</h2>
   <div class="tiles">
     <div class="tile ok"><span class="n">001</span>Generic, not payments</div>
