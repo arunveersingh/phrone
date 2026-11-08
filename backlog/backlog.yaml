@@ -1,4 +1,10 @@
-now: null
+now:
+  id: T1
+  title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
+  step: review
+  round: 1
+  since: 2026-11-09 00:45
+  tests: 7/7 harness + 1 unit
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -14,7 +20,7 @@ items:
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
   spec: spec/test-harness-v0.md §1
   depends: []
-  status: ready
+  status: in_progress
 - id: T2
   wp: WP-T
   title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
@@ -194,3 +200,4 @@ items:
 done: []
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
+- 2026-11-09 00:45 T1 started

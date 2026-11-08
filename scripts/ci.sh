@@ -1,0 +1,82 @@
+#!/bin/sh
+# Phrone CI gates (decision 035, CLAUDE.md "Definition of done" gate 3).
+# Usage: scripts/ci.sh [--gate NAME]...   Gates: fmt clippy test deny harness
+# Runs every selected gate, prints PASS/FAIL/SKIP per gate, exits non-zero if any failed.
+#
+# harness = shell harness tests (tests/ci/*.sh). They run ci.sh on repo copies with
+# PHRONE_CI_NESTED=1; such a nested run skips harness (printed as SKIP, never silent).
+# Any other value of PHRONE_CI_NESTED is ignored.
+# The deny gate fetches the RustSec advisory DB, so it needs the network.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+ALL_GATES="fmt clippy test deny harness"
+nested=0
+[ "${PHRONE_CI_NESTED:-}" = "1" ] && nested=1
+export PHRONE_CI_NESTED=1
+
+selected=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --gate)
+      [ $# -ge 2 ] || { echo "usage: $0 [--gate NAME]..." >&2; exit 2; }
+      case " $ALL_GATES " in
+        *" $2 "*) selected="$selected $2" ;;
+        *) echo "unknown gate: $2 (known: $ALL_GATES)" >&2; exit 2 ;;
+      esac
+      shift 2 ;;
+    -h|--help) echo "usage: $0 [--gate NAME]...  gates: $ALL_GATES"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$selected" ] || selected="$ALL_GATES"
+
+REASON_FILE="$(mktemp "${TMPDIR:-/tmp}/phrone-ci.XXXXXX")" || exit 2
+trap 'rm -f "$REASON_FILE" "$REASON_FILE.rc"' EXIT INT TERM
+
+# need <binary>: on a missing tool, record the reason (outside the gate's output,
+# so nothing a gate prints can fake or replace it) and fail.
+need() {
+  command -v "$1" >/dev/null 2>&1 && return 0
+  echo "tool missing" >"$REASON_FILE"
+  echo "$1 not found on PATH"
+  return 1
+}
+
+gate_fmt()    { need cargo && need cargo-fmt && cargo fmt --all --check; }
+gate_clippy() { need cargo && need cargo-clippy && cargo clippy --workspace --all-targets --all-features -- -D warnings; }
+gate_test()   { need cargo && cargo test --workspace --all-features; }
+gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
+gate_harness() {
+  rc=0; n=0
+  for t in tests/ci/*.sh; do
+    [ -f "$t" ] || continue
+    n=$((n + 1))
+    sh "$t" || rc=1
+  done
+  [ "$n" -gt 0 ] || { echo "no harness tests found in tests/ci/"; return 1; }
+  return $rc
+}
+
+failed=0
+for g in $selected; do
+  if [ "$g" = harness ] && [ "$nested" = 1 ]; then
+    echo "SKIP harness (nested run)"
+    continue
+  fi
+  echo "=== $g"
+  : >"$REASON_FILE"
+  # POSIX sh has no pipefail: the gate writes its own exit status to a file.
+  # A missing status file (gate killed) counts as failure, never as a pass.
+  rm -f "$REASON_FILE.rc"
+  { gate_"$g" 2>&1; echo $? >"$REASON_FILE.rc"; } | sed 's/^/  /'
+  rc=$(cat "$REASON_FILE.rc" 2>/dev/null || echo 1)
+  if [ "$rc" -eq 0 ]; then
+    echo "PASS $g"
+  else
+    failed=1
+    reason=$(cat "$REASON_FILE")
+    if [ -n "$reason" ]; then echo "FAIL $g: $reason"; else echo "FAIL $g"; fi
+  fi
+done
+exit $failed
