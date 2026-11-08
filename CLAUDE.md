@@ -15,3 +15,19 @@ Run `/checkpoint` (or do what it does): update the Status block in `PLAN.md`, ti
 - Source material and external conversations go in `docs/sources/`.
 - Code lives in subfolders by component once Phase 1 starts: `core/` (Rust daemon), `app/` (Tauri UI), `adapters/`, `spec/` (schema + API).
 - Rust for the core. UI in Tauri. Prefer small, well-specified contracts over features.
+
+## Build workflow (decisions 035; spec-driven, loop-driven)
+- Backlog: `backlog/backlog.yaml` is the single source of truth. Board: `python3 scripts/board.py` renders `BOARD.html` (open it in a browser; it refreshes every 20 s). Update both on every change.
+- Runner: `/loop /run-backlog` in a dedicated terminal (skill `.claude/skills/run-backlog`). One item per round, branch `wp/<id>`, squash-merge to main when every gate passes. Never push.
+- Spec-driven: every item gets `specs/<id>/requirements.md · design.md · tasks.md` (template `specs/_template/`). Owner approval is NOT needed when the item only implements already-approved scenarios and decisions. Anything needing a new decision, a protected-test change, or spend above the cap goes to `needs_you` in the backlog; then continue with another item.
+- Tests first, written by a separate subagent that sees only the spec. Protected paths (`tests/scenarios/**`, `evals/golden/**`, `evals/thresholds.toml`) are blocked by a hook; only the owner unlocks them (`.phrone-dev/owner-approval`). Never create that file, never weaken or delete a test (mark `pending(reason)` instead).
+- Stop rule: 3 rounds without a new passing test → write a report to `needs_you`, mark the item `blocked`, move on. Never guess randomly.
+
+## Definition of done (bug gates — all required)
+1. Spec cites the scenarios / invariants / decisions it serves.
+2. Failing tests existed before the implementation.
+3. `scripts/ci.sh` green: rustfmt, clippy `-D warnings`, all unit + property (fixed and random seeds) + scenario tests, guard-tests, cargo-deny/audit, budgets where relevant.
+4. Mutation testing (cargo-mutants) on changed core modules: no unexplained surviving mutants — proves the tests catch bugs.
+5. Independent review subagent on the diff; every confirmed finding fixed with a regression test first.
+6. No `unsafe`, no new dependency, no network call in tests without a note in the spec.
+7. Backlog, board and PLAN.md Status updated.

@@ -1,0 +1,46 @@
+# Phrone backlog — single source of truth (read and written by the runner, rendered to BOARD.html)
+# status: ready | in_progress | needs_you | blocked | done
+# Order = priority. The runner takes the first `ready` item whose depends are all `done`.
+now: null
+needs_you:
+  - id: Y1
+    title: Approve writing the 22 approved scenarios into tests/scenarios/ (protected path)
+    ask: "Run once in your terminal:  ! mkdir -p .phrone-dev && touch .phrone-dev/owner-approval   — remove it after T3 is done:  ! rm .phrone-dev/owner-approval"
+    blocks: [T3]
+  - id: Y2
+    title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
+    ask: "Your action, any time. Not blocking."
+    blocks: []
+items:
+  # ---- WP-T: test harness (decision 035, spec/test-harness-v0.md) ----
+  - {id: T1, wp: WP-T, title: "Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)", spec: "spec/test-harness-v0.md §1", depends: [], status: ready}
+  - {id: T2, wp: WP-T, title: "guard-tests CI check: protected-path changes need 'Test-change-approved-by: owner' trailer", spec: "spec/test-harness-v0.md §1, §8", depends: [T1], status: ready}
+  - {id: T3, wp: WP-T, title: "Scenario runner + S1–S22 written as failing tests", spec: "spec/test-harness-v0.md §7", depends: [T1], status: needs_you}
+  - {id: T4, wp: WP-T, title: "L1 property-test scaffold: event generator, invariant checks I1–I9 (failing), lifecycle reference models", spec: "spec/test-harness-v0.md §2; docs/foundations/formal-model.md §11", depends: [T1], status: ready}
+  - {id: T5, wp: WP-T, title: "Coverage map: every invariant and lifecycle transition has ≥ 1 test (script)", spec: "spec/test-harness-v0.md §8.5", depends: [T3, T4], status: ready}
+  - {id: T6, wp: WP-T, title: "L4 eval runner + golden sets G1–G3 converted + cassette record/replay", spec: "spec/test-harness-v0.md §5", depends: [T1], status: ready}
+  - {id: T7, wp: WP-T, title: "L3 multi-host simulator skeleton (fake hosts, chaos hooks)", spec: "spec/test-harness-v0.md §4", depends: [T1], status: ready}
+  - {id: T8, wp: WP-T, title: "Bench harness: recall p95, hook p99 budgets", spec: "spec/test-harness-v0.md §1 bench/", depends: [T1], status: ready}
+  - {id: T9, wp: WP-T, title: "L5 simulated-owner skeleton", spec: "spec/test-harness-v0.md §6", depends: [T6], status: ready}
+  # ---- WP0: threat model (decision 026) ----
+  - {id: S0, wp: WP0, title: "Threat model docs/security/threat-model.md (same-user agent, forget = hash over ciphertext)", spec: "decision 026; formal-model §3", depends: [], status: ready}
+  # ---- WP1: core ledger ----
+  - {id: C1, wp: WP1, title: "Event store (SQLite) + canonical JSON (JCS) + hash chain; I1, I8", spec: "spec/decision-record-v0.md §2–3; formal-model §1–2", depends: [T4, S0], status: ready}
+  - {id: C2, wp: WP1, title: "Per-decision keys + forget (hash over ciphertext); I6; S11", spec: "formal-model §3", depends: [C1], status: ready}
+  - {id: C3, wp: WP1, title: "Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10", spec: "spec/decision-record-v0.md §5.7; decisions 030, 031", depends: [C1], status: ready}
+  - {id: C4, wp: WP1, title: "Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7", spec: "formal-model §6", depends: [C3], status: ready}
+  # ---- WP2: daemon + capture ----
+  - {id: D1, wp: WP2, title: "phroned: single writer, socket API subset, project registry, global.db", spec: "decisions 034, 036; spec/api-v0.md", depends: [C3], status: ready}
+  - {id: D2, wp: WP2, title: "phrone turn shim + spool + replay; S12, S13", spec: "decisions 033, 034", depends: [D1], status: ready}
+  - {id: D3, wp: WP2, title: "Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15", spec: "decision 033", depends: [D2], status: ready}
+  # ---- WP3..WP10 ----
+  - {id: E1, wp: WP3, title: "Extractor + linker, LLM modes none/local/cloud; L4 thresholds; S8, S9, S19", spec: "decisions 014, 030, 031; harness §5", depends: [D2, T6], status: ready}
+  - {id: R1, wp: WP4, title: "Review queue (CLI + minimal UI), one queue for all clients; S14", spec: "decisions 009, 034", depends: [E1], status: ready}
+  - {id: P1, wp: WP5, title: "Scopes, promote, suggest, related recall, overrides; S4, S21, S22", spec: "decision 036", depends: [R1], status: ready}
+  - {id: K1, wp: WP6, title: "Recall: hook + MCP phrone.recall, ≤ 150 ms; S1, S2, S3, S20", spec: "decisions 030, 034; formal-model §8", depends: [R1, T8], status: ready}
+  - {id: L1, wp: WP9, title: "Learning loops L1–L4 + principle miner; S16; I9", spec: "decision 032; formal-model §9, §12", depends: [R1, T9], status: ready}
+  - {id: M1, wp: WP8, title: "Compiler: CLAUDE.md, AGENTS.md, Kiro steering; drift; S17", spec: "decision 013; miners-and-compilers §2", depends: [L1, C4], status: ready}
+  - {id: X1, wp: WP10, title: "Metrics screen + weekly digest (decision 037); L5 earned autonomy; S18", spec: "decisions 032, 037", depends: [K1, M1], status: ready}
+  - {id: X2, wp: WP10, title: "Dogfood 2–3 weeks; v1 pass check against 037 targets", spec: "decision 037", depends: [X1, P1], status: ready}
+done: []
+log: []
