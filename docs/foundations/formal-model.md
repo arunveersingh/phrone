@@ -153,7 +153,7 @@ $$\theta \sim \mathrm{Beta}(k + 1,\ m + 1)$$
 
 | Metric | Formula | Tests |
 |---|---|---|
-| Re-litigation rate (north star, proposed) | $\dfrac{\#\{w' : \mathrm{sa}(w') \text{ already answered and a fresh answer was given}\}}{\#\{w'\}}$ per week | need B |
+| **Repeat-catch rate** (north star, decision 037) | $\dfrac{\#\{w' : \mathrm{sa}(w') \text{ already answered and recall shown and accepted}\}}{\#\{w' : \mathrm{sa}(w') \text{ already answered}\}}$ per week | need B |
 | Flag precision | $\dfrac{\#\text{flags that led to revise or reverse}}{\#\text{flags}}$ | R4 |
 | Review cost | median seconds per confirmed item; total per session | R3 (< 2 min) |
 | Merge precision | $\dfrac{\#\text{correct same\_as}}{\#\text{same\_as}}$ (Exp Q1: ≤ 1 wrong of 15 groups) | R1 |

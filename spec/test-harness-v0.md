@@ -49,7 +49,7 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
 
 ## 3. L2 Adapter contracts (every commit)
 
-- **Fixtures** are real hook payloads, captured once per host in Exp K1. Each is replayed through `phrone turn`.
+- **Fixtures** are real hook payloads. Adapters run with `--record-fixtures` during the first real use in each host, so no separate manual experiment is needed (Exp K1 dropped by the owner, 2026-11-09). Each fixture is replayed through `phrone turn`.
 - **Checks:**
   - Text is extracted exactly.
   - Host, session and project are mapped correctly.
@@ -82,7 +82,7 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
 | G2 | Exp 2b (unlabelled transcript) | 8 key items; assistant-only items marked |
 | G3 | Exp Q1 (sessions 1 + 2) | 77 canonical questions, 15 same_as groups, the "not merged" pairs as negatives, 9 part_of trees, 55 decisions with `assumes` |
 | G4 | Paraphrases | new wordings of G3 questions, written by a **different model** than the extractor; a 20% sample checked by the owner |
-| G5 | Exp K1 fixtures | turn logs per host, including owner_only cases |
+| G5 | Recorded host fixtures | turn logs per host from first real use, including owner_only cases |
 
 **Starting thresholds** (`evals/thresholds.toml`, owner-approved):
 
@@ -109,12 +109,13 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
   - It also re-asks old questions in new wordings from G4.
 - **Simulates 8 weeks** of sessions built from G1–G3 plus synthetic sessions.
 - **Checks:**
+  - The decision 037 targets are met before dogfooding.
   - Review minutes per week trend down (L1–L3 learning).
   - The re-litigation rate is measured, and recall catches repeats above threshold.
   - L5 unlocks only when the Beta rule holds, revokes when audits fail, and the audit rate is about 5%.
   - Invariant I9 holds: no learning input is an unaudited auto-confirm.
 
-## 7. L6 Scenarios (every commit) — owner, please review
+## 7. L6 Scenarios (every commit) — **approved by the owner 2026-11-09** ("OK")
 
 Each scenario is a file in `tests/scenarios/`, written in Given / When / Then and executed by the harness against a real `phroned` with fake hosts.
 
@@ -140,6 +141,8 @@ Each scenario is a file in `tests/scenarios/`, written in Given / When / Then an
 | S18 | A category earns L5, then audits fail | Auto-confirm on; then revoked automatically; you are told |
 | S19 | LLM mode `none` or `local` | Zero network calls during a whole simulated week |
 | S20 | 10,000 decisions in the store | Recall p95 ≤ 150 ms; the hook p99 ≤ 50 ms |
+| S21 | You promote a project-A decision to global, then ask in project B | Recalled in B as "decided (global, from A)" |
+| S22 | A project decision differs from a global one | The project one wins in that project; the override is shown |
 
 ## 8. Guardrails for AI-written code (decision 035)
 
@@ -151,4 +154,4 @@ Each scenario is a file in `tests/scenarios/`, written in Given / When / Then an
 
 ## 9. Build order
 
-WP-T builds in this order: L1 + scenario runner → L2 (after K1) → L3 → L4 cassettes → L5. **WP1 starts once L1 and the scenario runner exist**, with S6, S10 and S11 failing as the first targets.
+WP-T builds in this order: L1 + scenario runner → L2 (fixtures recorded on first use) → L3 → L4 cassettes → L5. **WP1 starts once L1 and the scenario runner exist**, with S6, S10 and S11 failing as the first targets.

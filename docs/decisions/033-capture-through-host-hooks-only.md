@@ -20,5 +20,5 @@
 
 ## Consequences
 - The transcript reader is replaced by a turn logger (`ARCHITECTURE-v1.html` §03).
-- Exp K1 checks the payloads of Kiro and Antigravity hooks before their adapters are written.
+- ~~Exp K1~~ dropped by the owner (2026-11-09): every host the owner uses can call the Phrone CLI or MCP. Adapters record their first real payloads as test fixtures (`--record-fixtures`), and `owner_only` mode is detected automatically.
 - Bulk backfill of old conversations (as in Exp 2 / 2b) stays a one-off developer import, not a product capture path.

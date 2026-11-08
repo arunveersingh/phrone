@@ -80,7 +80,7 @@ The chain of decisions is not optional: without `assumes`, need C cannot be met.
 1. The core product is **⑤ recall and ⑥ revisit**; compiling to AGENTS.md / CLAUDE.md is one delivery channel for ⑤.
 2. The **question + assumptions chain** is part of capture from step 1.
 3. **Acting on the owner's behalf (E)** is a later layer, earned by data (consistent with decision 028).
-4. **Hash chains and crypto are not required by any v1 need.** Explanation (D) for project decisions is served by git; heavier integrity returns with the personal ledger and with acting.
+4. **Hash chains and crypto are not required by any v1 need.** ~~Explanation (D) for project decisions is served by git~~ Superseded by decision 036: each project has its own SQLite db with its own event history; `phrone export` keeps decisions readable without Phrone.
 5. **Not coding-specific** (decision 001). Coding comes first only because its conversations are already saved as files.
 
 ## 9. Riskiest assumptions
