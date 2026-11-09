@@ -24,6 +24,7 @@
 4. **Needs-review propagation.** When a decision is superseded or reversed, or a fact is revised or withdrawn, everything that `assumes` it (transitively) is marked "needs review". Nothing changes automatically. The owner re-confirms or revises each one.
 5. **Recall uses the canonical question.** When a new instance matches an answered canonical question, Phrone shows "Decided on <date>: X, because Y. Still true?" (loop step ⑤).
 6. **Approval quality is recorded.** Every decision keeps the approval quote. An ambiguous approval is flagged `approval: uncertain`, and parts added by the assistant after the approval are listed separately (`added_after_approval`).
+   - *Clarified 2026-11-09 (owner, backlog Y3):* a clear approval stays clear when the assistant only adds to the plan afterwards; the additions are listed in `added_after_approval` and are never treated as approved. If an addition changes or contradicts a part that was approved, the decision is flagged `approval: uncertain` as well, because the approval no longer matches what is being done.
 
 ## Consequences
 - Schema v0 gains §5.7 Question and Link, event kinds 6.22–6.24, and the replay rules for propagation (edited in place; still v0, decision 027 / "no bump before release").
