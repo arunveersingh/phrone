@@ -140,6 +140,7 @@ static DECISION: Machine = Machine {
         t(6, "Active", "Superseded", You),
         t(6, "NeedsReview", "Superseded", You),
         t(7, "Active", "Superseded", You),
+        t(7, "NeedsReview", "Superseded", You),
         t(8, "Active", "Deleted", YouDelete),
         t(8, "NeedsReview", "Deleted", YouDelete),
         t(8, "Superseded", "Deleted", YouDelete),
@@ -177,15 +178,9 @@ static WORDING: Machine = Machine {
 
 static FACT: Machine = Machine {
     kind: ObjectKind::Fact,
-    // OldValue is the history record transition 5 keeps; no transition targets it.
-    states: &[
-        "Proposed",
-        "Current",
-        "Unused",
-        "Withdrawn",
-        "Rejected",
-        "OldValue",
-    ],
+    // A revised value (#5, Current→Current) keeps the old value as a history
+    // record, not as a state (owner answer Y4.3).
+    states: &["Proposed", "Current", "Unused", "Withdrawn", "Rejected"],
     initial: &["Proposed", "Current"],
     in_use: &["Current"],
     transitions: &[
@@ -233,7 +228,7 @@ static PRINCIPLE: Machine = Machine {
         "Superseded",
         "Retired",
     ],
-    initial: &["Proposed"],
+    initial: &["Proposed", "Active"],
     in_use: &["Active"],
     transitions: &[
         t(1, NONE, "Proposed", Phrone),

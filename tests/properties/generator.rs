@@ -208,6 +208,104 @@ fn r4_link_signature_violations_are_rejected() {
     assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
 }
 
+// ---------------------------------------------------------------- T4b R4
+
+/// T4b R4: deleting a decision (#8) flags the active decisions that assume it
+/// through a confirmed `assumes` link.
+// covers: Decision#8
+#[test]
+fn t4b_r4_deleting_a_decision_flags_confirmed_dependents() {
+    use phrone_harness::r#gen::Event;
+    let mut s = ModelState::default();
+    let d1 = s.add_decision();
+    let d2 = s.add_decision();
+    let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
+    s.confirm_link(l).expect("confirm");
+    // Unrelated decision and an unconfirmed dependent: neither may be flagged.
+    let d3 = s.add_decision();
+    let _l3 = s
+        .link(d3, d1, LinkKind::Assumes)
+        .expect("d3 assumes d1 (left proposed)");
+    assert!(s.flagged().is_empty(), "nothing changed yet");
+
+    s.apply(&Event::Step { id: d1, n: 8 })
+        .expect("Decision #8 Active → Deleted");
+    assert_eq!(s.get(d1).expect("d1").state, "Deleted");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    let want: BTreeSet<_> = [d2].into_iter().collect();
+    assert_eq!(
+        s.flagged(),
+        want,
+        "delete must flag exactly the confirmed dependent"
+    );
+}
+
+/// T4b R4: a fact going unused (#6) and back to current (#7) is not a change;
+/// nothing is flagged. Positive control: a revision (#5) does flag.
+// covers: Fact#6, Fact#7
+#[test]
+fn t4b_r4_fact_unused_and_back_flags_nothing() {
+    use phrone_harness::r#gen::Event;
+    let mut s = ModelState::default();
+    let f = s.add_fact();
+    let d = s.add_decision();
+    let l = s.link(d, f, LinkKind::Assumes).expect("d assumes f");
+    s.confirm_link(l).expect("confirm");
+
+    s.apply(&Event::Step { id: f, n: 6 })
+        .expect("Fact #6 Current → Unused");
+    assert_eq!(s.get(f).expect("f").state, "Unused");
+    assert!(
+        s.flagged().is_empty(),
+        "#6 must flag nothing: {:?}",
+        s.flagged()
+    );
+
+    s.apply(&Event::Step { id: f, n: 7 })
+        .expect("Fact #7 Unused → Current");
+    assert_eq!(s.get(f).expect("f").state, "Current");
+    assert!(
+        s.flagged().is_empty(),
+        "#7 must flag nothing: {:?}",
+        s.flagged()
+    );
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+
+    // Control: the same setup does flag on a real change (#5 revision).
+    s.apply(&Event::Step { id: f, n: 5 })
+        .expect("Fact #5 Current → Current");
+    let want: BTreeSet<_> = [d].into_iter().collect();
+    assert_eq!(s.flagged(), want, "control: #5 must flag the dependent");
+}
+
+/// T4b R1 / R4: a decision under review that the owner reverses (#7 from
+/// NeedsReview) becomes Superseded and flags its confirmed dependents.
+// covers: Decision#4, Decision#7
+#[test]
+fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
+    use phrone_harness::r#gen::Event;
+    let mut s = ModelState::default();
+    let d1 = s.add_decision();
+    let d2 = s.add_decision();
+    let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
+    s.confirm_link(l).expect("confirm");
+    assert!(s.flagged().is_empty(), "nothing changed yet");
+
+    s.apply(&Event::Step { id: d1, n: 4 })
+        .expect("Decision #4 Active → NeedsReview (World)");
+    assert_eq!(s.get(d1).expect("d1").state, "NeedsReview");
+
+    s.apply(&Event::Step { id: d1, n: 7 })
+        .expect("Decision #7 NeedsReview → Superseded (You)");
+    assert_eq!(s.get(d1).expect("d1").state, "Superseded");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    assert!(
+        s.flagged().contains(&d2),
+        "#7 is a change: d2 must be flagged, got {:?}",
+        s.flagged()
+    );
+}
+
 // ---------------------------------------------------------------- T5 R12
 
 /// T5 R12: at the FIXED seed the generator exercises every numbered lifecycle

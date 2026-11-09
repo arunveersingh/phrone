@@ -69,6 +69,7 @@ fn expected(kind: ObjectKind) -> Expected {
                 (6, "Active", "Superseded", You),
                 (6, "NeedsReview", "Superseded", You),
                 (7, "Active", "Superseded", You),
+                (7, "NeedsReview", "Superseded", You),
                 (8, "Active", "Deleted", YouDelete),
                 (8, "NeedsReview", "Deleted", YouDelete),
                 (8, "Superseded", "Deleted", YouDelete),
@@ -103,15 +104,9 @@ fn expected(kind: ObjectKind) -> Expected {
         },
         ObjectKind::Fact => Expected {
             kind,
-            // OldValue: history record kept by transition 5 (no transition targets it).
-            states: &[
-                "Proposed",
-                "Current",
-                "Unused",
-                "Withdrawn",
-                "Rejected",
-                "OldValue",
-            ],
+            // T4b R3: the old value is a history record kept by transition 5,
+            // not a state.
+            states: &["Proposed", "Current", "Unused", "Withdrawn", "Rejected"],
             // "initial Proposed, or Current via 2"
             initial: &["Proposed", "Current"],
             in_use: &["Current"],
@@ -158,7 +153,8 @@ fn expected(kind: ObjectKind) -> Expected {
                 "Superseded",
                 "Retired",
             ],
-            initial: &["Proposed"],
+            // T4b R2: a principle the owner writes starts Active (#2).
+            initial: &["Proposed", "Active"],
             in_use: &["Active"],
             transitions: &[
                 (1, NONE, "Proposed", Phrone),
@@ -514,4 +510,96 @@ fn r3_youdelete_does_not_count_as_a_non_human_path() {
     // YouDelete is removed too (it is a human action); Wording Forgotten is not reachable.
     let w = machine(ObjectKind::Wording).reachable_without_you();
     assert!(!w.contains(&"Forgotten"));
+}
+
+// ---------------------------------------------------------------- T4b
+
+/// T4b R1: a decision under review that the owner reverses becomes Superseded.
+// covers: Decision#7
+#[test]
+fn t4b_r1_decision_7_from_needs_review_supersedes() {
+    let d = machine(ObjectKind::Decision);
+    assert_eq!(d.step("NeedsReview", 7), Ok("Superseded"));
+    assert_eq!(d.step("Active", 7), Ok("Superseded"), "#7 from Active kept");
+    let sources: BTreeSet<&str> = d
+        .transitions
+        .iter()
+        .filter(|t| t.n == 7)
+        .map(|t| t.from)
+        .collect();
+    assert_eq!(sources, BTreeSet::from(["Active", "NeedsReview"]));
+    for t in d.transitions.iter().filter(|t| t.n == 7) {
+        assert_eq!(t.actor, You, "Decision #7 from {} must be You", t.from);
+        assert_eq!(t.to, "Superseded");
+    }
+    // #6 unchanged: from Active and NeedsReview, by You.
+    let six: BTreeSet<(&str, &str, Actor)> = d
+        .transitions
+        .iter()
+        .filter(|t| t.n == 6)
+        .map(|t| (t.from, t.to, t.actor))
+        .collect();
+    assert_eq!(
+        six,
+        BTreeSet::from([
+            ("Active", "Superseded", You),
+            ("NeedsReview", "Superseded", You)
+        ])
+    );
+}
+
+/// T4b R2: a principle the owner writes starts Active; only #2 by You gets there from ∅.
+// covers: Principle#2
+#[test]
+fn t4b_r2_principle_initial_includes_active_via_you_only() {
+    let p = machine(ObjectKind::Principle);
+    assert_eq!(set(p.initial), BTreeSet::from(["Proposed", "Active"]));
+    let into_active_from_none: Vec<&Transition> = p
+        .transitions
+        .iter()
+        .filter(|t| t.from == NONE && t.to == "Active")
+        .collect();
+    assert_eq!(into_active_from_none.len(), 1, "{into_active_from_none:?}");
+    assert_eq!(into_active_from_none[0].n, 2);
+    assert_eq!(into_active_from_none[0].actor, You);
+    assert_eq!(p.step(NONE, 2), Ok("Active"));
+    // Every transition into Active is a You transition.
+    for t in p.transitions.iter().filter(|t| t.to == "Active") {
+        assert_eq!(
+            t.actor, You,
+            "Principle #{} into Active from {}",
+            t.n, t.from
+        );
+    }
+    // The owner can still revise (#7) or retire (#8) it.
+    assert_eq!(p.step("Active", 7), Ok("Superseded"));
+    assert_eq!(p.step("Active", 8), Ok("Retired"));
+    // G6 still holds.
+    let reach = p.reachable_without_you();
+    assert!(
+        !reach.contains(&"Active"),
+        "G6: Principle Active reachable without You: {reach:?}"
+    );
+}
+
+/// T4b R3: a fact's old value is history kept by #5, not a state.
+// covers: Fact#5
+#[test]
+fn t4b_r3_fact_has_no_old_value_state() {
+    let f = machine(ObjectKind::Fact);
+    assert!(
+        !f.states.contains(&"OldValue"),
+        "OldValue must not be a Fact state: {:?}",
+        f.states
+    );
+    assert_eq!(
+        set(f.states),
+        BTreeSet::from(["Proposed", "Current", "Unused", "Withdrawn", "Rejected"])
+    );
+    let five: Vec<&Transition> = f.transitions.iter().filter(|t| t.n == 5).collect();
+    assert_eq!(five.len(), 1, "{five:?}");
+    assert_eq!(
+        (five[0].from, five[0].to, five[0].actor),
+        ("Current", "Current", World)
+    );
 }

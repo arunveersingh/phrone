@@ -13,12 +13,12 @@
 - `fn machine(kind) -> &'static Machine`; `Machine::step(from, n) -> Result<&'static str, String>`; `Machine::reachable_without_you() -> Vec<&'static str>`.
 
 ## Transition table (source → target, from page §16 text)
-Decision (initial Proposed; in use Active): 1 Phrone ∅→Proposed (creation; modelled as initial) · 2 You Proposed→Active · 3 You Proposed→Rejected · 4 World Active→NeedsReview · 5 You NeedsReview→Active · 6 You Active→Superseded and NeedsReview→Superseded · 7 You Active→Superseded (change mind / "no" on recall) · 8 YouDelete Active/NeedsReview/Superseded→Deleted.
+Decision (initial Proposed; in use Active): 1 Phrone ∅→Proposed (creation; modelled as initial) · 2 You Proposed→Active · 3 You Proposed→Rejected · 4 World Active→NeedsReview · 5 You NeedsReview→Active · 6 You Active→Superseded and NeedsReview→Superseded · 7 You Active→Superseded and NeedsReview→Superseded (change mind / "no" on recall; Y4.1) · 8 YouDelete Active/NeedsReview/Superseded→Deleted.
 Question (initial Proposed; in use Open, Answered): 1 Phrone ∅→Proposed · 2 You Proposed→Open · 3 You Proposed→Merged · 4 You Proposed→Rejected · 5 You Open→Answered · 6 World Answered→Open · 7 Phrone Answered→Answered.
 Wording (initial Captured; in use Linked): 1 Phrone ∅→Captured · 2 You Captured→Linked · 3 YouDelete Captured/Linked→Forgotten.
-Fact (initial Proposed, or Current via 2; in use Current): 1 Phrone ∅→Proposed · 2 You ∅→Current · 3 You Proposed→Current · 4 You Proposed→Rejected · 5 World Current→Current (new value; old value kept as an OldValue history record) · 6 Phrone Current→Unused · 7 Phrone Unused→Current · 8 You Unused→Withdrawn (clean up) · 9 World Current/Unused→Withdrawn.
+Fact (initial Proposed, or Current via 2; in use Current; no OldValue state, Y4.3): 1 Phrone ∅→Proposed · 2 You ∅→Current · 3 You Proposed→Current · 4 You Proposed→Rejected · 5 World Current→Current (new value; old value kept as an OldValue history record) · 6 Phrone Current→Unused · 7 Phrone Unused→Current · 8 You Unused→Withdrawn (clean up) · 9 World Current/Unused→Withdrawn.
 Link (initial Proposed; in use Confirmed): 1 Phrone ∅→Proposed · 2 You Proposed→Confirmed · 3 You Proposed→Rejected · 4 World Confirmed→History · 5 YouDelete Confirmed/History→ContentGone.
-Principle (initial Proposed; in use Active): 1 Phrone ∅→Proposed · 2 You ∅→Active (written by you) · 3 You Proposed→Active · 4 You Proposed→Rejected · 5 World Active→NeedsReview · 6 You NeedsReview→Active · 7 You Active/NeedsReview→Superseded · 8 You Active/NeedsReview→Retired.
+Principle (initial Proposed, or Active via 2; in use Active; Y4.2): 1 Phrone ∅→Proposed · 2 You ∅→Active (written by you) · 3 You Proposed→Active · 4 You Proposed→Rejected · 5 World Active→NeedsReview · 6 You NeedsReview→Active · 7 You Active/NeedsReview→Superseded · 8 You Active/NeedsReview→Retired.
 CompiledFile (initial Preview; in use Written): 1 Phrone ∅→Preview (you ask or Phrone offers; modelled as Phrone, the weaker actor) · 2 You Preview→Written · 3 Phrone Written→Stale · 4 Phrone Stale→Preview · 5 World Written→Drifted · 6 Phrone Drifted→Preview.
 ReviewFlag (initial Raised; no in-use state, derived): 1 Phrone ∅→Raised · 2 You Raised→Cleared ("only you can clear it").
 Creation transitions (∅→X) are modelled as `from: "∅"`; G6 starts the search at "∅".
@@ -33,7 +33,7 @@ R1 table shape per machine; R2 unknown transition; R3 G6 per machine (+ a mutate
 - `assumes` (I3): `x` must be confirmed; `d` may be confirmed before `x` was (rejected) or not yet confirmed (allowed: it gets its `t` later). `t` is set once, at the first `You` transition into an in-use state.
 - `supersedes`: injective AND acyclic (formal-model §4 "disjoint version chains"); `part_of` acyclic. Rejected links do not count.
 - D_active (for I4 and Flag) = Active or NeedsReview: a decision under review is still in force.
-- "Changed" for `flagged()` (§6 "superseded, revised or withdrawn"): Decision #6, #7, #8 (delete included), Fact #5, #8, #9. Fact #6 (Current→Unused) is not a change. **Owner question:** confirm this reading before C4.
+- "Changed" for `flagged()` (§6 "superseded, revised or withdrawn"): Decision #6, #7, #8 (delete included), Fact #5, #8, #9. Fact #6 (Current→Unused) is not a change. Confirmed by the owner (Y4.4); tested in T4b.
 - Sequence cost: about 1 s per case at 2 000 events; nightly 10 000 events is minutes per case. Incremental indexes come with the nightly job, not in T4.
 
 ## Owner questions on the table (not blocking T4)

@@ -1464,8 +1464,8 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> reject it: not a decision, wrong, or the assistant's idea you never approved.</span></li>
 <li><span class="lcb lcb-world">4</span><span><b class="lca-world">world changed:</b> something it assumes changed: a fact was revised or withdrawn, or an earlier decision was superseded.</span></li>
 <li><span class="lcb lcb-you">5</span><span><b class="lca-you">you:</b> re-confirm: still true. Its "as of" date moves forward.</span></li>
-<li><span class="lcb lcb-you">6</span><span><b class="lca-you">you:</b> revise it: a new decision answers the same question; this one stays as history.</span></li>
-<li><span class="lcb lcb-you">7</span><span><b class="lca-you">you:</b> change your mind, or answer "no" when a repeat question shows "Decided on …, still true?".</span></li>
+<li><span class="lcb lcb-you">6</span><span><b class="lca-you">you:</b> revise it: a new decision answers the same question; this one stays as history. From Active or Needs review.</span></li>
+<li><span class="lcb lcb-you">7</span><span><b class="lca-you">you:</b> change your mind, or answer "no" when a repeat question shows "Decided on …, still true?". From Active or Needs review.</span></li>
 <li><span class="lcb lcb-del">8</span><span><b class="lca-del">you delete:</b> exclude, retract or forget it (see Deleting). Decisions resting on it are flagged.</span></li>
 </ol></div></div>
 <div class="card lc"><div class="lc-head"><h3>Question</h3><p>One canonical, scoped question. Every wording of it points here.</p></div>
@@ -1527,7 +1527,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <li><span class="lcb lcb-del">3</span><span><b class="lca-del">you delete:</b> you forget the conversation or decision it belongs to: the words are destroyed and the hash stays.</span></li>
 </ol></div></div>
 <div class="card lc"><div class="lc-head"><h3>Fact</h3><p>How things are, kept only because a decision rests on it (decision 031).</p></div>
-<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Fact lifecycle: proposed, current, unused, withdrawn, old value, rejected">
+<div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Fact lifecycle: proposed, current, unused, withdrawn, rejected; a revised value keeps the old one in the value history (a record, not a state)">
 <path d="M12 40 L37 40" class="line-accent"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-accent" transform="translate(37 40) rotate(0)"/>
 <circle cx="12" cy="40" r="4.5" class="fill-text"/>
@@ -1562,13 +1562,13 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Unused</text>
 <rect x="487" y="22" width="116" height="36" rx="10" class="box-2"/><text x="545" y="44" text-anchor="middle" font-weight="600" font-size="12">Withdrawn</text>
 <rect x="37" y="92" width="116" height="36" rx="10" class="box-2"/><text x="95" y="114" text-anchor="middle" font-weight="600" font-size="12">Rejected</text>
-<rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Old value</text>
+<rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12" font-style="italic">Value history</text>
 </svg></div><ol class="lc-why">
 <li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> proposed only when a candidate decision rests on it (its "because").</span></li>
 <li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> add one by hand ("remember: we deploy to Fly.io").</span></li>
 <li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> confirm it, usually together with the decision.</span></li>
 <li><span class="lcb lcb-you">4</span><span><b class="lca-you">you:</b> reject it: wrong, or not needed.</span></li>
-<li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> the value changed: the new value becomes current, the old one is kept as history, and every decision resting on it needs review.</span></li>
+<li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> the value changed: the new value becomes current, the old one is kept as a history record (not a state), and every decision resting on it needs review.</span></li>
 <li><span class="lcb lcb-eng">6</span><span><b class="lca-eng">Phrone:</b> no active decision rests on it anymore. Listed as unused so facts cannot pile up silently.</span></li>
 <li><span class="lcb lcb-eng">7</span><span><b class="lca-eng">Phrone:</b> a new decision rests on it again.</span></li>
 <li><span class="lcb lcb-you">8</span><span><b class="lca-you">you:</b> clean up an unused fact.</span></li>
@@ -1640,7 +1640,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <rect x="187" y="92" width="116" height="36" rx="10" class="box-2"/><text x="245" y="114" text-anchor="middle" font-weight="600" font-size="12">Retired</text>
 </svg></div><ol class="lc-why">
 <li><span class="lcb lcb-eng">1</span><span><b class="lca-eng">Phrone:</b> spots a pattern across several confirmed decisions, or imports one from an existing CLAUDE.md / AGENTS.md.</span></li>
-<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> write one yourself.</span></li>
+<li><span class="lcb lcb-you">2</span><span><b class="lca-you">you:</b> write one yourself. It starts active, because you wrote it; you can still revise or retire it.</span></li>
 <li><span class="lcb lcb-you">3</span><span><b class="lca-you">you:</b> accept it, or edit and accept.</span></li>
 <li><span class="lcb lcb-you">4</span><span><b class="lca-you">you:</b> reject the draft.</span></li>
 <li><span class="lcb lcb-world">5</span><span><b class="lca-world">world changed:</b> a decision it was based on was superseded or deleted, or a new decision contradicts it.</span></li>
