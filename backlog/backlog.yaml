@@ -37,6 +37,11 @@ needs_you:
   ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
   blocks: []
   blocks: []
+- id: Y9
+  title: 'C1 hash-chain format: formal model §2 and record spec §2 disagree (permanent format)'
+  ask: 'Formal model §2: h_i = SHA-256(h_{i-1} || JCS(e_i)), h_0 = 32 zero bytes. Record spec §2: each event carries prev = SHA-256 of the previous Statement''s JCS bytes, genesis prev = null, so h_i = SHA-256(JCS(e_i incl. prev)). Both are tamper-evident; the bytes differ and the format is permanent. (A, recommended) record spec form: prev inside the event, genesis null; update formal model §2 to match; (B) formal model form: prev outside the event; update the record spec. Also note for C2: the record spec''s subject digest is over the canonical predicate, while formal model §3 / threat model T10 require hashing the ciphertext. Blocks C1 (and everything after it).'
+  blocks:
+  - C1
 items:
 - id: T6
   wp: WP-T
@@ -59,7 +64,7 @@ items:
   depends:
   - T4
   - S0
-  status: ready
+  status: needs_you
 - id: C2
   wp: WP1
   title: Per-decision keys + forget (hash over ciphertext); I6; S11
@@ -230,6 +235,8 @@ log:
 - 2026-11-09 15:30 S0 started
 - '2026-11-09 15:50 S0 security review: 3 overclaims, 5 wrong verified-by, 7 missing threats fixed; open questions Q1–Q12 to owner (Y8)'
 - 2026-11-09 15:50 S0 merged caeac33; 18 threats, 6 decided, 12 open
+- 2026-11-09 15:55 C1 to needs_you (Y9): hash-chain format differs between formal model §2 and record spec §2
+- 2026-11-09 15:55 idle: nothing ready (T6 waits Y5, C1 waits Y9; the rest depend on them)
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
