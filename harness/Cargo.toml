@@ -39,3 +39,7 @@ path = "../tests/sim/chaos.rs"
 [[test]]
 name = "sim_daemon"
 path = "../tests/sim/daemon.rs"
+
+[[test]]
+name = "bench_budgets"
+path = "../bench/budgets.rs"

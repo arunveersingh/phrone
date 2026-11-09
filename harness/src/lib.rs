@@ -8,6 +8,7 @@ pub mod scenario;
 #[path = "../../tests/models/mod.rs"]
 pub mod models;
 
+pub mod bench;
 pub mod r#gen;
 pub mod sim;
 pub mod sut;
