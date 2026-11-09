@@ -17,13 +17,13 @@ Each event is an in-toto Statement v1, canonicalized with RFC 8785 (JCS), option
 ```json
 {
   "_type": "https://in-toto.io/Statement/v1",
-  "subject": [{ "name": "evt_01J...", "digest": { "sha256": "<sha256 of canonical predicate>" } }],
+  "subject": [{ "name": "evt_01J...", "digest": { "sha256": "<sha256 of canonical predicate as stored (content as ciphertext)>" } }],
   "predicateType": "https://reasonfrom.com/decision-record/v0",
   "predicate": { ...Event... }
 }
 ```
 
-Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical bytes (hex). Genesis event has `prev = null`. Anchoring events (§6.9) periodically commit the head hash externally.
+Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical bytes (hex). Genesis event has `prev = null`. All hashes (subject digest, `prev`, chain) are computed over the stored bytes, with content-bearing fields already encrypted under the decision's key; never over plaintext (decision 038, formal model §3). Anchoring events (§6.9) periodically commit the head hash externally.
 
 ## 3. Common header (every event)
 

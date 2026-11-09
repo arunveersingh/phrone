@@ -176,6 +176,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-09 | Test harness before code: six layers, tests first, separate test and implementation sessions, protected tests changeable only with owner approval |
 | 2026-11-09 | Storage: SQLite per project + global.db; decision scopes project / global / tagged; promote, suggest, related recall; project overrides global |
 | 2026-11-09 | Metrics computed locally; north star = repeat-catch rate (≥ 70%); trust: wrong recalls ≤ 5%, zero misattributed origins; review ≤ 10 min/week |
+| 2026-11-09 | Hash chain: `prev` inside each event (genesis null); every hash covers stored ciphertext, never plaintext (038) |
 
 ## Status
 

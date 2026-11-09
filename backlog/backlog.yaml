@@ -9,11 +9,6 @@ needs_you:
   ask: '1) Decision #6 and #7 both Active→Superseded: intended? 2) Fact may start Current but Principle may not start Active (although #2 creates it Active): one rule? 3) Fact OldValue: a state or only a history record? 4) For flags, deleting a decision counts as a change and Fact Current→Unused does not: right? Not blocking until C4.'
   blocks:
   - C4
-- id: Y5
-  title: 'T6 needs protected-path approval: write evals/golden/G1–G3 and evals/thresholds.toml'
-  ask: 'T6 converts golden sets G1–G3 (from Exp 2, 2b, Q1) into evals/golden/ and writes the starting thresholds (harness §5) into evals/thresholds.toml. Both paths are owner-protected. Options: (A) approve: commits will carry the trailer "Test-change-approved-by: owner" and you review the converted labels before merge; (B) you convert the labels yourself; T6 then builds only the runner and cassette replay. Note: the T3 approval file (Y1b) is not reused for this.'
-  blocks:
-  - T6
 - id: Y6
   title: 'Simulator chaos: what must happen on a full disk or a corrupt spool entry?'
   ask: 'Harness §4 says "zero lost turns", but a full disk or a corrupted spool entry can lose a turn. Pick: (A) the hook keeps the turn in memory/another location and retries, so nothing is lost; (B) the loss is allowed but must be counted and shown to you (never silent); (C) other. T7 builds the chaos hooks now; their checks stay pending until you decide. Not blocking.'
@@ -27,11 +22,6 @@ needs_you:
   ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
   blocks: []
   blocks: []
-- id: Y9
-  title: 'C1 hash-chain format: formal model §2 and record spec §2 disagree (permanent format)'
-  ask: 'Formal model §2: h_i = SHA-256(h_{i-1} || JCS(e_i)), h_0 = 32 zero bytes. Record spec §2: each event carries prev = SHA-256 of the previous Statement''s JCS bytes, genesis prev = null, so h_i = SHA-256(JCS(e_i incl. prev)). Both are tamper-evident; the bytes differ and the format is permanent. (A, recommended) record spec form: prev inside the event, genesis null; update formal model §2 to match; (B) formal model form: prev outside the event; update the record spec. Also note for C2: the record spec''s subject digest is over the canonical predicate, while formal model §3 / threat model T10 require hashing the ciphertext. Blocks C1 (and everything after it).'
-  blocks:
-  - C1
 items:
 - id: T6
   wp: WP-T
@@ -39,7 +29,8 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: needs_you
+  status: ready
+  note: 'Owner chose Y5 A: I convert G1–G3 and the thresholds; commits carry "Test-change-approved-by: owner"; owner reviews the labels before merge. Before writing evals/**, ask the owner to create .phrone-dev/owner-approval, and to remove it after merge.'
 - id: T9
   wp: WP-T
   title: L5 simulated-owner skeleton
@@ -54,7 +45,7 @@ items:
   depends:
   - T4
   - S0
-  status: needs_you
+  status: ready
 - id: C2
   wp: WP1
   title: Per-decision keys + forget (hash over ciphertext); I6; S11
@@ -230,6 +221,8 @@ log:
 - 2026-11-09 16:10 Y1b resolved by owner: .phrone-dev/owner-approval removed; protected paths locked again
 - 2026-11-09 16:20 Y3 answered by owner: additions kept apart; changing additions make it uncertain (030 §6 clarified); S9 edit waits for unlock
 - 2026-11-09 17:25 Y3 done: S09 case 2 reworded, case 3 added (fd984a3, owner trailer); E1 unblocked on Y3
+- 2026-11-09 17:40 Y9 answered: A + ciphertext (decision 038; formal model §2 and record spec §2 updated); C1 ready
+- 2026-11-09 17:40 Y5 answered: A (I convert, owner reviews; approval file only during T6); T6 ready
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending

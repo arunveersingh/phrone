@@ -23,9 +23,9 @@ $$S_n = \delta(\dots\delta(\delta(S_0, e_1), e_2)\dots, e_n) = \mathrm{fold}(\de
 
 ## 2. Tamper evidence: the hash chain
 
-$$h_0 = 0^{256}, \qquad h_i = H\big(h_{i-1} \,\|\, \mathrm{JCS}(e_i)\big)$$
+$$e_1.\mathit{prev} = \mathrm{null}, \qquad e_i.\mathit{prev} = h_{i-1}, \qquad h_i = H\big(\mathrm{JCS}(e_i)\big)$$
 
-$H$ is SHA-256 and JCS is canonical JSON (RFC 8785).
+$H$ is SHA-256 and JCS is canonical JSON (RFC 8785). The link to the previous event lives inside each event (`header.prev`, record spec §2), and $e_i$ is the stored form, with content as ciphertext (§3; decision 038).
 
 - If any $e_j$ changes, every $h_i$ with $i \ge j$ changes (by collision resistance of $H$). Publishing or anchoring $h_n$ therefore commits to the entire history.
 - **Guarantee G2:** an undetected edit to the past requires a hash collision.
