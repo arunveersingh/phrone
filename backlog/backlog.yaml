@@ -4,18 +4,9 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
-- id: Y4
-  title: 'T4 lifecycle table: 4 readings to confirm (specs/T4/design.md, "Owner questions" and "Implementation notes")'
-  ask: '1) Decision #6 and #7 both Active→Superseded: intended? 2) Fact may start Current but Principle may not start Active (although #2 creates it Active): one rule? 3) Fact OldValue: a state or only a history record? 4) For flags, deleting a decision counts as a change and Fact Current→Unused does not: right? Not blocking until C4.'
-  blocks:
-  - C4
 - id: Y6
   title: 'Simulator chaos: what must happen on a full disk or a corrupt spool entry?'
   ask: 'Harness §4 says "zero lost turns", but a full disk or a corrupted spool entry can lose a turn. Pick: (A) the hook keeps the turn in memory/another location and retries, so nothing is lost; (B) the loss is allowed but must be counted and shown to you (never silent); (C) other. T7 builds the chaos hooks now; their checks stay pending until you decide. Not blocking.'
-  blocks: []
-- id: Y7
-  title: 'Protect the latency budgets? (bench/** and BUDGETS in harness/src/bench.rs)'
-  ask: 'The budgets (recall p95 ≤ 150 ms, hook p99 ≤ 50 ms, decision 037) are owner pass bars like evals/thresholds.toml, but bench/** and harness/src/bench.rs are not protected paths: one commit could raise a limit and its test together without your trailer. (A) Add bench/** and harness/src/bench.rs to the protected paths (guard + hook; I would change scripts/guard-tests.sh, the hook needs you); (B) leave as is, review catches it. Not blocking.'
   blocks: []
 - id: Y8
   title: 'Threat model open questions Q1–Q12 (docs/security/threat-model.md §7)'
@@ -38,6 +29,21 @@ items:
   depends:
   - T6
   status: ready
+- id: T4b
+  wp: WP-T
+  title: 'Apply owner answers Y4 to the lifecycle models (decision #7 from NeedsReview; owner-written principle starts Active; Fact OldValue is history, not a state)'
+  spec: specs/T4/design.md (Owner answers Y4); PLAN-visualization-for-human.html lifecycle section
+  depends:
+  - T4
+  status: ready
+  note: 'Y4 answered 2026-11-09: 1) keep #6 and #7, add NeedsReview→Superseded for #7; 2) owner-written principle starts Active (owner can still retire it, #8); 3) OldValue is a history record; 4) deleting a decision is a change, Fact Current→Unused is not.'
+- id: T8b
+  wp: WP-T
+  title: 'Protect the latency budgets: bench/** and harness/src/bench.rs become protected paths (guard gate + edit hook)'
+  spec: backlog Y7 (owner chose A)
+  depends:
+  - T8
+  status: ready
 - id: C1
   wp: WP1
   title: Event store (SQLite) + canonical JSON (JCS) + hash chain; I1, I8
@@ -52,7 +58,8 @@ items:
   spec: formal-model §3
   depends:
   - C1
-  status: ready
+  status: needs_you
+  note: 'Waits for owner answers on threat-model Q5 (forget and backups), Q7 (where keys live, cross-platform), Q12 (keyed dedup hashes): they fix storage formats.'
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -66,6 +73,7 @@ items:
   spec: formal-model §6
   depends:
   - C3
+  - T4b
   status: ready
 - id: D1
   wp: WP2
@@ -223,6 +231,7 @@ log:
 - 2026-11-09 17:25 Y3 done: S09 case 2 reworded, case 3 added (fd984a3, owner trailer); E1 unblocked on Y3
 - 2026-11-09 17:40 Y9 answered: A + ciphertext (decision 038; formal model §2 and record spec §2 updated); C1 ready
 - 2026-11-09 17:40 Y5 answered: A (I convert, owner reviews; approval file only during T6); T6 ready
+- 2026-11-09 18:30 Y4 answered (all 4 as recommended) → T4b; Y7 answered A → T8b; C2 to needs_you until Q5, Q7, Q12 are answered
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending

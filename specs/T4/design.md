@@ -41,6 +41,13 @@ R1 table shape per machine; R2 unknown transition; R3 G6 per machine (+ a mutate
 2. Fact initial is {Proposed, Current}, but Principle initial is {Proposed} although #2 is a You creation into Active. Use one rule for both.
 3. Fact `OldValue` is listed as a state, but no transition targets it (the page calls it a history record).
 
+## Owner answers Y4 (2026-11-09)
+1. Keep #6 (revise) and #7 (change your mind) both into Superseded; the link type (`supersedes` / `reverses`) records why. Add NeedsReview→Superseded for #7.
+2. A principle the owner writes starts Active (same rule as a fact added by hand). The owner can still retire it (#8) or revise it (#7).
+3. Fact `OldValue` is a history record, not a state.
+4. Deleting a decision counts as a change for flags; Fact Current→Unused does not.
+Applied by backlog item T4b.
+
 ## Mutation testing (cargo-mutants, harness/src/gen.rs + tests/models/mod.rs)
 - Run 1: 43 survivors in gen.rs, 0 in the models. Killed by the direct tests in `gen.rs` `model_tests` (bad states built without the guards, exact signature table, guard edge cases).
 - Run 2: 185 caught, 3 timeouts (an infinite loop counts as caught), 11 missed. One was then killed (Link event clock `-=`, by `every_event_advances_the_clock`). The remaining 10 are explained:
