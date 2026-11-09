@@ -19,6 +19,11 @@ needs_you:
   ask: '1) Decision #6 and #7 both Active→Superseded: intended? 2) Fact may start Current but Principle may not start Active (although #2 creates it Active): one rule? 3) Fact OldValue: a state or only a history record? 4) For flags, deleting a decision counts as a change and Fact Current→Unused does not: right? Not blocking until C4.'
   blocks:
   - C4
+- id: Y5
+  title: 'T6 needs protected-path approval: write evals/golden/G1–G3 and evals/thresholds.toml'
+  ask: 'T6 converts golden sets G1–G3 (from Exp 2, 2b, Q1) into evals/golden/ and writes the starting thresholds (harness §5) into evals/thresholds.toml. Both paths are owner-protected. Options: (A) approve: commits will carry the trailer "Test-change-approved-by: owner" and you review the converted labels before merge; (B) you convert the labels yourself; T6 then builds only the runner and cassette replay. Note: the T3 approval file (Y1b) is not reused for this.'
+  blocks:
+  - T6
 items:
 - id: T6
   wp: WP-T
@@ -26,7 +31,7 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: ready
+  status: needs_you
 - id: T7
   wp: WP-T
   title: L3 multi-host simulator skeleton (fake hosts, chaos hooks)
@@ -209,6 +214,7 @@ log:
 - 2026-11-09 13:50 T5 started
 - '2026-11-09 14:20 T5 review: 7 parser findings (tag window, ignore detection, comments, fail-closed universe, §11 rows, UTF-8) fixed test-first; non-target .rs files noted as follow-up'
 - 2026-11-09 14:20 T5 merged e83380d; coverage 53/57, 4 pending (I1 I6 I8 I9), new CI gate coverage
+- 2026-11-09 14:22 T6 to needs_you (Y5): writes protected evals/golden and thresholds
 health:
   tests: 1 core + 96 harness (6 pending properties) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
   coverage: 53/57 covered, 4 pending
