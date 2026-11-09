@@ -1,5 +1,5 @@
-Scenario: S9 Approval is ambiguous ("wothout"), or the assistant adds details after your "a"
-Serves: decision 030 (§6 approval: uncertain, added_after_approval)
+Scenario: S9 Approval is ambiguous ("wothout"), or the assistant adds to or changes the plan after your "a"
+Serves: decision 030 (§6 approval: uncertain, added_after_approval; clarified 2026-11-09, Y3)
 Status: pending(E1 extractor)
 
 # Case 1: ambiguous approval
@@ -11,5 +11,11 @@ Then the decision is flagged uncertain
 Given the assistant proposes a plan
 When you reply "a"
 And the assistant then adds details to the plan
+Then the decision is approved
+And the added parts are listed separately and not approved
+
+# Case 3: the assistant changes the plan after your "a"
+Given the assistant proposes a plan
+When you reply "a"
+And the assistant then changes part of the approved plan
 Then the decision is flagged uncertain
-And the added parts are listed separately from the approved plan
