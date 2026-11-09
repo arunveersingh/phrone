@@ -1,0 +1,9 @@
+Scenario: S21 You promote a project-A decision to global, then ask in project B
+Serves: decision 036 (project plus global store)
+Status: pending(P1 scopes and promote)
+
+# elaboration: the question is a placeholder
+Given project "A" has a decision answering "gRPC or HTTP?"
+When you promote that decision to global
+And you ask "gRPC or HTTP?" in project "B"
+Then it is recalled in project "B" as "decided (global, from A)"

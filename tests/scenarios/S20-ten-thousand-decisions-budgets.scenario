@@ -1,0 +1,8 @@
+Scenario: S20 10,000 decisions in the store
+Serves: decision 034 (hooks stay fast), decision 037
+Status: pending(K1 recall; budgets from T8)
+
+Given the store holds 10,000 decisions
+When recall and hooks run under load
+Then recall p95 is 150 ms or less
+And the hook p99 is 50 ms or less

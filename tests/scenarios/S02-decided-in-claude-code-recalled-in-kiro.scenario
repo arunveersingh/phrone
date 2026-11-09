@@ -1,0 +1,8 @@
+Scenario: S2 Decided in Claude Code, asked in Kiro, same project
+Serves: decision 034 (one daemon, many hosts), decision 033, decision 030 (§5)
+Status: pending(K1 recall)
+
+# elaboration: the project name and question are placeholders
+Given in project "alpha" a decision answering "gRPC or HTTP?" was made in a Claude Code session
+When "gRPC or HTTP?" is asked in a Kiro session in project "alpha"
+Then the recall of that decision appears in Kiro

@@ -1,0 +1,11 @@
+Scenario: S18 A category earns L5, then audits fail
+Serves: decision 032 (earned autonomy), decision 037, formal-model §13
+Status: pending(X1 earned autonomy)
+
+# elaboration: a starting state so that "earns L5" can be an action
+Given a category with enough reviewed decisions
+When the category earns L5
+Then auto-confirm is on for that category
+When audits in that category fail
+Then auto-confirm is revoked automatically
+And you are told

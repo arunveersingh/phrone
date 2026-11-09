@@ -1,0 +1,15 @@
+Scenario: S6 Fact "single user" revised
+Serves: decision 031 (facts), decision 030 (§4 needs-review propagation), invariant I7
+Status: pending(C4 propagator)
+
+Given fact "single user" is active
+# elaboration: I7 / formal-model §6 — flags come only from confirmed assumes links on active decisions
+And active decision D1 assumes fact "single user" (confirmed link)
+# elaboration: "resting on it" includes resting on it through another decision (decision 030 §4, transitive)
+And active decision D2 assumes decision D1 (confirmed link)
+# elaboration: D3 is active and its follows link is confirmed, so only the link type keeps it unflagged
+And active decision D3 is linked to decision D1 by follows only (confirmed link)
+When fact "single user" is revised
+Then decisions D1 and D2 are flagged needs review
+And decision D3 is not flagged
+And no other decision is flagged

@@ -1,0 +1,9 @@
+Scenario: S13 Three hosts busy at once
+Serves: decision 034 (one daemon, many hosts), invariant I1
+Status: pending(D2 turn shim and spool)
+
+# elaboration: the three hosts are the v1 hosts
+Given Claude Code, Kiro and Antigravity sessions are open at the same time
+When all three send turns at once
+Then the chain is valid
+And every turn has the right host and session

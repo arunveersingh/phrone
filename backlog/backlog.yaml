@@ -1,4 +1,10 @@
-now: null
+now:
+  id: T3
+  title: Scenario runner + S1–S22 written as failing tests
+  step: review
+  round: 1
+  since: 2026-11-09 10:52
+  tests: 46 parser + 22 scenarios pending; mutants 50/50
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -8,6 +14,12 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
+- id: Y3
+  title: 'S9 case 2: is a plain "a" followed by added details "flagged uncertain"?'
+  ask: 'tests/scenarios/S09: row says "Flagged uncertain; added parts listed separately". Decision 030 §6 flags uncertain only for ambiguous approvals and records later additions as added_after_approval.
+    Keep case 2 "flagged uncertain" (A), or change it to "approved; added parts listed separately, not approved" (B)? Not blocking until E1.'
+  blocks:
+  - E1
 items:
 - id: T3
   wp: WP-T
@@ -15,7 +27,7 @@ items:
   spec: spec/test-harness-v0.md §7
   depends:
   - T1
-  status: ready
+  status: in_progress
   note: owner approval granted 2026-11-09 for writing the 22 approved scenarios only
 - id: T4
   wp: WP-T
@@ -197,6 +209,7 @@ log:
 - '2026-11-09 10:50 T2 tests-first: 24 cases failing (separate author)'
 - '2026-11-09 10:50 T2 review 1: 7 false greens fixed; review 2: 5 more fixed (13 regression cases)'
 - 2026-11-09 10:50 T2 merged 575bafb
+- 2026-11-09 10:52 T3 started
 health:
   tests: 1 unit + 9 ci + 38 guard
   mutants_caught: 2/2 (no core change in T2)

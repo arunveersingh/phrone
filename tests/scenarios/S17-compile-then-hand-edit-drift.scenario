@@ -1,0 +1,10 @@
+Scenario: S17 Compile, then someone hand-edits AGENTS.md
+Serves: decision 013 (compile to tools), decision 032 (proposals need the owner)
+Status: pending(M1 compiler)
+
+When you compile
+Then you see only a diff until you apply it
+When you apply the diff
+And someone hand-edits AGENTS.md
+Then the edit is detected as drift
+And the edit becomes a proposal

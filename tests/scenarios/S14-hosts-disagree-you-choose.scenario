@@ -1,0 +1,9 @@
+Scenario: S14 Two hosts give different answers to one question
+Serves: decision 034 (one review queue for all hosts), invariant I4
+Status: pending(R1 review queue)
+
+# elaboration: the hosts and answers are placeholders
+Given a Claude Code session answers "gRPC or HTTP?" with "HTTP+JSON"
+When a Kiro session answers "gRPC or HTTP?" with "gRPC"
+Then you are asked to choose
+And neither answer wins silently

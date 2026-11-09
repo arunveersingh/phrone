@@ -1,0 +1,10 @@
+Scenario: S16 12 of 13 decisions agree, versus 3 of 3
+Serves: decision 032 (learning loops, principle miner), formal-model §9
+Status: pending(L1 learning loops and principle miner)
+
+Given 12 of 13 decisions in one category agree
+And 3 of 3 decisions in another category agree
+When the principle miner runs
+Then a principle is proposed for the 12 of 13 category
+And that principle stays inactive until you say yes
+And no principle is proposed for the 3 of 3 category

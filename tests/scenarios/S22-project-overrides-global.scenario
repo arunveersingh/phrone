@@ -1,0 +1,10 @@
+Scenario: S22 A project decision differs from a global one
+Serves: decision 036 (project plus global store)
+Status: pending(P1 overrides)
+
+# elaboration: the question and answers are placeholders
+Given a global decision answers "gRPC or HTTP?" with "gRPC"
+And project "alpha" has a decision answering "gRPC or HTTP?" with "HTTP+JSON"
+When you ask "gRPC or HTTP?" in project "alpha"
+Then the project decision "HTTP+JSON" wins in project "alpha"
+And the override of the global decision is shown

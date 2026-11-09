@@ -1,0 +1,13 @@
+[package]
+name = "phrone-harness"
+description = "Phrone test harness: L6 scenario parser, step registry and runner (T3)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

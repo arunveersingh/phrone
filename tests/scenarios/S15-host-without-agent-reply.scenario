@@ -1,0 +1,8 @@
+Scenario: S15 A host doesn't pass the agent's reply
+Serves: decision 033 (capture through host hooks only)
+Status: pending(D3 host adapters)
+
+Given a host whose hooks do not pass the agent's reply
+When you work in a session on that host and approve a proposal
+Then the session is labelled owner_only
+And your approval is still captured

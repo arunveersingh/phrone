@@ -1,0 +1,8 @@
+Scenario: S1 You ask "gRPC or HTTP?" again in the same project
+Serves: decision 030 (§5 recall uses the canonical question), decision 034, decision 037 (repeat catch)
+Status: pending(K1 recall)
+
+# elaboration: the project name and the reason text are placeholders
+Given project "alpha" has a decision made on 11-07 that answers "gRPC or HTTP?" with "HTTP+JSON" because "one transport for every client"
+When you ask "gRPC or HTTP?" again in project "alpha"
+Then the recall "Decided 11-07: HTTP+JSON, because one transport for every client. Still true?" appears

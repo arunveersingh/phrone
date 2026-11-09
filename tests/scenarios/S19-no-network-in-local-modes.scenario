@@ -1,0 +1,13 @@
+Scenario: S19 LLM mode none or local
+Serves: decision 014 (LLM modes, local first)
+Status: pending(E1 extractor and LLM modes)
+
+# Case 1: mode none
+Given LLM mode is none
+When a whole simulated week runs
+Then zero network calls are made
+
+# Case 2: mode local
+Given LLM mode is local
+When a whole simulated week runs
+Then zero network calls are made

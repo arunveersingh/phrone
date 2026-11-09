@@ -1,0 +1,15 @@
+Scenario: S11 You exclude, then retract, then forget a decision
+Serves: formal-model §3 (forgetting without breaking the chain), §5 (lifecycles), invariants I1, I6
+Status: pending(C2 forget)
+
+Given an active decision D1 that appears in a compiled file
+When you exclude decision D1
+# elaboration: "the map (§16)" = PLAN-visualization-for-human.html §16 object lifecycles (section id "objects")
+Then decision D1 behaves as excluded on the map (§16)
+When you retract decision D1
+# elaboration: "the map (§16)" = PLAN-visualization-for-human.html §16 object lifecycles (section id "objects")
+Then decision D1 behaves as retracted on the map (§16)
+When you forget decision D1
+Then decision D1 is gone from every index
+And the chain verifies
+And the compiled file is flagged stale

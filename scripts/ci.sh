@@ -45,7 +45,7 @@ need() {
 
 gate_fmt()    { need cargo && need cargo-fmt && cargo fmt --all --check; }
 gate_clippy() { need cargo && need cargo-clippy && cargo clippy --workspace --all-targets --all-features -- -D warnings; }
-gate_test()   { need cargo && cargo test --workspace --all-features; }
+gate_test()   { need cargo && cargo test --workspace --all-features -- --show-output; }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
 gate_guard()  { sh scripts/guard-tests.sh; }
 gate_harness() {

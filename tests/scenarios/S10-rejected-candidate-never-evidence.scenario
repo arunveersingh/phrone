@@ -1,0 +1,9 @@
+Scenario: S10 You reject a candidate
+Serves: decision 030 (candidates need confirmation), decision 032 (rejects are labels, not evidence)
+Status: pending(C3 objects and replay)
+
+# elaboration: the candidate text is a placeholder
+Given a candidate decision "use gRPC" waits for your review
+When you reject the candidate
+Then it is never counted as evidence
+And it is never recalled

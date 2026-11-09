@@ -1,0 +1,9 @@
+Scenario: S4 Same question in a different project
+Serves: decision 036 (project and global scopes), decision 030 (§1 scope)
+Status: pending(P1 scopes and related recall)
+
+# elaboration: the project names and question are placeholders
+Given project "alpha" has a decision answering "gRPC or HTTP?"
+When you ask "gRPC or HTTP?" in project "beta"
+Then the alpha decision is shown as "related"
+And it is never shown as "already decided"

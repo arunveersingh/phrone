@@ -1,0 +1,11 @@
+Scenario: S7 A decision is superseded
+Serves: decision 030 (§2 supersedes, §4 propagation), invariants I4, I7
+Status: pending(C4 propagator)
+
+# elaboration: I7 / formal-model §6 — flags come only from confirmed assumes links on active decisions
+Given active decision D1 answers question Q
+And active decision D2 assumes decision D1 (confirmed link)
+When decision D3 supersedes decision D1 as the answer to Q
+Then decision D1 is kept as history
+And decision D2 is flagged needs review
+And question Q is answered by decision D3

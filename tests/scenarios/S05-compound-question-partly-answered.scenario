@@ -1,0 +1,10 @@
+Scenario: S5 A compound question; only one part is answered
+Serves: decision 030 (§2 part_of links, question status open / answered)
+Status: pending(C3 objects: questions and links)
+
+# elaboration: the wording of the compound question is a placeholder
+Given you ask "Which database, and how do we back it up?"
+When only "Which database?" is answered
+Then both parts are listed under the compound question
+And "Which database?" is answered
+And "How do we back it up?" stays open

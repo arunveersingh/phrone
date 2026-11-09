@@ -1,0 +1,10 @@
+Scenario: S3 "May I run it?" about a different experiment
+Serves: decision 030 (§1 merging needs the same meaning and the same scope)
+Status: pending(K1 recall)
+
+# elaboration: the experiment names are placeholders
+Given a decision answers "May I run it?" about experiment "Exp 2b"
+When you ask "May I run it?" about experiment "Exp 3"
+Then no recall appears
+# elaboration: states why, from the row ("same words, different scope")
+And the two questions are treated as different because their scope differs
