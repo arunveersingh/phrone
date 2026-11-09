@@ -65,6 +65,9 @@ Building Phrone **on** claude-mem is blocked by:
 3. **Keep the differentiators first.** The questions, `assumes` propagation and principles are the reason Phrone exists. Consider moving E1 (extractor) and C4 (propagator) earlier relative to polish items.
 4. **Watch RoBrain.** Recheck before M1.
 
+## Owner decision
+Continue the original plan (decision 042). The proposed changes above are not adopted for now.
+
 ## Not checked
 - Full source code of any project.
 - Whether claude-mem validates Host/Origin headers (DNS rebinding).
