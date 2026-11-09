@@ -40,14 +40,14 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 | T8 | A4 | Review queue and accepted principles | A web page or local process calls a loopback TCP port, for example through DNS rebinding (F24) | Remote writes into the ledger | Unix socket by default, TCP only as an opt-in (decision 010); the checks for TCP (Host/Origin, per-request tokens) and UI over Tauri IPC are proposed (F24) | open (Q4) | D1 |
 | T9 | A5 | Content | Reads plaintext left in the full-text index, SQLite WAL or free pages, in principle statements or contradiction summaries derived from a decision (not under its key), or restores a backup holding a forgotten decision's key (F9) | Forgotten content comes back | Encrypted, rebuildable indexes, re-derived or retired principles, and a key store excluded from backups are proposed (F9) | open (Q5) | I6, C2, S11 |
 | T10 | A5 | Content | Guesses short content ("yes") by hashing candidates and comparing them with a chain entry (F9) | Forgotten content recovered by dictionary | The chain hashes the ciphertext, never the plaintext (formal model §3), under a per-decision key that forget destroys (decision 005) | decided (005) | C2 |
-| T11 | A1 | Keys | Reads the per-decision content keys, which decision 036 places in `global.db`, as the same OS user (F3) | Every decision readable; forget can be undone from a copy | Only the signing key is decided for the OS keystore (decision 026); where content keys live is not decided | open (Q7) | C2 |
+| T11 | A1 | Keys | Reads the per-decision content keys, which decision 036 places in `global.db`, as the same OS user (F3) | Every decision readable; forget can be undone from a copy | Master key in the OS keystore on every platform, content keys wrapped by it, optional passphrase (decision 039). On Windows and Linux the keystore stops offline readers but usually not a same-user program | decided (039) | C2 |
 | T12 | A6 | Content | Personal principles compiled into a repository's CLAUDE.md reach collaborators and git history (F19) | Private judgment leaks and cannot be forgotten | Default compile targets at user level; repo-level compile only for a team principal (F19) | open (Q6) | M1 |
 | T13 | A7 | Content | A cloud LLM job sends excerpts of decisions to a provider (F9) | Content leaves the machine | LLM modes none or local by default; cloud is opt-in per job with a cost preview (decision 014) | decided (014) | S19, E1 |
 | T14 | A1 | Capture | Writes fake turns into the spool while the daemon is down; the daemon replays them at start (decision 034) | Invented owner words enter the ledger, bypassing hook identity | Not decided: how spooled turns are authenticated before replay | open (Q9) | D2 |
 | T15 | A1, A6 | Provenance labels | A project ledger arriving through git or a copied `.phrone/` folder (decision 036), or an imported bundle, carries fabricated `human_explicit` history (F13) | Fake approvals become evidence | A trusted-signer allowlist and capping imported provenance at `backfill` are proposed (F13) | open (Q10) | none yet |
-| T16 | A1 | Content | Reads the turn log in `global.db`, which holds the owner's words before extraction (decision 036) | Every captured word readable by the agent | Not decided: whether the turn log is encrypted and with which key | open (Q7) | none yet |
+| T16 | A1 | Content | Reads the turn log in `global.db`, which holds the owner's words before extraction (decision 036) | Every captured word readable by the agent | The turn log is encrypted under a key derived from the master key (decision 039); same per-platform caveat as T11 | decided (039) | none yet |
 | T17 | A1 | Provenance labels | Floods `human_observed` writes, replays old signed events or re-sends turns, or opens and resolves its own points to train its own approvals (F3) | Learning is skewed toward the agent | A bounded rate of `human_observed` writes is proposed (F3); replay protection (sequence or nonce) is not decided | open (Q11) | D1 |
-| T18 | A5 | Content | Reverses clear low-entropy hashes kept for dedup (input, path, author hashes) by dictionary (F9) | Forgotten commands, paths and emails recovered | Keyed HMACs per principal are proposed (F9) | open (Q12) | C2 |
+| T18 | A5 | Content | Reverses clear low-entropy hashes kept for dedup (input, path, author hashes) by dictionary (F9) | Forgotten commands, paths and emails recovered | Keyed HMAC-SHA-256 with a secret per principal (decision 039) | decided (039) | C2 |
 
 ## 4. What Phrone claims
 
@@ -74,15 +74,15 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 
 ## 7. Open questions
 
+Q7 and Q12 were decided on 2026-11-09 (decision 039) and are no longer listed. The numbers of the other questions stay the same.
+
 - **Q1** Should the daemon detect removed or replaced hooks and a deleted or swapped store, and how should it tell the owner (T3)?
 - **Q2** How does the owner channel (UI, owner token) prove it is the owner and not the same-user agent (T4)?
 - **Q3** Which defences against poisoned content: typed confirmation for friction-lowering categories, no batch confirm for them, an injection test corpus, author verification for mined rules (T5, T6)?
 - **Q4** When loopback TCP is enabled (decision 010 makes it opt-in), which checks apply, and does the UI use Tauri IPC instead (T8)?
 - **Q5** Encrypt and rebuild the full-text and vector indexes on forget, retire principles and summaries derived from forgotten decisions, and exclude the key store from backups by default (T9)?
 - **Q6** Compile personal principles to user-level locations only, with repo-level targets reserved for a team principal (T12)?
-- **Q7** Where do content keys live (OS keystore or `global.db`), and is the turn log encrypted (T11, T16)?
 - **Q8** Which backlog items build anchoring and peer-credential hook identity, both decided in 026 but not yet planned (T2)?
 - **Q9** How are spooled turns authenticated before the daemon replays them (T14)?
 - **Q10** Which signers are trusted for inbound project ledgers and bundles, and is imported provenance capped at `backfill` (T15)?
 - **Q11** A rate limit for `human_observed` writes, replay protection, and a rule against the agent resolving its own points (T17)?
-- **Q12** Replace clear dedup hashes with keyed HMACs (T18)?

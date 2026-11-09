@@ -67,7 +67,7 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
   - Corrupt a spool file.
   - Two hosts answer the same question at once.
 - **Checks:**
-  - Zero lost turns; every spooled turn is replayed exactly once.
+  - Zero silent losses: every spooled turn is replayed exactly once, or (only on a full or failing disk or a damaged entry) counted and shown as lost (decision 040).
   - The chain verifies; every turn is attributed to the right host and session.
   - A conflict produces an owner question, not a silent winner.
   - The hook p99 stays ≤ 50 ms even while the daemon is down.
