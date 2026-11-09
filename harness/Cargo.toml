@@ -27,3 +27,15 @@ path = "../tests/properties/generator.rs"
 [[test]]
 name = "invariants"
 path = "../tests/properties/invariants.rs"
+
+[[test]]
+name = "sim_driver"
+path = "../tests/sim/driver.rs"
+
+[[test]]
+name = "sim_chaos"
+path = "../tests/sim/chaos.rs"
+
+[[test]]
+name = "sim_daemon"
+path = "../tests/sim/daemon.rs"

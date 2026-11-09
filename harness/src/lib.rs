@@ -9,4 +9,5 @@ pub mod scenario;
 pub mod models;
 
 pub mod r#gen;
+pub mod sim;
 pub mod sut;

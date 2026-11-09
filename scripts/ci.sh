@@ -51,7 +51,7 @@ gate_test()   {
   # (proptest seed: PHRONE_PROPTEST_SEED=...) so a failure can be replayed.
   if [ -f tests/properties/generator.rs ]; then
     echo "property tests, random seed:"
-    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator -- --show-output
+    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos -- --show-output
   fi
 }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
