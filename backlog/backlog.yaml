@@ -1,10 +1,4 @@
-now:
-  id: T2
-  title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
-  step: review
-  round: 1
-  since: 2026-11-09 01:06
-  tests: 25/25 guard + 9/9 ci + 1 unit
+now: null
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -15,13 +9,6 @@ needs_you:
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
-- id: T2
-  wp: WP-T
-  title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
-  spec: spec/test-harness-v0.md §1, §8
-  depends:
-  - T1
-  status: in_progress
 - id: T3
   wp: WP-T
   title: Scenario runner + S1–S22 written as failing tests
@@ -196,6 +183,10 @@ done:
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
   commit: 2e5eb6a
   when: 2026-11-09 00:56
+- id: T2
+  title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
+  commit: 575bafb
+  when: 2026-11-09 10:50
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -203,8 +194,11 @@ log:
 - '2026-11-09 00:56 T1 review: 4 findings fixed with regression tests (9 cases)'
 - 2026-11-09 00:56 T1 merged 2e5eb6a; installed cargo-deny + cargo-mutants (brew)
 - 2026-11-09 01:06 T2 started
+- '2026-11-09 10:50 T2 tests-first: 24 cases failing (separate author)'
+- '2026-11-09 10:50 T2 review 1: 7 false greens fixed; review 2: 5 more fixed (13 regression cases)'
+- 2026-11-09 10:50 T2 merged 575bafb
 health:
-  tests: 1 unit + 9 harness
-  mutants_caught: 2/2
+  tests: 1 unit + 9 ci + 38 guard
+  mutants_caught: 2/2 (no core change in T2)
   clippy: clean
-  last_run: 2026-11-09 00:56
+  last_run: 2026-11-09 10:50
