@@ -14,14 +14,12 @@ needs_you:
     Keep case 2 "flagged uncertain" (A), or change it to "approved; added parts listed separately, not approved" (B)? Not blocking until E1.'
   blocks:
   - E1
+- id: Y4
+  title: 'T4 lifecycle table: 4 readings to confirm (specs/T4/design.md, "Owner questions" and "Implementation notes")'
+  ask: '1) Decision #6 and #7 both Active→Superseded: intended? 2) Fact may start Current but Principle may not start Active (although #2 creates it Active): one rule? 3) Fact OldValue: a state or only a history record? 4) For flags, deleting a decision counts as a change and Fact Current→Unused does not: right? Not blocking until C4.'
+  blocks:
+  - C4
 items:
-- id: T4
-  wp: WP-T
-  title: 'L1 property-test scaffold: event generator, invariant checks I1–I9 (failing), lifecycle reference models'
-  spec: spec/test-harness-v0.md §2; docs/foundations/formal-model.md §11
-  depends:
-  - T1
-  status: ready
 - id: T5
   wp: WP-T
   title: 'Coverage map: every invariant and lifecycle transition has ≥ 1 test (script)'
@@ -189,6 +187,10 @@ done:
   title: Scenario runner + S1–S22 written as failing tests
   commit: 7d8da4e
   when: 2026-11-09 11:09
+- id: T4
+  title: 'L1 property-test scaffold: event generator, invariant checks I1–I9 (failing), lifecycle reference models'
+  commit: 6fcd9bb
+  when: 2026-11-09 13:40
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -203,8 +205,13 @@ log:
 - '2026-11-09 11:09 T3 tests-first: 22 scenarios + parser tests (separate author); S18 format fixed by author'
 - '2026-11-09 11:09 T3 review: code A1–A5/B3 fixed test-first, S06/S07/S11 wording fixed; S9 question to owner (Y3)'
 - 2026-11-09 11:09 T3 merged 7d8da4e; scenarios 0 passed, 22 pending
+- 2026-11-09 11:12 T4 started
+- '2026-11-09 13:40 T4 random seed found I4 bug (proposed decision with confirmed answers link); fixed test-first'
+- '2026-11-09 13:40 T4 review: supersedes cycles, I2 link endpoints, proposed-decision assumes, generator clone, oracle independence fixed test-first; is_change reading + 3 table questions noted in specs/T4/design.md for owner'
+- '2026-11-09 13:40 T4 mutants: gen.rs 43 → 10 survivors, all explained as equivalent or generator-distribution; models 0'
+- 2026-11-09 13:40 T4 merged 6fcd9bb; 28 property tests pass, 6 pending (C1–C4, L1)
 health:
-  tests: 1 core + 46 harness + 22 scenarios pending + 9 ci + 38 guard
-  mutants_caught: harness 50/50, core 2/2
+  tests: 1 core + 95 harness (6 pending properties) + 22 scenarios pending + 9 ci + 38 guard
+  mutants_caught: harness gen.rs 188/198 (10 explained), models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 11:09
+  last_run: 2026-11-09 13:40
