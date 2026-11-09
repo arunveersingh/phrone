@@ -32,6 +32,11 @@ needs_you:
   title: 'Protect the latency budgets? (bench/** and BUDGETS in harness/src/bench.rs)'
   ask: 'The budgets (recall p95 ≤ 150 ms, hook p99 ≤ 50 ms, decision 037) are owner pass bars like evals/thresholds.toml, but bench/** and harness/src/bench.rs are not protected paths: one commit could raise a limit and its test together without your trailer. (A) Add bench/** and harness/src/bench.rs to the protected paths (guard + hook; I would change scripts/guard-tests.sh, the hook needs you); (B) leave as is, review catches it. Not blocking.'
   blocks: []
+- id: Y8
+  title: 'Threat model open questions Q1–Q12 (docs/security/threat-model.md §7)'
+  ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
+  blocks: []
+  blocks: []
 items:
 - id: T6
   wp: WP-T
@@ -46,12 +51,6 @@ items:
   spec: spec/test-harness-v0.md §6
   depends:
   - T6
-  status: ready
-- id: S0
-  wp: WP0
-  title: Threat model docs/security/threat-model.md (same-user agent, forget = hash over ciphertext)
-  spec: decision 026; formal-model §3
-  depends: []
   status: ready
 - id: C1
   wp: WP1
@@ -194,6 +193,10 @@ done:
   title: 'Bench harness: recall p95, hook p99 budgets'
   commit: 4e90112
   when: 2026-11-09 15:25
+- id: S0
+  title: Threat model docs/security/threat-model.md (same-user agent, forget = hash over ciphertext)
+  commit: caeac33
+  when: 2026-11-09 15:50
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -224,9 +227,12 @@ log:
 - 2026-11-09 15:08 T8 started
 - '2026-11-09 15:25 T8 review: report rounding, bad-percentile error, 32-bit overflow fixed test-first; Y7 asked (protect budgets)'
 - 2026-11-09 15:25 T8 merged 4e90112; 44 bench tests + 3 pending (K1, D2); mutants 26/26 viable caught
+- 2026-11-09 15:30 S0 started
+- '2026-11-09 15:50 S0 security review: 3 overclaims, 5 wrong verified-by, 7 missing threats fixed; open questions Q1–Q12 to owner (Y8)'
+- 2026-11-09 15:50 S0 merged caeac33; 18 threats, 6 decided, 12 open
 health:
-  tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
+  tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
   mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 15:25
+  last_run: 2026-11-09 15:50
