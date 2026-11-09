@@ -232,41 +232,49 @@ fn assert_shape(kind: ObjectKind) {
     );
 }
 
+// covers: Decision#1-8
 #[test]
 fn r1_decision_machine_matches_table() {
     assert_shape(ObjectKind::Decision);
 }
 
+// covers: Question#1-7
 #[test]
 fn r1_question_machine_matches_table() {
     assert_shape(ObjectKind::Question);
 }
 
+// covers: Wording#1-3
 #[test]
 fn r1_wording_machine_matches_table() {
     assert_shape(ObjectKind::Wording);
 }
 
+// covers: Fact#1-9
 #[test]
 fn r1_fact_machine_matches_table() {
     assert_shape(ObjectKind::Fact);
 }
 
+// covers: Link#1-5
 #[test]
 fn r1_link_machine_matches_table() {
     assert_shape(ObjectKind::Link);
 }
 
+// covers: Principle#1-8
 #[test]
 fn r1_principle_machine_matches_table() {
     assert_shape(ObjectKind::Principle);
 }
 
+// covers: CompiledFile#1-6
 #[test]
 fn r1_compiled_file_machine_matches_table() {
     assert_shape(ObjectKind::CompiledFile);
 }
 
+// covers: ReviewFlag#1-2
 #[test]
 fn r1_review_flag_machine_matches_table() {
     assert_shape(ObjectKind::ReviewFlag);
@@ -300,6 +308,8 @@ fn r1_machines_are_internally_consistent() {
     }
 }
 
+// covers: Decision#1-8, Question#1-7, Wording#1-3, Fact#1-9
+// covers: Link#1-5, Principle#1-8, CompiledFile#1-6, ReviewFlag#1-2
 #[test]
 fn r1_step_follows_every_listed_transition() {
     for kind in ALL_KINDS {
@@ -327,6 +337,8 @@ fn r2_unknown_transition_number_is_rejected() {
     }
 }
 
+// covers: Decision#1-8, Question#1-7, Wording#1-3, Fact#1-9
+// covers: Link#1-5, Principle#1-8, CompiledFile#1-6, ReviewFlag#1-2
 #[test]
 fn r2_valid_number_from_wrong_state_is_rejected() {
     // Exhaustive: every (state, n) not in the table is Err; every one in it is Ok.
@@ -382,6 +394,7 @@ fn r2_unknown_state_is_rejected() {
 
 // ---------------------------------------------------------------- R3 (G6)
 
+// covers: I5
 #[test]
 fn r3_g6_no_in_use_state_reachable_without_you() {
     for kind in ALL_KINDS {

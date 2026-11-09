@@ -42,6 +42,7 @@ proptest! {
     #![proptest_config(support::config())]
 
     /// R4: every generated event is a legal transition of the reference model.
+    // covers: I2, I3, I4, I5
     #[test]
     fn r4_every_generated_event_applies(events in r#gen::events(r#gen::max_events())) {
         let mut s = ModelState::default();
@@ -58,6 +59,7 @@ proptest! {
     }
 
     /// R6: after EVERY event the model satisfies I2, I3, I4, I5 and supersedes injectivity.
+    // covers: I2, I3, I4, I5
     #[test]
     fn r6_invariants_hold_after_every_event(events in r#gen::events(r#gen::max_events())) {
         let mut s = ModelState::default();
@@ -71,6 +73,7 @@ proptest! {
     }
 
     /// R7: brute-force fixed-point Flag(x) equals the BFS, for every object.
+    // covers: I7
     #[test]
     fn r7_flag_oracle_equals_bfs(events in r#gen::events(r#gen::max_events())) {
         let mut s = ModelState::default();
@@ -119,6 +122,7 @@ fn r5_max_events_default_is_256() {
 
 // ---------------------------------------------------------------- R7 / G7 hand-built
 
+// covers: I7
 #[test]
 fn r7_follows_link_never_flags() {
     let mut s = ModelState::default();
@@ -139,6 +143,7 @@ fn r7_follows_link_never_flags() {
     );
 }
 
+// covers: I7
 #[test]
 fn r7_unconfirmed_assumes_never_flags() {
     let mut s = ModelState::default();
@@ -154,6 +159,7 @@ fn r7_unconfirmed_assumes_never_flags() {
     assert!(r#gen::flag_bfs(&s, f).is_empty());
 }
 
+// covers: I7
 #[test]
 fn r7_confirmed_assumes_flags_transitively() {
     // Positive control: f ← d1 ← d2 (assumes, confirmed) and d3 follows f.
@@ -178,6 +184,7 @@ fn r7_confirmed_assumes_flags_transitively() {
     assert_eq!(r#gen::flag_bfs(&s, d1), want_d1);
 }
 
+// covers: I2, I3
 #[test]
 fn r4_link_signature_violations_are_rejected() {
     // I2 / I3 at write time (formal-model §4, §4.2).
@@ -199,4 +206,86 @@ fn r4_link_signature_violations_are_rejected() {
         "I3: may only assume objects confirmed before"
     );
     assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+// ---------------------------------------------------------------- T5 R12
+
+/// T5 R12: at the FIXED seed the generator exercises every numbered lifecycle
+/// transition of every machine in `tests/models/` (Link #1 through
+/// `Event::Link`), with I2–I5 holding after every event. A transition the
+/// generator can never reach makes this fail, naming it.
+// covers: Decision#1-8, Question#1-7, Wording#1-3, Fact#1-9, Link#1-5
+// covers: Principle#1-8, CompiledFile#1-6, ReviewFlag#1-2
+#[test]
+fn r12_fixed_seed_generator_exercises_every_transition() {
+    use phrone_harness::r#gen::Event;
+    use phrone_harness::models::{ObjectKind, machine};
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
+
+    // Fixed seed and length regardless of PHRONE_PROPTEST_* (R12: "at the fixed seed").
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+
+    let want: BTreeSet<(ObjectKind, u8)> = ObjectKind::ALL
+        .iter()
+        .flat_map(|&k| machine(k).transitions.iter().map(move |t| (k, t.n)))
+        .collect();
+    assert!(
+        want.len() > ObjectKind::ALL.len(),
+        "models expose too few transitions: {want:?}"
+    );
+
+    let mut runner = TestRunner::new(ProptestConfig {
+        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    });
+    let strat = r#gen::events(MAX_LEN);
+    let mut seen: BTreeSet<(ObjectKind, u8)> = BTreeSet::new();
+    for _ in 0..SEQUENCES {
+        if seen.is_superset(&want) {
+            break;
+        }
+        let events = strat.new_tree(&mut runner).expect("strategy").current();
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            let hit = match e {
+                Event::Create { kind, n } => (*kind, *n),
+                Event::Step { id, n } => (
+                    s.get(*id)
+                        .unwrap_or_else(|| panic!("event #{i} {e:?}: unknown object"))
+                        .kind,
+                    *n,
+                ),
+                Event::Link { .. } => (ObjectKind::Link, 1),
+            };
+            s.apply(e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
+            if let Err(err) = all_checks(&s) {
+                panic!("after event #{i} {e:?}: {err}");
+            }
+            seen.insert(hit);
+        }
+    }
+
+    let missing: Vec<String> = want
+        .difference(&seen)
+        .map(|(k, n)| format!("{k:?}#{n}"))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "generator at the fixed seed never exercised {} transition(s): {}",
+        missing.len(),
+        missing.join(", ")
+    );
+    let unknown: Vec<String> = seen
+        .difference(&want)
+        .map(|(k, n)| format!("{k:?}#{n}"))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "generator produced transitions not in tests/models/: {}",
+        unknown.join(", ")
+    );
 }

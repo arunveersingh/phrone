@@ -51,6 +51,7 @@ fn fail(msg: String) -> TestCaseError {
     TestCaseError::fail(msg)
 }
 
+// covers: I1
 #[test]
 #[ignore = "pending(C1 event store)"]
 fn i1_chain_integrity_after_every_event() {
@@ -66,6 +67,7 @@ fn i1_chain_integrity_after_every_event() {
     });
 }
 
+// covers: I8
 #[test]
 #[ignore = "pending(C1 event store)"]
 fn i8_replay_is_deterministic() {
@@ -83,6 +85,7 @@ fn i8_replay_is_deterministic() {
     });
 }
 
+// covers: I6
 #[test]
 #[ignore = "pending(C2 forget)"]
 fn i6_forgotten_means_gone() {
@@ -127,6 +130,7 @@ fn model_agreement_real_replay_agrees_with_model() {
     });
 }
 
+// covers: I7
 #[test]
 #[ignore = "pending(C4 propagator)"]
 fn i7_flags_come_only_from_confirmed_assumes() {
@@ -159,6 +163,7 @@ fn i7_flags_come_only_from_confirmed_assumes() {
     });
 }
 
+// covers: I9
 #[test]
 #[ignore = "pending(L1 learning loops)"]
 fn i9_no_self_training() {

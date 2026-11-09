@@ -1,6 +1,6 @@
 #!/bin/sh
 # Phrone CI gates (decision 035, CLAUDE.md "Definition of done" gate 3).
-# Usage: scripts/ci.sh [--gate NAME]...   Gates: fmt clippy test deny guard harness
+# Usage: scripts/ci.sh [--gate NAME]...   Gates: fmt clippy test deny guard coverage harness
 # Runs every selected gate, prints PASS/FAIL/SKIP per gate, exits non-zero if any failed.
 #
 # harness = shell harness tests (tests/ci/*.sh). They run ci.sh on repo copies with
@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-ALL_GATES="fmt clippy test deny guard harness"
+ALL_GATES="fmt clippy test deny guard coverage harness"
 nested=0
 [ "${PHRONE_CI_NESTED:-}" = "1" ] && nested=1
 export PHRONE_CI_NESTED=1
@@ -56,6 +56,8 @@ gate_test()   {
 }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
 gate_guard()  { sh scripts/guard-tests.sh; }
+# specs/T5: every invariant and lifecycle transition has a tagged test.
+gate_coverage() { need python3 && python3 scripts/coverage-map.py; }
 gate_harness() {
   rc=0; n=0
   for t in tests/ci/*.sh; do
