@@ -1,6 +1,6 @@
 #!/bin/sh
 # Phrone CI gates (decision 035, CLAUDE.md "Definition of done" gate 3).
-# Usage: scripts/ci.sh [--gate NAME]...   Gates: fmt clippy test deny harness
+# Usage: scripts/ci.sh [--gate NAME]...   Gates: fmt clippy test deny guard harness
 # Runs every selected gate, prints PASS/FAIL/SKIP per gate, exits non-zero if any failed.
 #
 # harness = shell harness tests (tests/ci/*.sh). They run ci.sh on repo copies with
@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-ALL_GATES="fmt clippy test deny harness"
+ALL_GATES="fmt clippy test deny guard harness"
 nested=0
 [ "${PHRONE_CI_NESTED:-}" = "1" ] && nested=1
 export PHRONE_CI_NESTED=1
@@ -47,6 +47,7 @@ gate_fmt()    { need cargo && need cargo-fmt && cargo fmt --all --check; }
 gate_clippy() { need cargo && need cargo-clippy && cargo clippy --workspace --all-targets --all-features -- -D warnings; }
 gate_test()   { need cargo && cargo test --workspace --all-features; }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
+gate_guard()  { sh scripts/guard-tests.sh; }
 gate_harness() {
   rc=0; n=0
   for t in tests/ci/*.sh; do
@@ -60,6 +61,10 @@ gate_harness() {
 
 failed=0
 for g in $selected; do
+  if [ "$g" = guard ] && ! git rev-parse --git-dir >/dev/null 2>&1; then
+    echo "SKIP guard (not a git repository)"
+    continue
+  fi
   if [ "$g" = harness ] && [ "$nested" = 1 ]; then
     echo "SKIP harness (nested run)"
     continue

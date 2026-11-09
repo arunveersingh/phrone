@@ -1,4 +1,10 @@
-now: null
+now:
+  id: T2
+  title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
+  step: review
+  round: 1
+  since: 2026-11-09 01:06
+  tests: 25/25 guard + 9/9 ci + 1 unit
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -15,7 +21,7 @@ items:
   spec: spec/test-harness-v0.md §1, §8
   depends:
   - T1
-  status: ready
+  status: in_progress
 - id: T3
   wp: WP-T
   title: Scenario runner + S1–S22 written as failing tests
@@ -196,6 +202,7 @@ log:
 - '2026-11-09 00:56 T1 tests-first: 7 harness cases failing (separate author)'
 - '2026-11-09 00:56 T1 review: 4 findings fixed with regression tests (9 cases)'
 - 2026-11-09 00:56 T1 merged 2e5eb6a; installed cargo-deny + cargo-mutants (brew)
+- 2026-11-09 01:06 T2 started
 health:
   tests: 1 unit + 9 harness
   mutants_caught: 2/2
