@@ -179,6 +179,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-09 | Hash chain: `prev` inside each event (genesis null); every hash covers stored ciphertext, never plaintext (038) |
 | 2026-11-09 | Keys: master key in the OS keystore on every platform (optional passphrase), content keys wrapped, turn log encrypted; keyed fingerprints per principal (039) |
 | 2026-11-09 | Capture: a turn may be lost only when storage fails; every loss counted and shown; atomic spool writes (040) |
+| 2026-11-09 | Forget reaches Phrone's own key backup (recovery key kept by owner); system backups never hold keys; forgets reapplied on restore (041) |
 
 ## Status
 

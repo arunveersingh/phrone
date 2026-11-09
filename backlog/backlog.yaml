@@ -5,7 +5,7 @@ needs_you:
   ask: Your action, any time. Not blocking.
   blocks: []
 - id: Y8
-  title: 'Threat model open questions (docs/security/threat-model.md §7): Q7, Q12 decided (039); Q5 next; the rest before D1/E1/M1'
+  title: 'Threat model open questions (docs/security/threat-model.md §7): Q5, Q7, Q12 decided (039, 041); the rest before D1/E1/M1'
   ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
   blocks: []
   blocks: []
@@ -54,8 +54,8 @@ items:
   spec: formal-model §3
   depends:
   - C1
-  status: needs_you
-  note: 'Q7 and Q12 decided (039). Waits for Q5 (how forget reaches backups): it fixes where keys are backed up.'
+  status: ready
+  note: 'Builds decisions 038 (hashes over ciphertext), 039 (keystore, wrapped keys, encrypted turn log, keyed fingerprints) and 041 (key backup, recovery key, forget reapplied on restore, index handling).'
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -229,6 +229,7 @@ log:
 - 2026-11-09 17:40 Y5 answered: A (I convert, owner reviews; approval file only during T6); T6 ready
 - 2026-11-09 18:30 Y4 answered (all 4 as recommended) → T4b; Y7 answered A → T8b; C2 to needs_you until Q5, Q7, Q12 are answered
 - 2026-11-09 18:50 Y6 answered (decision 040); T8b also protects the guard scripts; Q7 + Q12 answered (decision 039); C2 waits only for Q5
+- 2026-11-09 19:10 Q5 answered: C plus recovery key, reapply on restore, honest limits (decision 041); C2 ready
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending

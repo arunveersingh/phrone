@@ -38,7 +38,7 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 | T6 | A2 | Accepted principles | A rules file written by someone else is mined as if the owner wrote it (F10) | Someone else's rule is treated as the owner's | Mined rules enter as proposals (decision 009); author verification is proposed (F10) | open (Q3) | none yet |
 | T7 | A3 | Provenance labels | An embedder writes records claiming human provenance (F13) | Fabricated approvals | Embedded-mode records are marked self-asserted; guarantees hold only in daemon mode (decision 026) | decided (026) | none yet |
 | T8 | A4 | Review queue and accepted principles | A web page or local process calls a loopback TCP port, for example through DNS rebinding (F24) | Remote writes into the ledger | Unix socket by default, TCP only as an opt-in (decision 010); the checks for TCP (Host/Origin, per-request tokens) and UI over Tauri IPC are proposed (F24) | open (Q4) | D1 |
-| T9 | A5 | Content | Reads plaintext left in the full-text index, SQLite WAL or free pages, in principle statements or contradiction summaries derived from a decision (not under its key), or restores a backup holding a forgotten decision's key (F9) | Forgotten content comes back | Encrypted, rebuildable indexes, re-derived or retired principles, and a key store excluded from backups are proposed (F9) | open (Q5) | I6, C2, S11 |
+| T9 | A5 | Content | Reads plaintext left in the full-text index, SQLite WAL or free pages, in principle statements or contradiction summaries derived from a decision (not under its key), or restores a backup holding a forgotten decision's key (F9) | Forgotten content comes back | Key store excluded from system backups; Phrone's own key backup under a recovery key, which forget also reaches; forgets reapplied on restore; indexes rebuilt with no plaintext readable from older backups; derived principles to needs review, summaries re-derived; SQLite leftovers cleaned (decision 041) | decided (041) | I6, C2, S11 |
 | T10 | A5 | Content | Guesses short content ("yes") by hashing candidates and comparing them with a chain entry (F9) | Forgotten content recovered by dictionary | The chain hashes the ciphertext, never the plaintext (formal model §3), under a per-decision key that forget destroys (decision 005) | decided (005) | C2 |
 | T11 | A1 | Keys | Reads the per-decision content keys, which decision 036 places in `global.db`, as the same OS user (F3) | Every decision readable; forget can be undone from a copy | Master key in the OS keystore on every platform, content keys wrapped by it, optional passphrase (decision 039). On Windows and Linux the keystore stops offline readers but usually not a same-user program | decided (039) | C2 |
 | T12 | A6 | Content | Personal principles compiled into a repository's CLAUDE.md reach collaborators and git history (F19) | Private judgment leaks and cannot be forgotten | Default compile targets at user level; repo-level compile only for a team principal (F19) | open (Q6) | M1 |
@@ -58,10 +58,11 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 ## 5. Forgetting
 
 - The chain hashes the ciphertext of each decision, never its plaintext, so a forgotten decision's chain entry still verifies and that chain entry cannot be used to recover short content by guessing (formal model §3). Other clear hashes are a separate risk (T18).
-- Forget destroys the decision's own key (each decision has one, decision 005) and purges every derived index, so the content becomes unreadable there (I6). Principle statements and contradiction summaries derived from the decision are separate events not under its key; how they are retired is open (Q5).
+- Forget destroys the decision's own key (each decision has one, decision 005) and purges every derived index, so the content becomes unreadable there (I6). Principles resting on the decision go to needs review, and contradiction summaries quoting it are re-derived (decision 041).
+- Keys never go into system backups. Phrone's own key backup, under a recovery key the owner keeps, is reached by forget too, and forgets are reapplied after any restore (decision 041).
 - The user-facing name is "Forget locally", because forget cannot reach:
-  - backups and Time Machine copies made before the forget, including key-store backups that bring a key back on restore;
-  - SQLite WAL files and free pages until they are overwritten or vacuumed;
+  - copies of Phrone's key backup that the owner made, and older file versions kept by a sync service (iCloud Drive, Dropbox);
+  - SQLite WAL files and free pages in copies (such as system backups) taken before Phrone cleans them after a forget;
   - compiled files already committed or pushed to a repository;
   - cloud LLM providers that saw excerpts in cloud mode;
   - exported bundles, datasets and trained weights made before the forget.
@@ -74,13 +75,12 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 
 ## 7. Open questions
 
-Q7 and Q12 were decided on 2026-11-09 (decision 039) and are no longer listed. The numbers of the other questions stay the same.
+Q5 (decision 041), Q7 and Q12 (decision 039) were decided on 2026-11-09 and are no longer listed. The numbers of the other questions stay the same.
 
 - **Q1** Should the daemon detect removed or replaced hooks and a deleted or swapped store, and how should it tell the owner (T3)?
 - **Q2** How does the owner channel (UI, owner token) prove it is the owner and not the same-user agent (T4)?
 - **Q3** Which defences against poisoned content: typed confirmation for friction-lowering categories, no batch confirm for them, an injection test corpus, author verification for mined rules (T5, T6)?
 - **Q4** When loopback TCP is enabled (decision 010 makes it opt-in), which checks apply, and does the UI use Tauri IPC instead (T8)?
-- **Q5** Encrypt and rebuild the full-text and vector indexes on forget, retire principles and summaries derived from forgotten decisions, and exclude the key store from backups by default (T9)?
 - **Q6** Compile personal principles to user-level locations only, with repo-level targets reserved for a team principal (T12)?
 - **Q8** Which backlog items build anchoring and peer-credential hook identity, both decided in 026 but not yet planned (T2)?
 - **Q9** How are spooled turns authenticated before the daemon replays them (T14)?
