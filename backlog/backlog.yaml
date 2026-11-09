@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y11
+  title: 'T8b is ready to merge (branch wp/T8b); it needs your approval file again, plus one question'
+  ask: 'My mistake: while testing I renamed your .phrone-dev/owner-approval to .phrone-dev/owner-approval.held. I will not recreate it. To approve the T8b merge, run  ! mv .phrone-dev/owner-approval.held .phrone-dev/owner-approval  ; I merge with your trailer and then ask you to remove it. T8b now also includes review fixes: the guard runs from main (a branch cannot weaken it), scripts/ci.sh is protected, and the hook normalises paths and ignores case (tricky spellings no longer bypass it). Question: the budget test can still be switched off via harness/Cargo.toml or harness/src/lib.rs without touching a protected path. Protect those two files too (every harness change then needs your trailer), or leave it to your review?'
+  blocks:
+  - T8b
 - id: Y10
   title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
   ask: 'G1–G3 need the conversations the extractor reads (session1, session2, sessions 1+2: about 310 KB of your own words). They were only in a temporary folder that can be wiped on restart, so I copied them to .private/eval-inputs/ (git-ignored, never committed; SHA256SUMS kept; the two answer keys match the hashes frozen in the experiment reports). Committing them to evals/golden would publish them when the repo goes open source. (A, recommended) labels in evals/golden are committed and reference each input by sha256; inputs and recorded LLM responses (cassettes, which quote them) stay in .private/; the full eval runs on your machine only, and public CI later runs on a separate synthetic corpus. (B) commit the transcripts too (simple, but public later). (C) other. Also: should .private/ be backed up somewhere you choose, since it is not in git?'
@@ -35,7 +40,7 @@ items:
   spec: backlog Y7 (owner chose A)
   depends:
   - T8
-  status: ready
+  status: needs_you
 - id: C1
   wp: WP1
   title: Event store (SQLite) + canonical JSON (JCS) + hash chain; I1, I8
@@ -239,6 +244,8 @@ log:
 - 2026-11-09 21:10 T6 to needs_you (Y10): golden-set inputs are the owner's private conversations; safety copy in git-ignored .private/eval-inputs/ (hashes match the frozen answer keys)
 - 2026-11-09 21:15 T4b started (spec)
 - '2026-11-09 22:05 T4b merged 5843d1e: 8 tests failed first then passed; review found 0 bugs, page Fact labels fixed, #7-from-review regression test added; mutants 30 (0 missed); C4 note on Fact #6'
+- 2026-11-09 22:15 T8b started (spec)
+- '2026-11-09 23:05 T8b review found 3 issues (guard circular, hook path spellings, bare paths); fixed test-first on wp/T8b, CI green; merge waits for owner approval (Y11). Runner error: renamed the owner approval file to .held while testing; not recreated, reported'
 health:
   tests: 1 core + 186 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
