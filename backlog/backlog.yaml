@@ -4,11 +4,6 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
-- id: Y3
-  title: 'Apply the S9 case 2 wording (answered 2026-11-09: keep additions apart)'
-  ask: 'Answered: a clear "a" stays approved; additions are listed apart and never approved; an addition that changes or contradicts the approved part makes it uncertain (decision 030 §6 clarified). tests/scenarios is protected, so the edit needs you: either unlock it (create .phrone-dev/owner-approval, I edit S9 and commit with the trailer, you delete the file) or change case 2 yourself. Proposed case 2: Then the decision is approved / And the added parts are listed separately and not approved. New case 3: Given the assistant proposes a plan / When you reply "a" / And the assistant then changes part of the approved plan / Then the decision is flagged uncertain. Not blocking until E1.'
-  blocks:
-  - E1
 - id: Y4
   title: 'T4 lifecycle table: 4 readings to confirm (specs/T4/design.md, "Owner questions" and "Implementation notes")'
   ask: '1) Decision #6 and #7 both Active→Superseded: intended? 2) Fact may start Current but Principle may not start Active (although #2 creates it Active): one rule? 3) Fact OldValue: a state or only a history record? 4) For flags, deleting a decision counts as a change and Fact Current→Unused does not: right? Not blocking until C4.'
@@ -234,6 +229,7 @@ log:
 - 2026-11-09 15:55 idle: nothing ready (T6 waits Y5, C1 waits Y9; the rest depend on them)
 - 2026-11-09 16:10 Y1b resolved by owner: .phrone-dev/owner-approval removed; protected paths locked again
 - 2026-11-09 16:20 Y3 answered by owner: additions kept apart; changing additions make it uncertain (030 §6 clarified); S9 edit waits for unlock
+- 2026-11-09 17:25 Y3 done: S09 case 2 reworded, case 3 added (fd984a3, owner trailer); E1 unblocked on Y3
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
