@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y10
+  title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
+  ask: 'G1–G3 need the conversations the extractor reads (session1, session2, sessions 1+2: about 310 KB of your own words). They were only in a temporary folder that can be wiped on restart, so I copied them to .private/eval-inputs/ (git-ignored, never committed; SHA256SUMS kept; the two answer keys match the hashes frozen in the experiment reports). Committing them to evals/golden would publish them when the repo goes open source. (A, recommended) labels in evals/golden are committed and reference each input by sha256; inputs and recorded LLM responses (cassettes, which quote them) stay in .private/; the full eval runs on your machine only, and public CI later runs on a separate synthetic corpus. (B) commit the transcripts too (simple, but public later). (C) other. Also: should .private/ be backed up somewhere you choose, since it is not in git?'
+  blocks:
+  - T6
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -8,7 +13,6 @@ needs_you:
   title: 'Threat model open questions (docs/security/threat-model.md §7): Q5, Q7, Q12 decided (039, 041); the rest before D1/E1/M1'
   ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
   blocks: []
-  blocks: []
 items:
 - id: T6
   wp: WP-T
@@ -16,7 +20,7 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: ready
+  status: needs_you
   note: 'Owner chose Y5 A: I convert G1–G3 and the thresholds; commits carry "Test-change-approved-by: owner"; owner reviews the labels before merge. Before writing evals/**, ask the owner to create .phrone-dev/owner-approval, and to remove it after merge.'
 - id: T9
   wp: WP-T
@@ -234,6 +238,8 @@ log:
 - 2026-11-09 19:30 C1 on hold: owner asked for a prior-art recheck before building the core (claude-mem, projectmem, RoBrain, DecisionNode, Lode)
 - 2026-11-09 20:30 prior-art recheck done; owner: continue the original plan (decision 042); C1 ready
 - 2026-11-09 20:40 owner: claude-mem spool reuse okay for D2, re-evaluated together at spec time; no RoBrain reuse
+- 2026-11-09 20:55 T6 started (spec)
+- 2026-11-09 21:10 T6 to needs_you (Y10): golden-set inputs are the owner's private conversations; safety copy in git-ignored .private/eval-inputs/ (hashes match the frozen answer keys)
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
