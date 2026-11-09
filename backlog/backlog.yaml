@@ -1,10 +1,4 @@
-now:
-  id: T3
-  title: Scenario runner + S1–S22 written as failing tests
-  step: review
-  round: 1
-  since: 2026-11-09 10:52
-  tests: 46 parser + 22 scenarios pending; mutants 50/50
+now: null
 needs_you:
 - id: Y1b
   title: Remove the protected-path approval once T3 (scenarios) is done
@@ -21,14 +15,6 @@ needs_you:
   blocks:
   - E1
 items:
-- id: T3
-  wp: WP-T
-  title: Scenario runner + S1–S22 written as failing tests
-  spec: spec/test-harness-v0.md §7
-  depends:
-  - T1
-  status: in_progress
-  note: owner approval granted 2026-11-09 for writing the 22 approved scenarios only
 - id: T4
   wp: WP-T
   title: 'L1 property-test scaffold: event generator, invariant checks I1–I9 (failing), lifecycle reference models'
@@ -199,6 +185,10 @@ done:
   title: 'guard-tests CI check: protected-path changes need ''Test-change-approved-by: owner'' trailer'
   commit: 575bafb
   when: 2026-11-09 10:50
+- id: T3
+  title: Scenario runner + S1–S22 written as failing tests
+  commit: 7d8da4e
+  when: 2026-11-09 11:09
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -210,8 +200,11 @@ log:
 - '2026-11-09 10:50 T2 review 1: 7 false greens fixed; review 2: 5 more fixed (13 regression cases)'
 - 2026-11-09 10:50 T2 merged 575bafb
 - 2026-11-09 10:52 T3 started
+- '2026-11-09 11:09 T3 tests-first: 22 scenarios + parser tests (separate author); S18 format fixed by author'
+- '2026-11-09 11:09 T3 review: code A1–A5/B3 fixed test-first, S06/S07/S11 wording fixed; S9 question to owner (Y3)'
+- 2026-11-09 11:09 T3 merged 7d8da4e; scenarios 0 passed, 22 pending
 health:
-  tests: 1 unit + 9 ci + 38 guard
-  mutants_caught: 2/2 (no core change in T2)
+  tests: 1 core + 46 harness + 22 scenarios pending + 9 ci + 38 guard
+  mutants_caught: harness 50/50, core 2/2
   clippy: clean
-  last_run: 2026-11-09 10:50
+  last_run: 2026-11-09 11:09
