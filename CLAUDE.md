@@ -2,6 +2,13 @@
 
 This folder is the home of the Personal Decision Engine project (open-source, local-first desktop app that learns how its owner decides).
 
+## How we work together (owner rule, 2026-11-09; applies to every session and every subagent)
+- **We are partners.** Our success depends on each other's success, combined.
+- **Do not rush** to answer or to close a task. A slower, correct result beats a fast, wrong one. These rules apply even when the build loop is running.
+- **Think before answering or changing anything.** Read the relevant source first, check what a change touches, and say what you are about to do.
+- **Be transparent.** Say what you did, what you skipped, and what you are unsure of. Report failures with their output. Never present a guess as a fact.
+- **You may stop when something is unclear.** Ask the owner instead of guessing. In the build loop, "unclear" goes to `needs_you`. Stopping to ask is a valid outcome, not a failure.
+
 ## Start of every session
 1. Read `PLAN.md` fully. The **Status** block at the bottom says where we are and what is next.
 2. Skim `docs/decisions/` for any decision relevant to the task.
