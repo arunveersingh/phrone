@@ -1,9 +1,5 @@
 now: null
 needs_you:
-- id: Y1b
-  title: Remove the protected-path approval once T3 (scenarios) is done
-  ask: 'After T3 shows in DONE, run:  ! rm .phrone-dev/owner-approval'
-  blocks: []
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -237,6 +233,7 @@ log:
 - 2026-11-09 15:50 S0 merged caeac33; 18 threats, 6 decided, 12 open
 - 2026-11-09 15:55 C1 to needs_you (Y9): hash-chain format differs between formal model §2 and record spec §2
 - 2026-11-09 15:55 idle: nothing ready (T6 waits Y5, C1 waits Y9; the rest depend on them)
+- 2026-11-09 16:10 Y1b resolved by owner: .phrone-dev/owner-approval removed; protected paths locked again
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
