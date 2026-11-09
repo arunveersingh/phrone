@@ -1,0 +1,1112 @@
+//! L1 event generator and model fold (specs/T4 R4–R7).
+//!
+//! `ModelState` folds events through the reference machines in
+//! `tests/models/`. `apply` validates first and changes nothing on error.
+//! `events` is a proptest strategy: it draws raw choices and turns each one
+//! into an event that is legal in the state reached so far, so every
+//! generated sequence applies cleanly.
+//!
+//! `gen` is a reserved keyword in edition 2024, so the module is `r#gen`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use proptest::prelude::*;
+
+use crate::models::{Actor, NONE, ObjectKind, machine};
+
+/// An object's id: its position in creation order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ObjectId(pub u32);
+
+/// Link types (formal-model §4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LinkKind {
+    SameAs,
+    PartOf,
+    Answers,
+    Raises,
+    Assumes,
+    Supersedes,
+    Reverses,
+    Follows,
+}
+
+impl LinkKind {
+    pub const ALL: [LinkKind; 8] = [
+        LinkKind::SameAs,
+        LinkKind::PartOf,
+        LinkKind::Answers,
+        LinkKind::Raises,
+        LinkKind::Assumes,
+        LinkKind::Supersedes,
+        LinkKind::Reverses,
+        LinkKind::Follows,
+    ];
+
+    /// Signature check on endpoint kinds (I2). `follows` is any → any.
+    pub fn allows(self, from: ObjectKind, to: ObjectKind) -> bool {
+        use ObjectKind::{Decision as D, Fact as F, Question as Q, Wording as W};
+        match self {
+            LinkKind::SameAs => from == W && to == Q,
+            LinkKind::PartOf => from == Q && to == Q,
+            LinkKind::Answers => from == D && to == Q,
+            LinkKind::Raises => matches!(from, D | F) && to == Q,
+            LinkKind::Assumes => from == D && matches!(to, D | F),
+            LinkKind::Supersedes | LinkKind::Reverses => from == D && to == D,
+            LinkKind::Follows => true,
+        }
+    }
+}
+
+/// One event of the log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// Creation transition `n` (from "∅") of a new object of `kind`.
+    Create { kind: ObjectKind, n: u8 },
+    /// Transition `n` of object `id` from its current state.
+    Step { id: ObjectId, n: u8 },
+    /// A proposed link (Link transition 1) from `from` to `to`.
+    Link {
+        from: ObjectId,
+        to: ObjectId,
+        kind: LinkKind,
+    },
+}
+
+/// The endpoints of a link object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkEnds {
+    pub from: ObjectId,
+    pub to: ObjectId,
+    pub kind: LinkKind,
+}
+
+/// One object in the model.
+#[derive(Clone, Debug)]
+pub struct Object {
+    pub kind: ObjectKind,
+    pub state: &'static str,
+    /// Confirmation time: set once, when a `You` transition first puts it in use.
+    pub t: Option<u64>,
+    /// Some `You` transition put this object into an in-use state (I5).
+    pub human_gate: bool,
+    /// Present for link objects.
+    pub link: Option<LinkEnds>,
+}
+
+/// The fold of an event sequence through the reference machines.
+#[derive(Clone, Debug, Default)]
+pub struct ModelState {
+    objects: Vec<Object>,
+    clock: u64,
+    /// Objects superseded, revised, withdrawn or deleted (formal-model §6).
+    changed: BTreeSet<ObjectId>,
+}
+
+/// Default and env override for the sequence length (R5).
+pub fn max_events() -> usize {
+    std::env::var("PHRONE_PROPTEST_MAX_EVENTS")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(256)
+}
+
+fn is_active_decision(o: &Object) -> bool {
+    o.kind == ObjectKind::Decision && matches!(o.state, "Active" | "NeedsReview")
+}
+
+/// Rejected links no longer count for signature-shape rules.
+fn link_live(o: &Object) -> bool {
+    o.state != "Rejected"
+}
+
+impl ModelState {
+    /// Every object id, in creation order.
+    pub fn objects(&self) -> Vec<ObjectId> {
+        (0..self.objects.len() as u32).map(ObjectId).collect()
+    }
+
+    /// The object with `id`.
+    pub fn get(&self, id: ObjectId) -> Option<&Object> {
+        self.objects.get(id.0 as usize)
+    }
+
+    fn obj(&self, id: ObjectId) -> Result<&Object, String> {
+        self.get(id).ok_or_else(|| format!("no object {id:?}"))
+    }
+
+    fn links(&self) -> impl Iterator<Item = (ObjectId, &Object, LinkEnds)> {
+        self.objects
+            .iter()
+            .enumerate()
+            .filter_map(|(i, o)| o.link.map(|l| (ObjectId(i as u32), o, l)))
+    }
+
+    /// Apply one event. On error the state is unchanged.
+    pub fn apply(&mut self, e: &Event) -> Result<(), String> {
+        match *e {
+            Event::Create { kind, n } => {
+                if kind == ObjectKind::Link {
+                    return Err("links are created with Event::Link".into());
+                }
+                let tr = machine(kind)
+                    .transition(NONE, n)
+                    .ok_or_else(|| format!("{kind:?}: no creation transition #{n}"))?;
+                self.clock += 1;
+                let mut o = Object {
+                    kind,
+                    state: NONE,
+                    t: None,
+                    human_gate: false,
+                    link: None,
+                };
+                Self::enter(&mut o, tr.to, tr.actor, self.clock);
+                self.objects.push(o);
+                Ok(())
+            }
+            Event::Step { id, n } => {
+                let o = self.obj(id)?;
+                let m = machine(o.kind);
+                let tr = m
+                    .transition(o.state, n)
+                    .ok_or_else(|| format!("{id:?} {:?}: no #{n} from {}", o.kind, o.state))?;
+                self.guard_step(id, o, tr.to)?;
+                let changes = Self::is_change(o.kind, n);
+                self.clock += 1;
+                let clock = self.clock;
+                let o = &mut self.objects[id.0 as usize];
+                Self::enter(o, tr.to, tr.actor, clock);
+                if changes {
+                    self.changed.insert(id);
+                }
+                Ok(())
+            }
+            Event::Link { from, to, kind } => {
+                self.guard_link(from, to, kind)?;
+                self.clock += 1;
+                let tr = machine(ObjectKind::Link)
+                    .transition(NONE, 1)
+                    .ok_or("link machine has no creation #1")?;
+                let mut o = Object {
+                    kind: ObjectKind::Link,
+                    state: NONE,
+                    t: None,
+                    human_gate: false,
+                    link: Some(LinkEnds { from, to, kind }),
+                };
+                Self::enter(&mut o, tr.to, tr.actor, self.clock);
+                self.objects.push(o);
+                Ok(())
+            }
+        }
+    }
+
+    fn enter(o: &mut Object, to: &'static str, actor: Actor, clock: u64) {
+        if actor == Actor::You && machine(o.kind).is_in_use(to) {
+            o.human_gate = true;
+            if o.t.is_none() {
+                o.t = Some(clock);
+            }
+        }
+        o.state = to;
+    }
+
+    /// Transitions that change an object's content (formal-model §6):
+    /// decision superseded or deleted; fact revised or withdrawn.
+    fn is_change(kind: ObjectKind, n: u8) -> bool {
+        match kind {
+            ObjectKind::Decision => matches!(n, 6..=8),
+            ObjectKind::Fact => matches!(n, 5 | 8 | 9),
+            _ => false,
+        }
+    }
+
+    /// Extra rules beyond the machine (I4 at confirmation of an `answers` link).
+    fn guard_step(&self, id: ObjectId, o: &Object, to: &str) -> Result<(), String> {
+        // A decision becoming active must not give its question a second answer.
+        if o.kind == ObjectKind::Decision
+            && !is_active_decision(o)
+            && matches!(to, "Active" | "NeedsReview")
+        {
+            for (_, lo, l) in self.links() {
+                if l.kind == LinkKind::Answers
+                    && l.from == id
+                    && lo.state == "Confirmed"
+                    && !self.active_answers(l.to).is_empty()
+                {
+                    return Err(format!(
+                        "I4: question {:?} already has an active answer",
+                        l.to
+                    ));
+                }
+            }
+        }
+        if let Some(l) = o.link
+            && l.kind == LinkKind::Answers
+            && to == "Confirmed"
+            && self.obj(l.from).is_ok_and(is_active_decision)
+            && self.active_answers(l.to).iter().any(|d| *d != l.from)
+        {
+            return Err(format!(
+                "I4: question {:?} already has an active answer",
+                l.to
+            ));
+        }
+        Ok(())
+    }
+
+    /// Active decisions with a confirmed `answers` link to `q`.
+    fn active_answers(&self, q: ObjectId) -> BTreeSet<ObjectId> {
+        self.links()
+            .filter(|(_, o, l)| l.kind == LinkKind::Answers && l.to == q && o.state == "Confirmed")
+            .filter(|(_, _, l)| self.get(l.from).is_some_and(is_active_decision))
+            .map(|(_, _, l)| l.from)
+            .collect()
+    }
+
+    fn guard_link(&self, from: ObjectId, to: ObjectId, kind: LinkKind) -> Result<(), String> {
+        let a = self.obj(from)?;
+        let b = self.obj(to)?;
+        if a.kind == ObjectKind::Link || b.kind == ObjectKind::Link {
+            return Err("link endpoints must not be links".into());
+        }
+        if !kind.allows(a.kind, b.kind) {
+            return Err(format!("I2: {kind:?} is not {:?} → {:?}", a.kind, b.kind));
+        }
+        if from == to && kind != LinkKind::Follows {
+            return Err(format!("{kind:?}: self link"));
+        }
+        let live = |k: LinkKind| {
+            self.links()
+                .filter(move |(_, o, l)| l.kind == k && link_live(o))
+                .map(|(_, _, l)| l)
+        };
+        match kind {
+            LinkKind::SameAs | LinkKind::Answers => {
+                if live(kind).any(|l| l.from == from) {
+                    return Err(format!("I2: {kind:?} is a function; {from:?} has one"));
+                }
+            }
+            LinkKind::Supersedes => {
+                if live(kind).any(|l| l.to == to) {
+                    return Err(format!("supersedes is injective; {to:?} has a successor"));
+                }
+                if self.reaches(LinkKind::Supersedes, to, from) {
+                    return Err("supersedes would form a cycle, not a chain".into());
+                }
+            }
+            LinkKind::PartOf => {
+                if self.reaches(LinkKind::PartOf, to, from) {
+                    return Err("I2: part_of would form a cycle".into());
+                }
+            }
+            // An unconfirmed decision gets its t later, after every confirmed x.
+            LinkKind::Assumes => match (a.t, b.t) {
+                (Some(td), Some(tx)) if tx < td => {}
+                (None, Some(_)) => {}
+                _ => {
+                    return Err(format!(
+                        "I3: {from:?} may only assume objects confirmed before it"
+                    ));
+                }
+            },
+            LinkKind::Raises | LinkKind::Reverses | LinkKind::Follows => {}
+        }
+        Ok(())
+    }
+
+    /// Whether a path of live `kind` links leads from `start` to `goal`.
+    fn reaches(&self, kind: LinkKind, start: ObjectId, goal: ObjectId) -> bool {
+        let mut seen = BTreeSet::from([start]);
+        let mut todo = vec![start];
+        while let Some(x) = todo.pop() {
+            if x == goal {
+                return true;
+            }
+            for (_, o, l) in self.links() {
+                if l.kind == kind && link_live(o) && l.from == x && seen.insert(l.to) {
+                    todo.push(l.to);
+                }
+            }
+        }
+        false
+    }
+
+    // ------------------------------------------------------------ checks (R6)
+
+    /// I2: every link joins two non-link objects and matches its signature; `same_as` and `answers` are
+    /// functions; `part_of` is acyclic.
+    pub fn check_i2(&self) -> Result<(), String> {
+        let mut func: BTreeMap<(LinkKind, ObjectId), ObjectId> = BTreeMap::new();
+        for (id, o, l) in self.links() {
+            let a = self.obj(l.from)?.kind;
+            let b = self.obj(l.to)?.kind;
+            if a == ObjectKind::Link || b == ObjectKind::Link {
+                return Err(format!("link {id:?}: an endpoint is a link"));
+            }
+            if !l.kind.allows(a, b) {
+                return Err(format!("link {id:?}: {:?} is not {a:?} → {b:?}", l.kind));
+            }
+            if matches!(l.kind, LinkKind::SameAs | LinkKind::Answers)
+                && link_live(o)
+                && func.insert((l.kind, l.from), id).is_some()
+            {
+                return Err(format!("{:?} from {:?} twice", l.kind, l.from));
+            }
+            if l.kind == LinkKind::PartOf
+                && link_live(o)
+                && self.reaches(LinkKind::PartOf, l.to, l.from)
+            {
+                return Err(format!("part_of cycle through {id:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// I3: `t(x) < t(d)` for every `assumes` link (`x` confirmed; `d` confirmed
+    /// later or not yet).
+    pub fn check_i3(&self) -> Result<(), String> {
+        for (id, _, l) in self.links().filter(|(_, _, l)| l.kind == LinkKind::Assumes) {
+            let td = self.obj(l.from)?.t;
+            let tx = self.obj(l.to)?.t;
+            match (td, tx) {
+                (Some(td), Some(tx)) if tx < td => {}
+                (None, Some(_)) => {}
+                _ => return Err(format!("assumes {id:?}: t(to)={tx:?} t(from)={td:?}")),
+            }
+        }
+        Ok(())
+    }
+
+    /// I4: at most one active answer per question.
+    pub fn check_i4(&self) -> Result<(), String> {
+        for (i, o) in self.objects.iter().enumerate() {
+            if o.kind == ObjectKind::Question {
+                let n = self.active_answers(ObjectId(i as u32)).len();
+                if n > 1 {
+                    return Err(format!("question {i} has {n} active answers"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// I5: every object in an in-use state got there through a `You` event.
+    pub fn check_i5(&self) -> Result<(), String> {
+        for (i, o) in self.objects.iter().enumerate() {
+            if machine(o.kind).is_in_use(o.state) && !o.human_gate {
+                return Err(format!("{:?} {i} is {} without You", o.kind, o.state));
+            }
+        }
+        Ok(())
+    }
+
+    /// Each decision has at most one live successor, and chains have no cycles.
+    pub fn check_supersedes_injective(&self) -> Result<(), String> {
+        let mut seen = BTreeSet::new();
+        for (_, o, l) in self.links() {
+            if l.kind == LinkKind::Supersedes && link_live(o) {
+                if !seen.insert(l.to) {
+                    return Err(format!("{:?} has two successors", l.to));
+                }
+                if self.reaches(LinkKind::Supersedes, l.to, l.from) {
+                    return Err(format!("supersedes cycle through {:?}", l.from));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    /// Union of `Flag(x)` over every changed object (formal-model §6).
+    pub fn flagged(&self) -> BTreeSet<ObjectId> {
+        self.changed
+            .iter()
+            .flat_map(|&x| flag_bfs(self, x))
+            .collect()
+    }
+
+    /// Plaintext marker of an object (what the core must shred when forgotten).
+    pub fn plaintext(id: ObjectId) -> String {
+        format!("phrone-plaintext-{}", id.0)
+    }
+
+    /// Plaintext of every item forgotten so far (Wording #3, Link #5, Decision #8).
+    pub fn forgotten_plaintexts(&self) -> Vec<String> {
+        self.objects
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| matches!(o.state, "Forgotten" | "ContentGone" | "Deleted"))
+            .map(|(i, _)| Self::plaintext(ObjectId(i as u32)))
+            .collect()
+    }
+
+    // ------------------------------------------------------------ builder (tests)
+
+    fn must(&mut self, e: Event) -> ObjectId {
+        if let Err(err) = self.apply(&e) {
+            panic!("builder event {e:?} rejected: {err}");
+        }
+        ObjectId(self.objects.len() as u32 - 1)
+    }
+
+    /// A fact the owner creates directly (Fact #2, ∅ → Current).
+    pub fn add_fact(&mut self) -> ObjectId {
+        self.must(Event::Create {
+            kind: ObjectKind::Fact,
+            n: 2,
+        })
+    }
+
+    /// A decision Phrone proposes and the owner confirms (Proposed → Active).
+    pub fn add_decision(&mut self) -> ObjectId {
+        let id = self.must(Event::Create {
+            kind: ObjectKind::Decision,
+            n: 1,
+        });
+        if let Err(err) = self.apply(&Event::Step { id, n: 2 }) {
+            panic!("confirm decision: {err}");
+        }
+        id
+    }
+
+    /// A proposed link; returns the link's id.
+    pub fn link(
+        &mut self,
+        from: ObjectId,
+        to: ObjectId,
+        kind: LinkKind,
+    ) -> Result<ObjectId, String> {
+        self.apply(&Event::Link { from, to, kind })?;
+        Ok(ObjectId(self.objects.len() as u32 - 1))
+    }
+
+    /// Confirm a proposed link (Link #2).
+    pub fn confirm_link(&mut self, link: ObjectId) -> Result<(), String> {
+        if self.obj(link)?.kind != ObjectKind::Link {
+            return Err(format!("{link:?} is not a link"));
+        }
+        self.apply(&Event::Step { id: link, n: 2 })
+    }
+
+    // ------------------------------------------------------------ generator
+
+    /// Turn one raw draw into an event legal in this state.
+    /// Returns a candidate (may be illegal) and a creation that is always legal.
+    fn pick(&self, (op, a, b, c): (u32, u32, u32, u32)) -> (Option<Event>, Event) {
+        let fallback = || {
+            let kind = ObjectKind::ALL[a as usize % ObjectKind::ALL.len()];
+            let kind = if kind == ObjectKind::Link {
+                ObjectKind::Decision
+            } else {
+                kind
+            };
+            let creations: Vec<u8> = machine(kind)
+                .transitions
+                .iter()
+                .filter(|t| t.from == NONE)
+                .map(|t| t.n)
+                .collect();
+            Event::Create {
+                kind,
+                n: creations[b as usize % creations.len()],
+            }
+        };
+        let n_obj = self.objects.len() as u32;
+        let candidate = match op % 8 {
+            0 | 1 => None,
+            2..=5 if n_obj > 0 => {
+                let id = ObjectId(a % n_obj);
+                let o = &self.objects[id.0 as usize];
+                let ns: Vec<u8> = machine(o.kind)
+                    .transitions
+                    .iter()
+                    .filter(|t| t.from == o.state)
+                    .map(|t| t.n)
+                    .collect();
+                (!ns.is_empty()).then(|| Event::Step {
+                    id,
+                    n: ns[b as usize % ns.len()],
+                })
+            }
+            6 | 7 if n_obj > 0 => {
+                // Bias toward `assumes` (drives I3 and R7) and `answers` (I4).
+                let kind = match a % 4 {
+                    0 => LinkKind::Assumes,
+                    1 => LinkKind::Answers,
+                    _ => LinkKind::ALL[(a / 4) as usize % LinkKind::ALL.len()],
+                };
+                // Cheap pre-filter: endpoint kinds, and for `assumes` the time order.
+                let fits = |f: u32, t: u32| {
+                    let (x, y) = (&self.objects[f as usize], &self.objects[t as usize]);
+                    x.kind != ObjectKind::Link
+                        && y.kind != ObjectKind::Link
+                        && kind.allows(x.kind, y.kind)
+                        && (kind != LinkKind::Assumes
+                            || matches!((x.t, y.t), (Some(td), Some(tx)) if tx < td)
+                            || (x.state == "Proposed" && y.t.is_some()))
+                };
+                let froms: Vec<u32> = (0..n_obj)
+                    .filter(|&f| (0..n_obj).any(|t| fits(f, t)))
+                    .collect();
+                if froms.is_empty() {
+                    None
+                } else {
+                    let f = froms[b as usize % froms.len()];
+                    let tos: Vec<u32> = (0..n_obj).filter(|&t| fits(f, t)).collect();
+                    Some(Event::Link {
+                        from: ObjectId(f),
+                        to: ObjectId(tos[c as usize % tos.len()]),
+                        kind,
+                    })
+                }
+            }
+            _ => None,
+        };
+        (candidate, fallback())
+    }
+}
+
+/// Build a legal sequence from raw draws.
+fn build(raw: Vec<(u32, u32, u32, u32)>) -> Vec<Event> {
+    let mut s = ModelState::default();
+    let mut out = Vec::with_capacity(raw.len());
+    for r in raw {
+        // `apply` changes nothing on error, so no clone is needed to test a candidate.
+        let (candidate, fallback) = s.pick(r);
+        for e in candidate.into_iter().chain([fallback]) {
+            if s.apply(&e).is_ok() {
+                out.push(e);
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Random but valid event sequences of length `0..=max_len` (R4, R5).
+pub fn events(max_len: usize) -> impl Strategy<Value = Vec<Event>> {
+    proptest::collection::vec(any::<(u32, u32, u32, u32)>(), 0..=max_len).prop_map(build)
+}
+
+/// Flag(x) by brute-force fixed point over confirmed `assumes` links
+/// (formal-model §6), then restricted to active decisions.
+pub fn flag_oracle(s: &ModelState, x: ObjectId) -> BTreeSet<ObjectId> {
+    // Independent of the helpers flag_bfs uses: read the objects directly.
+    let confirmed: Vec<LinkEnds> = s
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::Link && o.state == "Confirmed")
+        .filter_map(|o| o.link)
+        .filter(|l| l.kind == LinkKind::Assumes)
+        .collect();
+    let mut reach: BTreeSet<ObjectId> = BTreeSet::new();
+    loop {
+        let before = reach.len();
+        for l in &confirmed {
+            if l.to == x || reach.contains(&l.to) {
+                reach.insert(l.from);
+            }
+        }
+        if reach.len() == before {
+            break;
+        }
+    }
+    // D_active: a decision still in force (Active, or Active and under review).
+    reach
+        .into_iter()
+        .filter(|d| {
+            s.objects.get(d.0 as usize).is_some_and(|o| {
+                o.kind == ObjectKind::Decision && (o.state == "Active" || o.state == "NeedsReview")
+            })
+        })
+        .collect()
+}
+
+/// Flag(x) by breadth-first search backwards from `x`.
+pub fn flag_bfs(s: &ModelState, x: ObjectId) -> BTreeSet<ObjectId> {
+    let mut back: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
+    for (_, o, l) in s.links() {
+        if l.kind == LinkKind::Assumes && o.state == "Confirmed" {
+            back.entry(l.to).or_default().push(l.from);
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut queue = std::collections::VecDeque::from([x]);
+    while let Some(y) = queue.pop_front() {
+        for &d in back.get(&y).map(Vec::as_slice).unwrap_or(&[]) {
+            if seen.insert(d) {
+                queue.push_back(d);
+            }
+        }
+    }
+    seen.into_iter()
+        .filter(|d| s.get(*d).is_some_and(is_active_decision))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config, RngSeed, TestRunner};
+
+    /// Regression (random seed 88271548796485, R6 I4): a proposed decision
+    /// with a confirmed `answers` link must not become a second active answer.
+    #[test]
+    fn confirming_a_second_answer_is_refused() {
+        let mut s = ModelState::default();
+        let q = s.must(Event::Create {
+            kind: ObjectKind::Question,
+            n: 1,
+        });
+        s.apply(&Event::Step { id: q, n: 2 }).expect("open q");
+        let d1 = s.add_decision();
+        let l1 = s.link(d1, q, LinkKind::Answers).expect("d1 answers q");
+        s.confirm_link(l1).expect("confirm");
+        let d2 = s.must(Event::Create {
+            kind: ObjectKind::Decision,
+            n: 1,
+        });
+        let l2 = s.link(d2, q, LinkKind::Answers).expect("d2 answers q");
+        s.confirm_link(l2).expect("d2 not active yet");
+        let before = s.clone();
+        assert!(s.apply(&Event::Step { id: d2, n: 2 }).is_err());
+        assert_eq!(
+            s.objects[d2.0 as usize].state,
+            before.objects[d2.0 as usize].state
+        );
+        s.check_i4().expect("I4 holds");
+        // Superseding d1 frees the question; then d2 can be confirmed.
+        s.apply(&Event::Step { id: d1, n: 7 })
+            .expect("supersede d1");
+        s.apply(&Event::Step { id: d2, n: 2 }).expect("confirm d2");
+        s.check_i4().expect("I4 holds");
+    }
+
+    /// The generator must reach the states R6/R7 are about, or those
+    /// properties pass vacuously.
+    #[test]
+    fn generator_reaches_deep_states() {
+        let mut runner = TestRunner::new(Config {
+            rng_seed: RngSeed::Fixed(7),
+            ..Config::default()
+        });
+        let strat = events(256);
+        let (mut confirmed_assumes, mut flagged, mut answered, mut steps) = (0, 0, 0, 0);
+        for _ in 0..64 {
+            let evs = strat.new_tree(&mut runner).expect("tree").current();
+            let mut s = ModelState::default();
+            for e in &evs {
+                s.apply(e).expect("valid");
+                steps += usize::from(matches!(e, Event::Step { .. }));
+            }
+            confirmed_assumes += s
+                .links()
+                .filter(|(_, o, l)| l.kind == LinkKind::Assumes && o.state == "Confirmed")
+                .count();
+            flagged += s.flagged().len();
+            answered += s
+                .objects()
+                .iter()
+                .filter(|q| s.active_answers(**q).len() == 1)
+                .count();
+        }
+        eprintln!(
+            "steps {steps} assumes {confirmed_assumes} flagged {flagged} answered {answered}"
+        );
+        assert!(steps > 1000, "steps {steps}");
+        assert!(
+            confirmed_assumes > 20,
+            "confirmed assumes {confirmed_assumes}"
+        );
+        assert!(flagged > 5, "flagged {flagged}");
+        assert!(answered > 5, "answered questions {answered}");
+    }
+}
+
+/// Direct tests of the model's guards and checks (mutation testing, review).
+#[cfg(test)]
+mod model_tests {
+    use super::*;
+    use ObjectKind::{Decision as D, Fact as F, Question as Q, Wording as W};
+
+    fn create(s: &mut ModelState, kind: ObjectKind, n: u8) -> ObjectId {
+        s.must(Event::Create { kind, n })
+    }
+    fn step(s: &mut ModelState, id: ObjectId, n: u8) -> Result<(), String> {
+        s.apply(&Event::Step { id, n })
+    }
+    fn open_question(s: &mut ModelState) -> ObjectId {
+        let q = create(s, Q, 1);
+        step(s, q, 2).expect("open");
+        q
+    }
+    fn t(s: &ModelState, id: ObjectId) -> Option<u64> {
+        s.get(id).and_then(|o| o.t)
+    }
+    /// Push an object as-is, bypassing every guard (to show checks fail).
+    fn raw(
+        s: &mut ModelState,
+        kind: ObjectKind,
+        state: &'static str,
+        t: Option<u64>,
+        link: Option<LinkEnds>,
+    ) -> ObjectId {
+        s.objects.push(Object {
+            kind,
+            state,
+            t,
+            human_gate: true,
+            link,
+        });
+        ObjectId(s.objects.len() as u32 - 1)
+    }
+    fn raw_link(s: &mut ModelState, from: ObjectId, to: ObjectId, kind: LinkKind) -> ObjectId {
+        raw(
+            s,
+            ObjectKind::Link,
+            "Confirmed",
+            Some(1000),
+            Some(LinkEnds { from, to, kind }),
+        )
+    }
+
+    // ---- signature table (formal-model §4), written out independently
+
+    #[test]
+    fn signature_table_is_exact() {
+        let kinds = [D, Q, W, F, ObjectKind::Principle];
+        let want = |k: LinkKind, a: ObjectKind, b: ObjectKind| match k {
+            LinkKind::SameAs => (a, b) == (W, Q),
+            LinkKind::PartOf => (a, b) == (Q, Q),
+            LinkKind::Answers => (a, b) == (D, Q),
+            LinkKind::Raises => (a, b) == (D, Q) || (a, b) == (F, Q),
+            LinkKind::Assumes => (a, b) == (D, D) || (a, b) == (D, F),
+            LinkKind::Supersedes | LinkKind::Reverses => (a, b) == (D, D),
+            LinkKind::Follows => true,
+        };
+        for k in LinkKind::ALL {
+            for a in kinds {
+                for b in kinds {
+                    assert_eq!(k.allows(a, b), want(k, a, b), "{k:?} {a:?}→{b:?}");
+                }
+            }
+        }
+    }
+
+    // ---- clock and confirmation time
+
+    #[test]
+    fn every_event_advances_the_clock() {
+        let mut s = ModelState::default();
+        let f1 = s.add_fact();
+        let f2 = s.add_fact();
+        assert!(t(&s, f1) < t(&s, f2), "Create advances the clock");
+        let d = create(&mut s, D, 1);
+        let f3 = s.add_fact();
+        step(&mut s, d, 2).expect("confirm d after f3");
+        assert!(t(&s, f3) < t(&s, d), "Step advances the clock");
+        s.link(d, f3, LinkKind::Assumes)
+            .expect("f3 confirmed before d");
+        let f4 = s.add_fact();
+        assert!(
+            t(&s, d) < t(&s, f4),
+            "a Link event never moves the clock back"
+        );
+    }
+
+    #[test]
+    fn rejection_by_you_sets_no_confirmation_time() {
+        let mut s = ModelState::default();
+        let d = create(&mut s, D, 1);
+        step(&mut s, d, 3).expect("reject");
+        assert_eq!(t(&s, d), None);
+        assert!(!s.get(d).expect("d").human_gate);
+        let d2 = s.add_decision();
+        assert!(s.link(d2, d, LinkKind::Assumes).is_err(), "never confirmed");
+    }
+
+    // ---- guard_link
+
+    #[test]
+    fn link_endpoints_cannot_be_links() {
+        let mut s = ModelState::default();
+        let d = s.add_decision();
+        let d2 = s.add_decision();
+        let l = s.link(d, d2, LinkKind::Follows).expect("follows");
+        assert!(s.link(d, l, LinkKind::Follows).is_err());
+        assert!(s.link(l, d, LinkKind::Follows).is_err());
+    }
+
+    #[test]
+    fn self_links_only_for_follows() {
+        let mut s = ModelState::default();
+        let d = s.add_decision();
+        assert!(s.link(d, d, LinkKind::Reverses).is_err());
+        assert!(s.link(d, d, LinkKind::Supersedes).is_err());
+        s.link(d, d, LinkKind::Follows).expect("follows any → any");
+    }
+
+    #[test]
+    fn answers_is_a_function_but_rejected_links_do_not_count() {
+        let mut s = ModelState::default();
+        let (q1, q2) = (open_question(&mut s), open_question(&mut s));
+        let d = s.add_decision();
+        s.link(d, q1, LinkKind::Raises)
+            .expect("raises does not block answers");
+        let l = s.link(d, q1, LinkKind::Answers).expect("first answer");
+        assert!(
+            s.link(d, q2, LinkKind::Answers).is_err(),
+            "second live answers"
+        );
+        step(&mut s, l, 3).expect("reject l");
+        s.link(d, q2, LinkKind::Answers)
+            .expect("rejected link freed d");
+        let w = create(&mut s, W, 1);
+        s.link(w, q1, LinkKind::SameAs).expect("same_as");
+        assert!(
+            s.link(w, q2, LinkKind::SameAs).is_err(),
+            "same_as is a function"
+        );
+    }
+
+    #[test]
+    fn part_of_cycles_are_refused() {
+        let mut s = ModelState::default();
+        let q: Vec<_> = (0..4).map(|_| open_question(&mut s)).collect();
+        s.link(q[0], q[1], LinkKind::PartOf).expect("0→1");
+        s.link(q[1], q[2], LinkKind::PartOf).expect("1→2");
+        assert!(
+            s.link(q[2], q[0], LinkKind::PartOf).is_err(),
+            "2→0 closes a cycle"
+        );
+        s.link(q[0], q[3], LinkKind::PartOf).expect("0→3");
+        s.link(q[3], q[2], LinkKind::PartOf)
+            .expect("3→2 is a diamond, not a cycle");
+        let r = s.link(q[2], q[3], LinkKind::PartOf);
+        assert!(r.is_err(), "2→3 closes 3→2");
+    }
+
+    #[test]
+    fn rejected_part_of_does_not_block() {
+        let mut s = ModelState::default();
+        let (a, b) = (open_question(&mut s), open_question(&mut s));
+        let l = s.link(a, b, LinkKind::PartOf).expect("a→b");
+        step(&mut s, l, 3).expect("reject");
+        s.link(b, a, LinkKind::PartOf)
+            .expect("rejected edge is gone");
+        s.check_i2().expect("I2");
+    }
+
+    /// Review finding 1: `supersedes` must form disjoint chains, not cycles.
+    #[test]
+    fn supersedes_cycles_are_refused() {
+        let mut s = ModelState::default();
+        let (d1, d2, d3) = (s.add_decision(), s.add_decision(), s.add_decision());
+        s.link(d2, d1, LinkKind::Supersedes)
+            .expect("d2 supersedes d1");
+        assert!(s.link(d1, d2, LinkKind::Supersedes).is_err(), "2-cycle");
+        s.link(d3, d2, LinkKind::Supersedes)
+            .expect("d3 supersedes d2");
+        assert!(s.link(d1, d3, LinkKind::Supersedes).is_err(), "3-cycle");
+        assert!(
+            s.link(d3, d1, LinkKind::Supersedes).is_err(),
+            "d1 has a successor"
+        );
+    }
+
+    /// Review finding 5: a proposed decision may carry `assumes` links to
+    /// objects already confirmed; I3 then holds when it is confirmed.
+    #[test]
+    fn proposed_decision_may_assume_confirmed_objects() {
+        let mut s = ModelState::default();
+        let f = s.add_fact();
+        let d = create(&mut s, D, 1);
+        let l = s
+            .link(d, f, LinkKind::Assumes)
+            .expect("proposed d assumes f");
+        s.confirm_link(l).expect("confirm link");
+        s.check_i3().expect("I3 while d is proposed");
+        step(&mut s, d, 2).expect("confirm d");
+        s.check_i3().expect("I3 after confirmation");
+        let g = create(&mut s, F, 1);
+        assert!(
+            s.link(d, g, LinkKind::Assumes).is_err(),
+            "g is not confirmed"
+        );
+        let d2 = create(&mut s, D, 1);
+        assert!(
+            s.link(d2, g, LinkKind::Assumes).is_err(),
+            "neither is confirmed"
+        );
+    }
+
+    // ---- I4 guards
+
+    #[test]
+    fn second_active_answer_via_link_confirmation_is_refused() {
+        let mut s = ModelState::default();
+        let q = open_question(&mut s);
+        let (d1, d2) = (s.add_decision(), s.add_decision());
+        let l1 = s.link(d1, q, LinkKind::Answers).expect("d1");
+        s.confirm_link(l1).expect("confirm d1's answer");
+        let r = s.link(d2, q, LinkKind::Raises).expect("raises");
+        s.confirm_link(r).expect("raises is not an answer");
+        let l2 = s.link(d2, q, LinkKind::Answers).expect("proposed is fine");
+        assert!(s.confirm_link(l2).is_err(), "second active answer");
+        s.check_i4().expect("I4");
+    }
+
+    #[test]
+    fn decision_returning_from_review_keeps_its_own_answer() {
+        let mut s = ModelState::default();
+        let q = open_question(&mut s);
+        let d = s.add_decision();
+        let l = s.link(d, q, LinkKind::Answers).expect("answers");
+        s.confirm_link(l).expect("confirm");
+        step(&mut s, d, 4).expect("needs review");
+        step(&mut s, d, 5).expect("back to active: its own answer is not a second one");
+        let d2 = create(&mut s, D, 1);
+        let other = open_question(&mut s);
+        let l2 = s.link(d2, other, LinkKind::Answers).expect("answers other");
+        s.confirm_link(l2).expect("confirm");
+        step(&mut s, d2, 2).expect("d2 answers a different question");
+        let d3 = create(&mut s, D, 1);
+        s.link(d3, q, LinkKind::Answers)
+            .expect("proposed answer, not confirmed");
+        step(&mut s, d3, 2).expect("an unconfirmed answers link does not count");
+        s.check_i4().expect("I4");
+    }
+
+    // ---- checks fail on bad states built without the guards
+
+    #[test]
+    fn check_i2_detects_bad_links() {
+        let mut s = ModelState::default();
+        let (d, f) = (s.add_decision(), s.add_fact());
+        let q = open_question(&mut s);
+        s.check_i2().expect("clean");
+        let mut bad = s.clone();
+        raw_link(&mut bad, f, d, LinkKind::Assumes);
+        assert!(bad.check_i2().is_err(), "signature");
+        let mut bad = s.clone();
+        raw_link(&mut bad, d, q, LinkKind::Answers);
+        raw_link(&mut bad, d, q, LinkKind::Answers);
+        assert!(bad.check_i2().is_err(), "answers twice");
+        let mut bad = s.clone();
+        let q2 = open_question(&mut bad);
+        raw_link(&mut bad, q, q2, LinkKind::PartOf);
+        raw_link(&mut bad, q2, q, LinkKind::PartOf);
+        assert!(bad.check_i2().is_err(), "part_of cycle");
+        // Review finding 6: a link whose endpoint is a link.
+        let mut bad = s.clone();
+        let l = raw_link(&mut bad, d, d, LinkKind::Follows);
+        raw_link(&mut bad, l, d, LinkKind::Follows);
+        assert!(bad.check_i2().is_err(), "endpoint is a link");
+        // Rejected duplicates do not count.
+        let mut ok = s.clone();
+        raw_link(&mut ok, d, q, LinkKind::Answers);
+        raw(
+            &mut ok,
+            ObjectKind::Link,
+            "Rejected",
+            None,
+            Some(LinkEnds {
+                from: d,
+                to: q,
+                kind: LinkKind::Answers,
+            }),
+        );
+        ok.check_i2().expect("rejected duplicate is fine");
+    }
+
+    #[test]
+    fn check_i3_detects_time_order_breaks() {
+        let mut s = ModelState::default();
+        let d = s.add_decision();
+        let f = s.add_fact();
+        let mut bad = s.clone();
+        raw_link(&mut bad, d, f, LinkKind::Assumes);
+        assert!(bad.check_i3().is_err(), "f confirmed after d");
+        let mut bad = s.clone();
+        let g = create(&mut bad, F, 1);
+        raw_link(&mut bad, d, g, LinkKind::Assumes);
+        assert!(bad.check_i3().is_err(), "g never confirmed");
+        let mut bad = s.clone();
+        let tie = raw(&mut bad, F, "Current", t(&s, d), None);
+        raw_link(&mut bad, d, tie, LinkKind::Assumes);
+        assert!(bad.check_i3().is_err(), "equal times");
+    }
+
+    #[test]
+    fn check_i4_detects_two_active_answers() {
+        let mut s = ModelState::default();
+        let q = open_question(&mut s);
+        let (d1, d2) = (s.add_decision(), s.add_decision());
+        raw_link(&mut s, d1, q, LinkKind::Answers);
+        s.check_i4().expect("one");
+        raw_link(&mut s, d2, q, LinkKind::Answers);
+        assert!(s.check_i4().is_err());
+    }
+
+    #[test]
+    fn check_i5_detects_in_use_without_you() {
+        let mut s = ModelState::default();
+        s.add_decision();
+        s.check_i5().expect("clean");
+        let id = raw(&mut s, D, "Active", Some(9), None);
+        s.objects[id.0 as usize].human_gate = false;
+        assert!(s.check_i5().is_err());
+    }
+
+    #[test]
+    fn check_supersedes_detects_two_successors_and_cycles() {
+        let mut s = ModelState::default();
+        let (d1, d2, d3) = (s.add_decision(), s.add_decision(), s.add_decision());
+        let mut bad = s.clone();
+        raw_link(&mut bad, d2, d1, LinkKind::Supersedes);
+        bad.check_supersedes_injective().expect("one successor");
+        raw_link(&mut bad, d3, d1, LinkKind::Supersedes);
+        assert!(bad.check_supersedes_injective().is_err(), "two successors");
+        let mut bad = s.clone();
+        raw_link(&mut bad, d2, d1, LinkKind::Supersedes);
+        raw_link(&mut bad, d1, d2, LinkKind::Supersedes);
+        assert!(
+            bad.check_supersedes_injective().is_err(),
+            "cycle (review finding 1)"
+        );
+    }
+
+    // ---- flagged() and forgetting
+
+    #[test]
+    fn flagged_follows_changes_only() {
+        let mut s = ModelState::default();
+        let f = s.add_fact();
+        let d1 = s.add_decision();
+        let l = s.link(d1, f, LinkKind::Assumes).expect("assumes");
+        s.confirm_link(l).expect("confirm");
+        let d2 = s.add_decision();
+        let l = s.link(d2, d1, LinkKind::Assumes).expect("assumes");
+        s.confirm_link(l).expect("confirm");
+        assert!(s.flagged().is_empty(), "confirmations are not changes");
+        let mut sup = s.clone();
+        step(&mut sup, d1, 7).expect("supersede d1");
+        assert_eq!(sup.flagged(), BTreeSet::from([d2]));
+        step(&mut s, f, 5).expect("revise f");
+        assert_eq!(s.flagged(), BTreeSet::from([d1, d2]));
+    }
+
+    #[test]
+    fn forgotten_plaintexts_lists_exactly_the_forgotten() {
+        let mut s = ModelState::default();
+        let w1 = create(&mut s, W, 1);
+        let _w2 = create(&mut s, W, 1);
+        assert!(s.forgotten_plaintexts().is_empty());
+        step(&mut s, w1, 3).expect("forget");
+        assert_eq!(s.forgotten_plaintexts(), vec![ModelState::plaintext(w1)]);
+        assert_eq!(ModelState::plaintext(ObjectId(3)), "phrone-plaintext-3");
+    }
+}

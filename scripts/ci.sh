@@ -45,7 +45,15 @@ need() {
 
 gate_fmt()    { need cargo && need cargo-fmt && cargo fmt --all --check; }
 gate_clippy() { need cargo && need cargo-clippy && cargo clippy --workspace --all-targets --all-features -- -D warnings; }
-gate_test()   { need cargo && cargo test --workspace --all-features -- --show-output; }
+gate_test()   {
+  need cargo && cargo test --workspace --all-features -- --show-output || return 1
+  # specs/T4 R9: property tests again with a random seed. The seed is printed
+  # (proptest seed: PHRONE_PROPTEST_SEED=...) so a failure can be replayed.
+  if [ -f tests/properties/generator.rs ]; then
+    echo "property tests, random seed:"
+    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator -- --show-output
+  fi
+}
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
 gate_guard()  { sh scripts/guard-tests.sh; }
 gate_harness() {

@@ -11,3 +11,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# specs/T4 R10: property-test strategies are public API of this (unpublished)
+# harness crate, so proptest is a normal dependency. MIT OR Apache-2.0.
+# Default features off: no fork/timeout/tempfile machinery.
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
+
+[[test]]
+name = "lifecycle"
+path = "../tests/properties/lifecycle.rs"
+
+[[test]]
+name = "generator"
+path = "../tests/properties/generator.rs"
+
+[[test]]
+name = "invariants"
+path = "../tests/properties/invariants.rs"

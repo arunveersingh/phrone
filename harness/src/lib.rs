@@ -2,3 +2,11 @@
 #![forbid(unsafe_code)]
 
 pub mod scenario;
+
+/// Reference lifecycle machines (specs/T4). The source lives under
+/// `tests/models/` (harness §1) so the test guard protects it.
+#[path = "../../tests/models/mod.rs"]
+pub mod models;
+
+pub mod r#gen;
+pub mod sut;
