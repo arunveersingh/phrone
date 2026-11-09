@@ -29,14 +29,6 @@ items:
   depends:
   - T6
   status: ready
-- id: T4b
-  wp: WP-T
-  title: 'Apply owner answers Y4 to the lifecycle models (decision #7 from NeedsReview; owner-written principle starts Active; Fact OldValue is history, not a state)'
-  spec: specs/T4/design.md (Owner answers Y4); PLAN-visualization-for-human.html lifecycle section
-  depends:
-  - T4
-  status: ready
-  note: 'Y4 answered 2026-11-09: 1) keep #6 and #7, add NeedsReview→Superseded for #7; 2) owner-written principle starts Active (owner can still retire it, #8); 3) OldValue is a history record; 4) deleting a decision is a change, Fact Current→Unused is not.'
 - id: T8b
   wp: WP-T
   title: 'Protect the latency budgets and the locks: bench/**, harness/src/bench.rs, scripts/guard-protected.sh and scripts/guard-tests.sh become protected paths (guard gate + edit hook)'
@@ -74,6 +66,7 @@ items:
   depends:
   - C3
   - T4b
+  note: 'From T4b review: Fact #6 (Current→Unused) must only happen when no active decision assumes the fact (page §16); the model does not enforce it, the core must.'
   status: ready
 - id: D1
   wp: WP2
@@ -192,6 +185,10 @@ done:
   title: Threat model docs/security/threat-model.md (same-user agent, forget = hash over ciphertext)
   commit: caeac33
   when: 2026-11-09 15:50
+- id: T4b
+  title: Apply owner answers Y4 to the lifecycle models
+  commit: 5843d1e
+  when: 2026-11-09 22:05
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -240,9 +237,11 @@ log:
 - 2026-11-09 20:40 owner: claude-mem spool reuse okay for D2, re-evaluated together at spec time; no RoBrain reuse
 - 2026-11-09 20:55 T6 started (spec)
 - 2026-11-09 21:10 T6 to needs_you (Y10): golden-set inputs are the owner's private conversations; safety copy in git-ignored .private/eval-inputs/ (hashes match the frozen answer keys)
+- 2026-11-09 21:15 T4b started (spec)
+- '2026-11-09 22:05 T4b merged 5843d1e: 8 tests failed first then passed; review found 0 bugs, page Fact labels fixed, #7-from-review regression test added; mutants 30 (0 missed); C4 note on Fact #6'
 health:
-  tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
+  tests: 1 core + 186 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
   mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 15:50
+  last_run: 2026-11-09 22:05
