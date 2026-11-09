@@ -24,6 +24,10 @@ needs_you:
   ask: 'T6 converts golden sets G1–G3 (from Exp 2, 2b, Q1) into evals/golden/ and writes the starting thresholds (harness §5) into evals/thresholds.toml. Both paths are owner-protected. Options: (A) approve: commits will carry the trailer "Test-change-approved-by: owner" and you review the converted labels before merge; (B) you convert the labels yourself; T6 then builds only the runner and cassette replay. Note: the T3 approval file (Y1b) is not reused for this.'
   blocks:
   - T6
+- id: Y6
+  title: 'Simulator chaos: what must happen on a full disk or a corrupt spool entry?'
+  ask: 'Harness §4 says "zero lost turns", but a full disk or a corrupted spool entry can lose a turn. Pick: (A) the hook keeps the turn in memory/another location and retries, so nothing is lost; (B) the loss is allowed but must be counted and shown to you (never silent); (C) other. T7 builds the chaos hooks now; their checks stay pending until you decide. Not blocking.'
+  blocks: []
 items:
 - id: T6
   wp: WP-T
@@ -32,13 +36,6 @@ items:
   depends:
   - T1
   status: needs_you
-- id: T7
-  wp: WP-T
-  title: L3 multi-host simulator skeleton (fake hosts, chaos hooks)
-  spec: spec/test-harness-v0.md §4
-  depends:
-  - T1
-  status: ready
 - id: T8
   wp: WP-T
   title: 'Bench harness: recall p95, hook p99 budgets'
@@ -192,6 +189,10 @@ done:
   title: 'Coverage map: every invariant and lifecycle transition has ≥ 1 test (script)'
   commit: e83380d
   when: 2026-11-09 14:20
+- id: T7
+  title: L3 multi-host simulator skeleton (fake hosts, chaos hooks)
+  commit: b05bb95
+  when: 2026-11-09 15:05
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -215,9 +216,13 @@ log:
 - '2026-11-09 14:20 T5 review: 7 parser findings (tag window, ignore detection, comments, fail-closed universe, §11 rows, UTF-8) fixed test-first; non-target .rs files noted as follow-up'
 - 2026-11-09 14:20 T5 merged e83380d; coverage 53/57, 4 pending (I1 I6 I8 I9), new CI gate coverage
 - 2026-11-09 14:22 T6 to needs_you (Y5): writes protected evals/golden and thresholds
+- 2026-11-09 14:25 T7 started
+- '2026-11-09 15:05 T7 review: 4 confirmed (conflict counting, host-distinct answers, time overflow, duplicate hosts) fixed test-first; Y6 asked (disk full / corrupt spool)'
+- '2026-11-09 15:05 T7 mutants: sim.rs 96 → 3 explained survivors'
+- 2026-11-09 15:05 T7 merged b05bb95; 37 sim tests pass, 7 pending (D1, D2, Y6)
 health:
-  tests: 1 core + 96 harness (6 pending properties) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
+  tests: 1 core + 133 harness (13 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
   coverage: 53/57 covered, 4 pending
-  mutants_caught: harness gen.rs 188/198 (10 explained), models all, core 2/2
+  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 14:20
+  last_run: 2026-11-09 15:05
