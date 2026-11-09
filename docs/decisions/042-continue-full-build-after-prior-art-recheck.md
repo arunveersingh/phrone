@@ -17,7 +17,9 @@
 ## Consequences
 - **C1 is ready again.**
 - **Risk accepted by the owner:** a longer time before anything is usable, while RoBrain keeps shipping. The thin-prototype alternative stays documented in the research note.
-- **Not adopted, and still open for the owner:**
-  - borrowing claude-mem's spool mechanics (with attribution) in the D2 spec;
-  - importers from claude-mem, projectmem and RoBrain;
+- **Follow-up, same day:**
+  - **claude-mem's spool may be reused for D2** (Apache-2.0, with attribution), but only after re-evaluating it together with the owner at D2's spec step.
+  - **Nothing is reused from RoBrain.**
+- **Not adopted, still open:**
+  - importers from claude-mem and projectmem;
   - moving E1 / C4 earlier.

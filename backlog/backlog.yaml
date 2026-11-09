@@ -85,6 +85,7 @@ items:
   depends:
   - D1
   status: ready
+  note: 'Owner (2026-11-09, decision 042): claude-mem spool reuse is allowed in principle (Apache-2.0; design and/or code with attribution and NOTICE). Before using it, stop at the spec step and re-evaluate it together with the owner (what is reused, licence, fit with decision 040 and threat T14). No reuse from RoBrain.'
 - id: D3
   wp: WP2
   title: Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15
@@ -232,6 +233,7 @@ log:
 - 2026-11-09 19:10 Q5 answered: C plus recovery key, reapply on restore, honest limits (decision 041); C2 ready
 - 2026-11-09 19:30 C1 on hold: owner asked for a prior-art recheck before building the core (claude-mem, projectmem, RoBrain, DecisionNode, Lode)
 - 2026-11-09 20:30 prior-art recheck done; owner: continue the original plan (decision 042); C1 ready
+- 2026-11-09 20:40 owner: claude-mem spool reuse okay for D2, re-evaluated together at spec time; no RoBrain reuse
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
