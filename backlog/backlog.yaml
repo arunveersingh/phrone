@@ -20,14 +20,6 @@ needs_you:
   blocks:
   - C4
 items:
-- id: T5
-  wp: WP-T
-  title: 'Coverage map: every invariant and lifecycle transition has ≥ 1 test (script)'
-  spec: spec/test-harness-v0.md §8.5
-  depends:
-  - T3
-  - T4
-  status: ready
 - id: T6
   wp: WP-T
   title: L4 eval runner + golden sets G1–G3 converted + cassette record/replay
@@ -191,6 +183,10 @@ done:
   title: 'L1 property-test scaffold: event generator, invariant checks I1–I9 (failing), lifecycle reference models'
   commit: 6fcd9bb
   when: 2026-11-09 13:40
+- id: T5
+  title: 'Coverage map: every invariant and lifecycle transition has ≥ 1 test (script)'
+  commit: e83380d
+  when: 2026-11-09 14:20
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -210,8 +206,12 @@ log:
 - '2026-11-09 13:40 T4 review: supersedes cycles, I2 link endpoints, proposed-decision assumes, generator clone, oracle independence fixed test-first; is_change reading + 3 table questions noted in specs/T4/design.md for owner'
 - '2026-11-09 13:40 T4 mutants: gen.rs 43 → 10 survivors, all explained as equivalent or generator-distribution; models 0'
 - 2026-11-09 13:40 T4 merged 6fcd9bb; 28 property tests pass, 6 pending (C1–C4, L1)
+- 2026-11-09 13:50 T5 started
+- '2026-11-09 14:20 T5 review: 7 parser findings (tag window, ignore detection, comments, fail-closed universe, §11 rows, UTF-8) fixed test-first; non-target .rs files noted as follow-up'
+- 2026-11-09 14:20 T5 merged e83380d; coverage 53/57, 4 pending (I1 I6 I8 I9), new CI gate coverage
 health:
-  tests: 1 core + 95 harness (6 pending properties) + 22 scenarios pending + 9 ci + 38 guard
+  tests: 1 core + 96 harness (6 pending properties) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
+  coverage: 53/57 covered, 4 pending
   mutants_caught: harness gen.rs 188/198 (10 explained), models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 13:40
+  last_run: 2026-11-09 14:20
