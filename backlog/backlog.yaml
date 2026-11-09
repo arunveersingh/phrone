@@ -47,7 +47,8 @@ items:
   depends:
   - T4
   - S0
-  status: ready
+  status: needs_you
+  note: 'On hold (owner, 2026-11-09): prior-art recheck first (docs/research/2026-11-09-prior-art-recheck.md). The core (C1, D1, D2) may change if existing projects can be reused.'
 - id: C2
   wp: WP1
   title: Per-decision keys + forget (hash over ciphertext); I6; S11
@@ -230,6 +231,7 @@ log:
 - 2026-11-09 18:30 Y4 answered (all 4 as recommended) → T4b; Y7 answered A → T8b; C2 to needs_you until Q5, Q7, Q12 are answered
 - 2026-11-09 18:50 Y6 answered (decision 040); T8b also protects the guard scripts; Q7 + Q12 answered (decision 039); C2 waits only for Q5
 - 2026-11-09 19:10 Q5 answered: C plus recovery key, reapply on restore, honest limits (decision 041); C2 ready
+- 2026-11-09 19:30 C1 on hold: owner asked for a prior-art recheck before building the core (claude-mem, projectmem, RoBrain, DecisionNode, Lode)
 health:
   tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
