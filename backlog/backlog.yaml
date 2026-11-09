@@ -28,6 +28,10 @@ needs_you:
   title: 'Simulator chaos: what must happen on a full disk or a corrupt spool entry?'
   ask: 'Harness §4 says "zero lost turns", but a full disk or a corrupted spool entry can lose a turn. Pick: (A) the hook keeps the turn in memory/another location and retries, so nothing is lost; (B) the loss is allowed but must be counted and shown to you (never silent); (C) other. T7 builds the chaos hooks now; their checks stay pending until you decide. Not blocking.'
   blocks: []
+- id: Y7
+  title: 'Protect the latency budgets? (bench/** and BUDGETS in harness/src/bench.rs)'
+  ask: 'The budgets (recall p95 ≤ 150 ms, hook p99 ≤ 50 ms, decision 037) are owner pass bars like evals/thresholds.toml, but bench/** and harness/src/bench.rs are not protected paths: one commit could raise a limit and its test together without your trailer. (A) Add bench/** and harness/src/bench.rs to the protected paths (guard + hook; I would change scripts/guard-tests.sh, the hook needs you); (B) leave as is, review catches it. Not blocking.'
+  blocks: []
 items:
 - id: T6
   wp: WP-T
@@ -36,13 +40,6 @@ items:
   depends:
   - T1
   status: needs_you
-- id: T8
-  wp: WP-T
-  title: 'Bench harness: recall p95, hook p99 budgets'
-  spec: spec/test-harness-v0.md §1 bench/
-  depends:
-  - T1
-  status: ready
 - id: T9
   wp: WP-T
   title: L5 simulated-owner skeleton
@@ -193,6 +190,10 @@ done:
   title: L3 multi-host simulator skeleton (fake hosts, chaos hooks)
   commit: b05bb95
   when: 2026-11-09 15:05
+- id: T8
+  title: 'Bench harness: recall p95, hook p99 budgets'
+  commit: 4e90112
+  when: 2026-11-09 15:25
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -220,9 +221,12 @@ log:
 - '2026-11-09 15:05 T7 review: 4 confirmed (conflict counting, host-distinct answers, time overflow, duplicate hosts) fixed test-first; Y6 asked (disk full / corrupt spool)'
 - '2026-11-09 15:05 T7 mutants: sim.rs 96 → 3 explained survivors'
 - 2026-11-09 15:05 T7 merged b05bb95; 37 sim tests pass, 7 pending (D1, D2, Y6)
+- 2026-11-09 15:08 T8 started
+- '2026-11-09 15:25 T8 review: report rounding, bad-percentile error, 32-bit overflow fixed test-first; Y7 asked (protect budgets)'
+- 2026-11-09 15:25 T8 merged 4e90112; 44 bench tests + 3 pending (K1, D2); mutants 26/26 viable caught
 health:
-  tests: 1 core + 133 harness (13 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
+  tests: 1 core + 180 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map
   coverage: 53/57 covered, 4 pending
-  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, models all, core 2/2
+  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core 2/2
   clippy: clean
-  last_run: 2026-11-09 15:05
+  last_run: 2026-11-09 15:25
