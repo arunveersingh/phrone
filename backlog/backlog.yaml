@@ -1,5 +1,16 @@
-now: null
+now:
+  id: C2d
+  title: 'Keyed fingerprints: HMAC-SHA-256 per principal'
+  step: spec
+  round: 1
+  since: '2026-11-10 21:55'
+  tests: '-'
 needs_you:
+- id: Y15
+  title: 'T6: how should the eval runner match extracted items to golden labels?'
+  ask: 'In Exp 2, 2b and Q1 the matching of extracted decisions/questions to the answer key was done by hand. The runner must do it automatically, and the rule decides what the thresholds (precision >= 0.95, recall >= 0.85, origin accuracy, merge precision) actually measure. (A, recommended) deterministic: each golden item lists the turn and the verbatim evidence quote(s); an extracted item matches when it cites the same turn and its quote overlaps a golden quote (normalised text, at least N words); unmatched or doubly matched items are listed for you to review, never silently scored. Reproducible and free, and the experiment outputs already carry evidence quotes, so re-scoring them should reproduce the reported numbers as the first acceptance test. (B) an LLM judge decides each match, recorded in a cassette: handles paraphrase, but costs money on re-record and is itself a model to trust. (C) A, plus B only for items A leaves unmatched.'
+  blocks:
+  - T6
 - id: Y14
   title: 'C3 needs event kinds for the lifecycle steps (permanent format): owner chose A (named kind per step); draft table in specs/C3/event-kinds-draft.md awaits your review'
   ask: 'The record spec event kinds (decision_point.opened/resolved, question.recorded, link.proposed/confirmed/rejected, fact.recorded/revised/withdrawn, decision.excluded/retracted/forgotten) predate decision 028 and the lifecycle tables, so most numbered transitions have no event: proposing/confirming/rejecting a candidate decision, capturing/linking/forgetting a wording, confirming/merging/rejecting a question, a fact going unused, re-confirming after review, and others. C3 replays events into these lifecycles, so it must define them, and the names become permanent on disk. (A, recommended) one named kind per transition, e.g. decision.proposed / decision.confirmed / decision.rejected / decision.reconfirmed / decision.superseded / decision.reversed, wording.captured / wording.linked, question.proposed / question.opened / question.merged / question.rejected, fact.proposed / fact.added / fact.confirmed / fact.revised / fact.unused / fact.reused / fact.withdrawn, link.proposed / link.confirmed / link.rejected (kept), with a table in the record spec mapping each kind to its lifecycle transition and every body carrying object_id and transition number so replay checks it against the machine; existing kinds stay where they already fit. (B) one generic kind object.transitioned {object_kind, object_id, transition} plus snapshot events for creation: smallest vocabulary, but less readable in the raw log. I would draft the table for A and show it to you before C3 tests are written.'
@@ -20,7 +31,7 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: ready
+  status: needs_you
   note: 'Owner Y5 A + Y10 (2026-11-10): keep the input conversations private. Commit only labels in evals/golden, each referencing its input by sha256; inputs and recorded LLM responses (cassettes) stay in .private/ (git-ignored); the full eval runs on the owner machine only; public CI later gets a synthetic set. evals/** is protected: ask the owner for .phrone-dev/owner-approval before writing it.'
 - id: T9
   wp: WP-T
@@ -50,7 +61,7 @@ items:
   spec: decision 039 §5
   depends:
   - C2
-  status: ready
+  status: in_progress
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -265,6 +276,9 @@ log:
 - '2026-11-10 19:10 idle: nothing ready (T6 waits Y10, C2 waits Y13, C3 waits Y14; the rest depend on them)'
 - '2026-11-10 19:20 owner answers: Y13 robust snapshot test, Y14 A (named kind per step), Y10 keep inputs private'
 - '2026-11-10 20:20 C2 merged b44bb39 with owner trailer; coverage 56/57 (only I9 pending); T6 ready; Y14 draft table in specs/C3/event-kinds-draft.md for review'
+- 2026-11-10 21:40 T6 started (spec)
+- '2026-11-10 21:55 T6 to needs_you (Y15): matching rule for scoring extractions against golden labels is not decided'
+- 2026-11-10 21:55 C2d started (spec)
 health:
   tests: 156 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
