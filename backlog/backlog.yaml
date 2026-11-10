@@ -1,4 +1,10 @@
-now: null
+now:
+  id: T6
+  title: 'L4 eval runner + G1'
+  step: spec
+  round: 1
+  since: '2026-11-11 09:10'
+  tests: '-'
 needs_you:
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
@@ -11,12 +17,26 @@ needs_you:
 items:
 - id: T6
   wp: WP-T
-  title: L4 eval runner + golden sets G1–G3 converted + cassette record/replay
-  spec: spec/test-harness-v0.md §5
+  title: 'L4 eval runner: golden format, scoring by evidence quote (044), thresholds, cassette replay, G1 (Exp 2); acceptance = re-scoring Exp 2 reproduces 20/20'
+  spec: spec/test-harness-v0.md §5; decision 044
   depends:
   - T1
+  status: in_progress
+  note: 'Split by owner 2026-11-11 (T6/T6b/T6c). Inputs stay private in .private/ (Y10); labels in evals/golden reference them by sha256. evals/golden and evals/thresholds.toml are protected: ask the owner for .phrone-dev/owner-approval before writing them, and have the owner review the labels before merge.'
+- id: T6b
+  wp: WP-T
+  title: 'Golden set G2 (Exp 2b, unlabelled transcript; assistant-only items marked)'
+  spec: spec/test-harness-v0.md §5; decision 044
+  depends:
+  - T6
   status: ready
-  note: 'Owner Y5 A + Y10 (2026-11-10): keep the input conversations private. Commit only labels in evals/golden, each referencing its input by sha256; inputs and recorded LLM responses (cassettes) stay in .private/ (git-ignored); the full eval runs on the owner machine only; public CI later gets a synthetic set. evals/** is protected: ask the owner for .phrone-dev/owner-approval before writing it.'
+- id: T6c
+  wp: WP-T
+  title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
+  spec: spec/test-harness-v0.md §5; decision 044
+  depends:
+  - T6
+  status: ready
 - id: T9
   wp: WP-T
   title: L5 simulated-owner skeleton
@@ -252,6 +272,7 @@ log:
 - '2026-11-10 19:10 C3 to needs_you (Y14): no event kinds for most lifecycle transitions (permanent format)'
 - '2026-11-10 19:10 idle: nothing ready (T6 waits Y10, C2 waits Y13, C3 waits Y14; the rest depend on them)'
 - '2026-11-11 09:00 owner accepted the recommendations: Y14 -> decision 043, Y15 -> 044, Y16 -> 045; T6, C2c, C3 ready'
+- '2026-11-11 09:10 owner split T6 into T6 (runner + G1), T6b (G2), T6c (G3); T6 started (spec)'
 - '2026-11-10 19:20 owner answers: Y13 robust snapshot test, Y14 A (named kind per step), Y10 keep inputs private'
 - '2026-11-10 20:20 C2 merged b44bb39 with owner trailer; coverage 56/57 (only I9 pending); T6 ready; Y14 draft table in specs/C3/event-kinds-draft.md for review'
 - 2026-11-10 21:40 T6 started (spec)
