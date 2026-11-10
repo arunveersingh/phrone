@@ -1,20 +1,5 @@
 now: null
 needs_you:
-- id: Y16
-  title: 'C2c (key backup + recovery key): three choices you will see and live with'
-  ask: '(1) Recovery key format: (A, recommended) 24 words from a standard word list (BIP-39 style, 256 bits, easy to write down and read back); (B) 52 characters in groups of 4 (base32, 256 bits). (2) Backup location: (A, recommended) you pick a folder once (USB drive or a synced folder such as iCloud Drive); Phrone writes one encrypted file there and updates it on every new key and every forget; (B) Phrone only exports when you ask. (3) Restore: (A, recommended) you point Phrone at the backup file and type the recovery key; it restores the keys, then reapplies the forget list before showing anything (decision 041). Phrone will show the recovery key once at setup and ask you to confirm two words/groups back.'
-  blocks:
-  - C2c
-- id: Y15
-  title: 'T6: how should the eval runner match extracted items to golden labels?'
-  ask: 'In Exp 2, 2b and Q1 the matching of extracted decisions/questions to the answer key was done by hand. The runner must do it automatically, and the rule decides what the thresholds (precision >= 0.95, recall >= 0.85, origin accuracy, merge precision) actually measure. (A, recommended) deterministic: each golden item lists the turn and the verbatim evidence quote(s); an extracted item matches when it cites the same turn and its quote overlaps a golden quote (normalised text, at least N words); unmatched or doubly matched items are listed for you to review, never silently scored. Reproducible and free, and the experiment outputs already carry evidence quotes, so re-scoring them should reproduce the reported numbers as the first acceptance test. (B) an LLM judge decides each match, recorded in a cassette: handles paraphrase, but costs money on re-record and is itself a model to trust. (C) A, plus B only for items A leaves unmatched.'
-  blocks:
-  - T6
-- id: Y14
-  title: 'C3 needs event kinds for the lifecycle steps (permanent format): owner chose A (named kind per step); draft table in specs/C3/event-kinds-draft.md awaits your review'
-  ask: 'The record spec event kinds (decision_point.opened/resolved, question.recorded, link.proposed/confirmed/rejected, fact.recorded/revised/withdrawn, decision.excluded/retracted/forgotten) predate decision 028 and the lifecycle tables, so most numbered transitions have no event: proposing/confirming/rejecting a candidate decision, capturing/linking/forgetting a wording, confirming/merging/rejecting a question, a fact going unused, re-confirming after review, and others. C3 replays events into these lifecycles, so it must define them, and the names become permanent on disk. (A, recommended) one named kind per transition, e.g. decision.proposed / decision.confirmed / decision.rejected / decision.reconfirmed / decision.superseded / decision.reversed, wording.captured / wording.linked, question.proposed / question.opened / question.merged / question.rejected, fact.proposed / fact.added / fact.confirmed / fact.revised / fact.unused / fact.reused / fact.withdrawn, link.proposed / link.confirmed / link.rejected (kept), with a table in the record spec mapping each kind to its lifecycle transition and every body carrying object_id and transition number so replay checks it against the machine; existing kinds stay where they already fit. (B) one generic kind object.transitioned {object_kind, object_id, transition} plus snapshot events for creation: smallest vocabulary, but less readable in the raw log. I would draft the table for A and show it to you before C3 tests are written.'
-  blocks:
-  - C3
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -30,7 +15,7 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: needs_you
+  status: ready
   note: 'Owner Y5 A + Y10 (2026-11-10): keep the input conversations private. Commit only labels in evals/golden, each referencing its input by sha256; inputs and recorded LLM responses (cassettes) stay in .private/ (git-ignored); the full eval runs on the owner machine only; public CI later gets a synthetic set. evals/** is protected: ask the owner for .phrone-dev/owner-approval before writing it.'
 - id: T9
   wp: WP-T
@@ -45,14 +30,14 @@ items:
   spec: decision 041 §1-4, §6
   depends:
   - C2b
-  status: needs_you
+  status: ready
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
   spec: spec/decision-record-v0.md §5.7; decisions 030, 031
   depends:
   - C1
-  status: needs_you
+  status: ready
 - id: C4
   wp: WP1
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
@@ -266,6 +251,7 @@ log:
 - '2026-11-10 19:00 C2 ready on wp/C2: tests first, review F1-F7 fixed test-first, mutants 13 explained; merge waits for the snapshot-test choice and trailer (Y13)'
 - '2026-11-10 19:10 C3 to needs_you (Y14): no event kinds for most lifecycle transitions (permanent format)'
 - '2026-11-10 19:10 idle: nothing ready (T6 waits Y10, C2 waits Y13, C3 waits Y14; the rest depend on them)'
+- '2026-11-11 09:00 owner accepted the recommendations: Y14 -> decision 043, Y15 -> 044, Y16 -> 045; T6, C2c, C3 ready'
 - '2026-11-10 19:20 owner answers: Y13 robust snapshot test, Y14 A (named kind per step), Y10 keep inputs private'
 - '2026-11-10 20:20 C2 merged b44bb39 with owner trailer; coverage 56/57 (only I9 pending); T6 ready; Y14 draft table in specs/C3/event-kinds-draft.md for review'
 - 2026-11-10 21:40 T6 started (spec)
