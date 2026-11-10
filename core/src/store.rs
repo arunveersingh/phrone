@@ -5,7 +5,8 @@
 //! JSON `null` for the first event. `verify` recomputes everything from the
 //! stored bytes and trusts no cached column.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -13,12 +14,15 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::jcs::canonical;
+use crate::keys::{KeyError, KeyRing, KeyStatus, open_sealed};
+use crate::{hex, unhex};
 
 /// Version of the SQLite layout, kept in `meta.schema_version`.
 pub const SCHEMA_VERSION: i64 = 1;
 const STATEMENT_TYPE: &str = "https://in-toto.io/Statement/v1";
 const PREDICATE_TYPE: &str = "https://reasonfrom.com/decision-record/v0";
 const RECORD_SCHEMA_VERSION: &str = "0.1.0";
+const FORGOTTEN_KIND: &str = "content.forgotten";
 
 const SCHEMA_SQL: &str = "
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -141,6 +145,12 @@ pub struct Store {
     conn: Connection,
     clock: Box<dyn Clock>,
     ids: Box<dyn IdSource>,
+    /// Content keys (C2); `None` for a store without content.
+    keys: Option<KeyRing>,
+    /// Subjects whose forget event is in the log but whose key could not be
+    /// destroyed yet (review F3): treated as forgotten until reconciled.
+    pending_forget: BTreeSet<String>,
+    path: PathBuf,
 }
 
 impl Store {
@@ -190,11 +200,245 @@ impl Store {
             )?;
         }
         tx.commit()?;
-        Ok(Store { conn, clock, ids })
+        Ok(Store {
+            conn,
+            clock,
+            ids,
+            keys: None,
+            pending_forget: BTreeSet::new(),
+            // Review F6: fixed at open, so a later chdir cannot redirect scans.
+            path: if path.as_os_str() == ":memory:" {
+                path.to_path_buf()
+            } else {
+                std::path::absolute(path).map_err(|e| StoreError::Invalid(format!("path: {e}")))?
+            },
+        })
+    }
+
+    /// Open with a key ring for content (specs/C2). Finishes any forget that
+    /// a crash interrupted between its event and the key destruction (R4).
+    pub fn open_with_keys(
+        path: &Path,
+        clock: Box<dyn Clock>,
+        ids: Box<dyn IdSource>,
+        keys: KeyRing,
+    ) -> Result<Store, StoreError> {
+        let mut store = Store::open_with(path, clock, ids)?;
+        let mut keys = keys;
+        for (_, bytes) in store.stored()? {
+            let v: Value = serde_json::from_slice(&bytes)
+                .map_err(|e| StoreError::Invalid(format!("stored bytes are not JSON: {e}")))?;
+            let predicate = &v["predicate"];
+            if predicate["header"]["kind"] != FORGOTTEN_KIND {
+                continue;
+            }
+            let (Some(subject), Some(key_id)) = (
+                predicate["body"]["subject"].as_str(),
+                predicate["body"]["key_id"].as_str(),
+            ) else {
+                continue;
+            };
+            // Review F1: act only on a forget of the subject's own live key,
+            // or record the tombstone of a subject that never had a key.
+            match keys.live_key_id(subject).map_err(key_err)? {
+                Some(live) if live == key_id => {
+                    keys.destroy(subject).map_err(key_err)?;
+                }
+                // No live key: tombstone (a no-op if a destroyed row exists).
+                None => {
+                    keys.tombstone(subject, key_id).map_err(key_err)?;
+                }
+                _ => {}
+            }
+        }
+        store.keys = Some(keys);
+        Ok(store)
     }
 
     /// Append one event, atomically.
     pub fn append(&mut self, ev: NewEvent) -> Result<Appended, StoreError> {
+        reject_reserved(&ev)?;
+        self.append_inner(ev, Value::Null)
+    }
+
+    /// Append an event whose content is encrypted under `subject`'s key
+    /// (specs/C2 R2). The plaintext is never stored.
+    pub fn append_content(
+        &mut self,
+        ev: NewEvent,
+        subject: &str,
+        content: &Value,
+    ) -> Result<Appended, StoreError> {
+        if !ev.body.is_object() {
+            return Err(StoreError::Invalid("body must be a JSON object".into()));
+        }
+        reject_reserved(&ev)?;
+        check_safe_integers(content, "content")?;
+        if self.pending_forget.contains(subject) {
+            return Err(StoreError::Invalid(format!("{subject} was forgotten")));
+        }
+        let keys = self.keys.as_mut().ok_or_else(no_keys)?;
+        let (key_id, key) = match keys.key_for(subject) {
+            Ok(k) => k,
+            Err(KeyError::Destroyed(_)) => {
+                return Err(StoreError::Invalid(format!("{subject} was forgotten")));
+            }
+            Err(e) => return Err(key_err(e)),
+        };
+        let (nonce, ct) = keys
+            .seal(
+                &key,
+                content_aad(&key_id, subject).as_bytes(),
+                &canonical(content),
+            )
+            .map_err(key_err)?;
+        let mut ev = ev;
+        if let Some(body) = ev.body.as_object_mut() {
+            body.insert(
+                "content".into(),
+                json!({"key_id": key_id, "nonce": hex(&nonce), "ct": hex(&ct)}),
+            );
+        }
+        self.append_inner(ev, Value::String(key_id))
+    }
+
+    /// The decrypted content of event `seq`; `None` without content or when
+    /// its subject was forgotten (specs/C2 R3).
+    pub fn content(&self, seq: u64) -> Result<Option<Value>, StoreError> {
+        let keys = self.keys.as_ref().ok_or_else(no_keys)?;
+        let seq_i =
+            i64::try_from(seq).map_err(|_| StoreError::Invalid(format!("no event {seq}")))?;
+        // Review F4: read one row, not the whole log.
+        let bytes: Vec<u8> = self
+            .conn
+            .query_row(
+                "SELECT bytes FROM events WHERE seq = ?1",
+                params![seq_i],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or_else(|| StoreError::Invalid(format!("no event {seq}")))?;
+        let v: Value = serde_json::from_slice(&bytes)
+            .map_err(|e| StoreError::Invalid(format!("stored bytes are not JSON: {e}")))?;
+        let c = &v["predicate"]["body"]["content"];
+        let Some(key_id) = c["key_id"].as_str() else {
+            return Ok(None);
+        };
+        // Review F7: the content key must be the one the header declares.
+        if v["predicate"]["header"]["payload_key_id"].as_str() != Some(key_id) {
+            return Err(StoreError::Invalid(format!(
+                "event {seq}: content key_id differs from header.payload_key_id"
+            )));
+        }
+        // Review F5: unknown key ids are an error, not "forgotten".
+        let (subject, key) = match keys.status(key_id).map_err(key_err)? {
+            KeyStatus::Live(subject, key) => (subject, key),
+            KeyStatus::Destroyed => return Ok(None),
+            KeyStatus::Unknown => {
+                return Err(StoreError::Invalid(format!(
+                    "event {seq}: unknown key {key_id} (wrong or missing keys.db?)"
+                )));
+            }
+        };
+        if self.pending_forget.contains(&subject) {
+            return Ok(None);
+        }
+        let field = |name: &str| {
+            c[name]
+                .as_str()
+                .and_then(unhex)
+                .ok_or_else(|| StoreError::Invalid(format!("event {seq}: bad content.{name}")))
+        };
+        let plain = open_sealed(
+            &key,
+            &field("nonce")?,
+            content_aad(key_id, &subject).as_bytes(),
+            &field("ct")?,
+        )
+        .map_err(|e| StoreError::Invalid(format!("event {seq}: {e:?}")))?;
+        serde_json::from_slice(&plain)
+            .map(Some)
+            .map_err(|e| StoreError::Invalid(format!("event {seq}: content is not JSON: {e}")))
+    }
+
+    /// Forget `subject`: append `content.forgotten`, then destroy its key
+    /// (specs/C2 R4). `None` if there is nothing (left) to forget.
+    pub fn forget(&mut self, subject: &str, ev: NewEvent) -> Result<Option<Appended>, StoreError> {
+        let keys = self.keys.as_mut().ok_or_else(no_keys)?;
+        if self.pending_forget.contains(subject) {
+            // Retry the destruction a failure left behind (review F3).
+            keys.destroy(subject).map_err(key_err)?;
+            self.pending_forget.remove(subject);
+            return Ok(None);
+        }
+        if keys.is_forgotten(subject).map_err(key_err)? {
+            return Ok(None);
+        }
+        // Review F2: a subject without a key gets a tombstone key id, so the
+        // forget sticks and later content is refused.
+        let live = keys.live_key_id(subject).map_err(key_err)?;
+        let key_id = match &live {
+            Some(k) => k.clone(),
+            None => keys.new_key_id(),
+        };
+        let mut ev = ev;
+        ev.kind = FORGOTTEN_KIND.into();
+        if !ev.body.is_object() {
+            ev.body = json!({});
+        }
+        if let Some(body) = ev.body.as_object_mut() {
+            body.insert("subject".into(), json!(subject));
+            body.insert("key_id".into(), json!(key_id));
+        }
+        let appended = self.append_inner(ev, Value::Null)?;
+        let keys = self.keys.as_mut().ok_or_else(no_keys)?;
+        let done = match live {
+            Some(_) => keys.destroy(subject).map(|_| ()),
+            None => keys.tombstone(subject, &key_id),
+        };
+        if let Err(e) = done {
+            self.pending_forget.insert(subject.to_string());
+            return Err(key_err(e));
+        }
+        Ok(Some(appended))
+    }
+
+    /// Whether `needle` occurs in the raw bytes of the store's files
+    /// (event db and key ring, with journal and WAL files) (specs/C2 R5).
+    pub fn plaintext_in_files(&self, needle: &str) -> Result<bool, StoreError> {
+        let mut bases = vec![self.path.clone()];
+        if let Some(k) = &self.keys {
+            bases.push(k.path().to_path_buf());
+        }
+        for base in bases {
+            if base.as_os_str() == ":memory:" {
+                continue;
+            }
+            for suffix in ["", "-journal", "-wal"] {
+                let mut p = base.clone().into_os_string();
+                p.push(suffix);
+                // Review F6: only a missing file may be skipped.
+                match std::fs::read(&p) {
+                    Ok(b) if contains(&b, needle.as_bytes()) => return Ok(true),
+                    Ok(_) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => {
+                        return Err(StoreError::Invalid(format!(
+                            "cannot scan {}: {e}",
+                            std::path::Path::new(&p).display()
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn append_inner(
+        &mut self,
+        ev: NewEvent,
+        payload_key_id: Value,
+    ) -> Result<Appended, StoreError> {
         if !ev.body.is_object() {
             return Err(StoreError::Invalid("body must be a JSON object".into()));
         }
@@ -231,6 +475,7 @@ impl Store {
                 "prev": prev,
                 "actor": ev.actor,
                 "provenance": ev.provenance,
+                "payload_key_id": payload_key_id,
             },
             "body": ev.body,
         });
@@ -377,22 +622,38 @@ fn check_safe_integers(v: &Value, at: &str) -> Result<(), StoreError> {
     }
 }
 
+/// `content.forgotten` is written only by `forget` (review F1).
+fn reject_reserved(ev: &NewEvent) -> Result<(), StoreError> {
+    if ev.kind == FORGOTTEN_KIND {
+        return Err(StoreError::Invalid(format!(
+            "{FORGOTTEN_KIND} is reserved: use Store::forget"
+        )));
+    }
+    Ok(())
+}
+
+fn no_keys() -> StoreError {
+    StoreError::Invalid("no key ring: open the store with open_with_keys".into())
+}
+
+fn key_err(e: KeyError) -> StoreError {
+    StoreError::Invalid(format!("key ring: {e:?}"))
+}
+
+fn content_aad(key_id: &str, subject: &str) -> String {
+    format!("phrone-content|{key_id}|{subject}")
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && hay.windows(needle.len()).any(|w| w == needle)
+}
+
 fn seq_u64(s: i64) -> Result<u64, StoreError> {
     u64::try_from(s).map_err(|_| StoreError::Invalid(format!("negative seq {s}")))
 }
 
 fn sha256(b: &[u8]) -> [u8; 32] {
     Sha256::digest(b).into()
-}
-
-fn hex(b: &[u8]) -> String {
-    const D: &[u8; 16] = b"0123456789abcdef";
-    let mut s = String::with_capacity(b.len() * 2);
-    for x in b {
-        s.push(char::from(D[usize::from(x >> 4)]));
-        s.push(char::from(D[usize::from(x & 0xf)]));
-    }
-    s
 }
 
 /// `YYYY-MM-DDTHH:MM:SS.mmmZ` for a Unix time (civil-from-days, H. Hinnant).

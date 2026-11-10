@@ -895,18 +895,36 @@ EOF
 
 case_real_repo() {
     CASE_N=$((CASE_N + 1))
-    name="real repository -> exit 0, pending visible (R5, R8, R11, R12)"
+    name="real repository -> exit 0, covered never regresses, pending honest (R5, R8, R11, R12)"
     run_map "$REPO_ROOT"
+    # Covered never regresses: this list only grows.
+    missing_cov=""
+    for id in I1 I2 I6 I7 I8; do
+        has_line "^COVERED $id [0-9]+ test\\(s\\)\$" || missing_cov="$missing_cov $id"
+    done
+    # Pending is honest: PENDING lines are well-formed and match the summary.
+    pending_lines=$(count_lines '^PENDING ')
+    pending_ok=$(count_lines '^PENDING [^ ]+ [0-9]+ test\(s\)$')
+    summary_pending=$(tail -n 1 "$OUT" | sed -nE 's/^coverage: [0-9]+\/[0-9]+ covered, ([0-9]+) pending, .*$/\1/p')
+    # Every invariant appears exactly once as COVERED or PENDING.
+    bad_inv=""
+    for id in $(grep -E '^(COVERED|PENDING|UNCOVERED) I[0-9]+ ' "$OUT" | awk '{print $2}' | sort -u); do
+        [ "$(count_lines "^(COVERED|PENDING) $id ")" -eq 1 ] || bad_inv="$bad_inv $id"
+    done
     if [ "$RC" -ne 0 ]; then
         not_ok "$name" "expected exit 0 on the real repository"
     elif has_line '^(UNCOVERED|ERROR) '; then
         not_ok "$name" "unexpected UNCOVERED or ERROR line"
     elif ! has_line '^COVERED I2 [0-9]+ test\(s\)$' || ! has_line '^COVERED I7 [0-9]+ test\(s\)$'; then
         not_ok "$name" "expected I2 and I7 COVERED (generator properties)"
-    elif ! has_line '^PENDING I6 [0-9]+ test\(s\)$' || ! has_line '^PENDING I9 [0-9]+ test\(s\)$'; then
-        not_ok "$name" "expected I6 and I9 PENDING (only ignored tests today; I1 is covered since C1)"
-    elif ! has_line '^COVERED I1 [0-9]+ test\(s\)$' || ! has_line '^COVERED I8 [0-9]+ test\(s\)$'; then
-        not_ok "$name" "expected I1 and I8 COVERED (C1 event store)"
+    elif [ -n "$missing_cov" ]; then
+        not_ok "$name" "covered must never regress; not COVERED:$missing_cov"
+    elif [ "$pending_lines" -ne "$pending_ok" ]; then
+        not_ok "$name" "malformed PENDING line (expected 'PENDING <id> <n> test(s)')"
+    elif [ -z "$summary_pending" ] || [ "$pending_lines" -ne "$summary_pending" ]; then
+        not_ok "$name" "PENDING lines ($pending_lines) must equal the summary's pending count (${summary_pending:-none})"
+    elif [ -n "$bad_inv" ]; then
+        not_ok "$name" "each invariant must appear exactly once as COVERED or PENDING:$bad_inv"
     elif ! has_line '^COVERED Decision#6 [0-9]+ test\(s\)$' || ! has_line '^COVERED Link#1 [0-9]+ test\(s\)$' \
         || ! has_line '^COVERED ReviewFlag#2 [0-9]+ test\(s\)$'; then
         not_ok "$name" "expected lifecycle transitions COVERED"

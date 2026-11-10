@@ -170,3 +170,179 @@ pub fn proptest_config(default_cases: u32) -> ProptestConfig {
         ..ProptestConfig::default()
     }
 }
+
+// ---------------------------------------------------------------------------
+// C2 helpers (specs/C2): key ring, keyed store, raw file scans.
+// ---------------------------------------------------------------------------
+
+/// A fixed test master key filled with `b`.
+pub fn master(b: u8) -> Box<phrone_core::keys::testing::FixedMasterKey> {
+    Box::new(phrone_core::keys::testing::FixedMasterKey([b; 32]))
+}
+
+/// `keys.db` next to the event db (separate file, decision 041).
+pub fn keys_path(db: &Path) -> PathBuf {
+    db.with_file_name("keys.db")
+}
+
+/// Open the key ring at `path` with master key `[b; 32]`.
+pub fn keyring(path: &Path, b: u8) -> phrone_core::keys::KeyRing {
+    phrone_core::keys::KeyRing::open(path, master(b)).expect("KeyRing::open")
+}
+
+/// A store with keys (master `[7; 32]`), the fixed clock and ids
+/// `evt_<prefix>1`, ... Use a fresh prefix on every reopen that appends.
+pub fn keyed_store(db: &Path, prefix: &str) -> Store {
+    let keys = keyring(&keys_path(db), 7);
+    Store::open_with_keys(db, fixed_clock(), seq_ids(prefix, 1), keys).expect("open_with_keys")
+}
+
+/// Whether `needle` occurs as a contiguous byte run in `hay`.
+pub fn contains_bytes(hay: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// Raw bytes of `path` and its `-journal` / `-wal` side files, where present.
+pub fn file_and_sidecars(path: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    for suffix in ["", "-journal", "-wal"] {
+        let mut name = path.as_os_str().to_os_string();
+        name.push(suffix);
+        let p = PathBuf::from(name);
+        if let Ok(b) = std::fs::read(&p) {
+            out.push((p, b));
+        }
+    }
+    out
+}
+
+/// The first file (of `path` and its side files) holding `needle`, if any.
+pub fn file_holding(path: &Path, needle: &[u8]) -> Option<PathBuf> {
+    file_and_sidecars(path)
+        .into_iter()
+        .find(|(_, b)| contains_bytes(b, needle))
+        .map(|(p, _)| p)
+}
+
+/// The `wrapped` column of `subject` in a `keys.db`, read through rusqlite.
+pub fn wrapped_of(keys_db: &Path, subject: &str) -> Vec<u8> {
+    raw(keys_db)
+        .query_row(
+            "SELECT wrapped FROM keys WHERE subject = ?1",
+            [subject],
+            |r| r.get::<_, Vec<u8>>(0),
+        )
+        .expect("wrapped")
+}
+
+/// A lowercase hex string of `bytes` bytes.
+pub fn is_lower_hex(s: &str, bytes: usize) -> bool {
+    s.len() == bytes * 2
+        && s.bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+// ---------------------------------------------------------------------------
+// C2 review helpers (F1–F7).
+// ---------------------------------------------------------------------------
+
+/// An event db at `<dir>/project.db` and a key ring at `<dir>/keys/keys.db`,
+/// in its own directory so it can be made read-only on its own.
+pub fn split_paths(dir: &Path) -> (PathBuf, PathBuf) {
+    let kdir = dir.join("keys");
+    std::fs::create_dir_all(&kdir).expect("keys dir");
+    (dir.join("project.db"), kdir.join("keys.db"))
+}
+
+/// A keyed store on explicit db and keys paths (master `[7; 32]`).
+pub fn keyed_store_at(db: &Path, keys: &Path, prefix: &str) -> Store {
+    Store::open_with_keys(db, fixed_clock(), seq_ids(prefix, 1), keyring(keys, 7))
+        .expect("open_with_keys")
+}
+
+fn set_mode(p: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).expect("set_permissions");
+}
+
+/// Makes `keys.db` and its directory read-only; restores them on drop (also
+/// on panic, so the temp dir can be cleaned up).
+pub struct ReadOnlyKeys {
+    file: PathBuf,
+    dir: PathBuf,
+    restored: bool,
+}
+
+impl ReadOnlyKeys {
+    pub fn new(keys_db: &Path) -> Self {
+        let dir = keys_db.parent().expect("parent").to_path_buf();
+        set_mode(keys_db, 0o444);
+        set_mode(&dir, 0o555);
+        ReadOnlyKeys {
+            file: keys_db.to_path_buf(),
+            dir,
+            restored: false,
+        }
+    }
+    pub fn restore(&mut self) {
+        if !self.restored {
+            set_mode(&self.dir, 0o755);
+            set_mode(&self.file, 0o644);
+            self.restored = true;
+        }
+    }
+}
+
+impl Drop for ReadOnlyKeys {
+    fn drop(&mut self) {
+        self.restore();
+    }
+}
+
+/// Sets a file's mode to 000; restores 0644 on drop.
+pub struct Unreadable(PathBuf);
+
+impl Unreadable {
+    pub fn new(p: &Path) -> Self {
+        set_mode(p, 0o000);
+        Unreadable(p.to_path_buf())
+    }
+}
+
+impl Drop for Unreadable {
+    fn drop(&mut self) {
+        set_mode(&self.0, 0o644);
+    }
+}
+
+/// Append a crafted, chain-valid statement straight into `events` (bypassing
+/// `Store::append`): a copy of the last statement with a new event id, the
+/// given kind and body, `payload_key_id: null`, `prev` linked and the digest
+/// and hash recomputed. Inserts are not blocked by the append-only triggers.
+pub fn insert_crafted(conn: &rusqlite::Connection, event_id: &str, kind: &str, body: Value) -> i64 {
+    let (last_seq, last_bytes): (i64, Vec<u8>) = conn
+        .query_row(
+            "SELECT seq, bytes FROM events ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .expect("last row");
+    let mut st: Value = serde_json::from_slice(&last_bytes).expect("json");
+    let h = &mut st["predicate"]["header"];
+    h["event_id"] = Value::String(event_id.to_string());
+    h["kind"] = Value::String(kind.to_string());
+    h["prev"] = Value::String(hex(&sha256(&last_bytes)));
+    h["payload_key_id"] = Value::Null;
+    st["predicate"]["body"] = body;
+    st["subject"][0]["name"] = Value::String(event_id.to_string());
+    let digest = hex(&sha256(&phrone_core::jcs::canonical(&st["predicate"])));
+    st["subject"][0]["digest"]["sha256"] = Value::String(digest);
+    let bytes = phrone_core::jcs::canonical(&st);
+    let seq = last_seq + 1;
+    conn.execute(
+        "INSERT INTO events (seq, event_id, bytes, hash) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![seq, event_id, bytes, sha256(&bytes).to_vec()],
+    )
+    .expect("insert crafted");
+    seq
+}

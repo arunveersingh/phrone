@@ -1,4 +1,5 @@
-//! T4 R8: invariant checks against the real core. I1 and I8 run since C1;
+//! T4 R8: invariant checks against the real core. I1 and I8 run since C1,
+//! I6 since C2;
 //! the rest are `#[ignore = "pending(<WP>)"]` until their WP lands, so they
 //! are listed by `cargo test -- --ignored --list` and visible in the summary
 //! (harness §8.4).
@@ -86,7 +87,6 @@ fn i8_replay_is_deterministic() {
 
 // covers: I6
 #[test]
-#[ignore = "pending(C2 forget)"]
 fn i6_forgotten_means_gone() {
     run("C2", |evs| {
         let mut sut = sut_or_fail("C2");

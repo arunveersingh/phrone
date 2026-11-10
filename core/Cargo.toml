@@ -17,6 +17,9 @@ serde_json = "1"
 serde_jcs = "0.2"
 sha2 = "0.11"
 uuid = { version = "1", features = ["v7"] }
+# specs/C2 "New dependencies".
+chacha20poly1305 = "0.10"
+getrandom = "0.3"
 
 # specs/C1: test-only dependencies (tests written before the implementation).
 # Licences checked against deny.toml: serde_json, sha2, tempfile, proptest are
