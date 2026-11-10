@@ -94,18 +94,25 @@ fn r1_is_forgotten_false_before_destroy() {
 // R1: wrong master / tampered wrap fails, never yields a wrong key.
 // ---------------------------------------------------------------------------
 
+/// A wrong master never yields a key. Since C2b R3 (and review F1) it is
+/// rejected at open, even for a ring created before C2b (no `check` row,
+/// simulated by deleting it): the open tries to unwrap an existing key first.
 #[test]
 fn r1_wrong_master_fails_to_unwrap() {
     let (_d, p) = kdir();
-    let (id, _k) = keyring(&p, 1).key_for("a").expect("a");
-    let mut kr = keyring(&p, 2);
-    let by_id = kr.key_by_id(&id);
-    assert!(by_id.is_err(), "wrong master: key_by_id gave {by_id:?}");
-    let for_subject = kr.key_for("a");
+    let (id, k) = keyring(&p, 1).key_for("a").expect("a");
+    // Simulate a ring created before C2b: no `check` row.
+    raw(&p)
+        .execute("DELETE FROM meta WHERE key = 'check'", [])
+        .expect("delete check row");
+    let wrong = KeyRing::open(&p, master(2));
     assert!(
-        for_subject.is_err(),
-        "wrong master: key_for gave {for_subject:?}"
+        matches!(wrong, Err(KeyError::WrongMaster)),
+        "wrong master must be rejected at open"
     );
+    drop(wrong);
+    let kr = keyring(&p, 1);
+    assert_eq!(kr.key_by_id(&id).expect("key_by_id"), Some(k));
 }
 
 #[test]

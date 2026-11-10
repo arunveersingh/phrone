@@ -30,9 +30,10 @@ impl RandomSource for OsRandom {
     }
 }
 
-/// Test-only master keys and random sources.
+/// Test-only master keys and random sources (feature `testing`; C2b R4).
+#[cfg(feature = "testing")]
 pub mod testing {
-    use super::{KeyError, MasterKey, RandomSource, open_sealed, random, seal_with};
+    use super::{KeyError, MasterKey, RandomSource, aead_unwrap, aead_wrap};
 
     /// A deterministic splitmix64 stream (tests only, never for real secrets).
     pub struct SeqRandom(pub u64);
@@ -55,32 +56,11 @@ pub mod testing {
 
     impl MasterKey for FixedMasterKey {
         fn wrap(&self, key_id: &str, key: &[u8; 32]) -> Result<Vec<u8>, KeyError> {
-            let nonce = random()?;
-            let ct = seal_with(
-                &self.0,
-                &nonce,
-                format!("phrone-wrap|{key_id}").as_bytes(),
-                key,
-            )?;
-            let mut out = nonce.to_vec();
-            out.extend_from_slice(&ct);
-            Ok(out)
+            aead_wrap(&self.0, key_id, key)
         }
 
         fn unwrap(&self, key_id: &str, wrapped: &[u8]) -> Result<[u8; 32], KeyError> {
-            if wrapped.len() <= super::NONCE {
-                return Err(KeyError::Crypto("wrapped key too short".into()));
-            }
-            let (nonce, ct) = wrapped.split_at(super::NONCE);
-            let plain = open_sealed(
-                &self.0,
-                nonce,
-                format!("phrone-wrap|{key_id}").as_bytes(),
-                ct,
-            )?;
-            plain
-                .try_into()
-                .map_err(|_| KeyError::Crypto("unwrapped key has the wrong length".into()))
+            aead_unwrap(&self.0, key_id, wrapped)
         }
     }
 }
@@ -98,6 +78,10 @@ pub enum KeyError {
     Sqlite(String),
     Crypto(String),
     Destroyed(String),
+    /// The OS keystore is unavailable or failed (C2b R1).
+    Keystore(String),
+    /// The master key cannot open this key ring (C2b R3).
+    WrongMaster,
 }
 
 impl From<rusqlite::Error> for KeyError {
@@ -126,23 +110,77 @@ impl KeyRing {
         master: Box<dyn MasterKey>,
         rng: Box<dyn RandomSource>,
     ) -> Result<KeyRing, KeyError> {
-        let conn = Connection::open(path)?;
-        // Freed bytes are zeroed, and no WAL keeps old pages around (R5).
-        conn.execute_batch(
-            "PRAGMA secure_delete = ON;
-             PRAGMA journal_mode = DELETE;
-             CREATE TABLE IF NOT EXISTS secrets (
-                 principal TEXT PRIMARY KEY,
-                 secret_id TEXT UNIQUE NOT NULL,
-                 wrapped BLOB NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS keys (
-                 subject TEXT PRIMARY KEY,
-                 key_id TEXT UNIQUE NOT NULL,
-                 wrapped BLOB,
-                 destroyed INTEGER NOT NULL DEFAULT 0
-             );",
-        )?;
+        let conn = open_conn(path)?;
+        KeyRing::finish(conn, path, master, rng, None)
+    }
+
+    /// Open with a master key derived from `passphrase` (C2b R2). `params`
+    /// apply only when the ring is created; an existing ring keeps its own.
+    pub fn open_with_passphrase(
+        path: &Path,
+        passphrase: &[u8],
+        params: KdfParams,
+        rng: Box<dyn RandomSource>,
+    ) -> Result<KeyRing, KeyError> {
+        let mut rng = rng;
+        let conn = open_conn(path)?;
+        let stored = (meta_get(&conn, "kdf_salt")?, meta_get(&conn, "kdf_params")?);
+        let (salt, params, new) = match stored {
+            (Some(salt), Some(p)) => (salt, KdfParams::from_json(&p)?, false),
+            _ => {
+                let mut salt = vec![0u8; 16];
+                rng.fill(&mut salt);
+                (salt, params.checked()?, true)
+            }
+        };
+        let key = derive(passphrase, &salt, &params)?;
+        let kdf = new.then(|| (salt, params.to_json()));
+        KeyRing::finish(conn, path, Box::new(PassphraseMaster(key)), rng, kdf)
+    }
+
+    /// Verify the master against the stored check value BEFORE writing
+    /// anything (C2b R3), then create the schema and, for a new ring, the
+    /// check value and KDF settings.
+    fn finish(
+        mut conn: Connection,
+        path: &Path,
+        master: Box<dyn MasterKey>,
+        rng: Box<dyn RandomSource>,
+        kdf: Option<(Vec<u8>, Vec<u8>)>,
+    ) -> Result<KeyRing, KeyError> {
+        let check = meta_get(&conn, "check")?;
+        if let Some(w) = &check {
+            match master.unwrap("check", w) {
+                Ok(k) if k == CHECK => {}
+                _ => return Err(KeyError::WrongMaster),
+            }
+        } else if let Some((id, w)) = any_wrapped(&conn)? {
+            // Review F1: no check row yet, but wrapped keys exist (a ring from
+            // before C2b): the master must open one of them before we bind it.
+            if master.unwrap(&id, &w).is_err() {
+                return Err(KeyError::WrongMaster);
+            }
+        }
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA)?;
+        if check.is_none() {
+            let w = master.wrap("check", &CHECK)?;
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('check', ?1)",
+                params![w],
+            )?;
+        }
+        if let Some((salt, p)) = kdf {
+            tx.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('kdf_salt', ?1)",
+                params![salt],
+            )?;
+            tx.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('kdf_params', ?1)",
+                params![p],
+            )?;
+        }
+        tx.commit()?;
         Ok(KeyRing {
             conn,
             master,
@@ -388,4 +426,245 @@ pub(crate) fn open_sealed(
     XChaCha20Poly1305::new(key.into())
         .decrypt(XNonce::from_slice(nonce), Payload { msg: ct, aad })
         .map_err(|_| KeyError::Crypto("decryption failed".into()))
+}
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS secrets (
+    principal TEXT PRIMARY KEY,
+    secret_id TEXT UNIQUE NOT NULL,
+    wrapped BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS keys (
+    subject TEXT PRIMARY KEY,
+    key_id TEXT UNIQUE NOT NULL,
+    wrapped BLOB,
+    destroyed INTEGER NOT NULL DEFAULT 0
+);";
+
+/// The value wrapped under the master as `check` (C2b R3).
+const CHECK: [u8; 32] = *b"phrone-master-check-v1\0\0\0\0\0\0\0\0\0\0";
+
+/// A connection with the key ring's pragmas; writes nothing to an existing file.
+fn open_conn(path: &Path) -> Result<Connection, KeyError> {
+    let conn = Connection::open(path)?;
+    // Freed bytes are zeroed, and no WAL keeps old pages around (C2 R5).
+    conn.execute_batch("PRAGMA secure_delete = ON; PRAGMA journal_mode = DELETE;")?;
+    Ok(conn)
+}
+
+/// One existing wrapped key or secret, if any (read-only; review F1).
+fn any_wrapped(conn: &Connection) -> Result<Option<(String, Vec<u8>)>, KeyError> {
+    for (table, id_col) in [("keys", "key_id"), ("secrets", "secret_id")] {
+        let has: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+            params![table],
+            |r| r.get(0),
+        )?;
+        if !has {
+            continue;
+        }
+        let row: Option<(String, Vec<u8>)> = conn
+            .query_row(
+                &format!("SELECT {id_col}, wrapped FROM {table} WHERE wrapped IS NOT NULL LIMIT 1"),
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if row.is_some() {
+            return Ok(row);
+        }
+    }
+    Ok(None)
+}
+
+/// A `meta` value, or `None` if the table or key does not exist (read-only).
+fn meta_get(conn: &Connection, key: &str) -> Result<Option<Vec<u8>>, KeyError> {
+    let has: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has {
+        return Ok(None);
+    }
+    Ok(conn
+        .query_row("SELECT value FROM meta WHERE key = ?1", params![key], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
+
+/// XChaCha20-Poly1305 wrap of a 32-byte key under `master`, AAD bound to `id`.
+pub(crate) fn aead_wrap(master: &[u8; 32], id: &str, key: &[u8; 32]) -> Result<Vec<u8>, KeyError> {
+    let nonce = random()?;
+    let ct = seal_with(master, &nonce, format!("phrone-wrap|{id}").as_bytes(), key)?;
+    let mut out = nonce.to_vec();
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+/// Inverse of `aead_wrap`.
+pub(crate) fn aead_unwrap(
+    master: &[u8; 32],
+    id: &str,
+    wrapped: &[u8],
+) -> Result<[u8; 32], KeyError> {
+    if wrapped.len() <= NONCE {
+        return Err(KeyError::Crypto("wrapped key too short".into()));
+    }
+    let (nonce, ct) = wrapped.split_at(NONCE);
+    let plain = open_sealed(master, nonce, format!("phrone-wrap|{id}").as_bytes(), ct)?;
+    plain
+        .try_into()
+        .map_err(|_| KeyError::Crypto("unwrapped key has the wrong length".into()))
+}
+
+/// Largest accepted Argon2 settings (C2b review F2).
+const MAX_M_KIB: u32 = 4 * 1024 * 1024;
+const MAX_T_COST: u32 = 64;
+const MAX_P_COST: u32 = 16;
+
+/// Argon2id parameters (C2b R2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KdfParams {
+    pub m_kib: u32,
+    pub t_cost: u32,
+    pub p_cost: u32,
+}
+
+impl Default for KdfParams {
+    fn default() -> Self {
+        KdfParams {
+            m_kib: 65_536,
+            t_cost: 3,
+            p_cost: 1,
+        }
+    }
+}
+
+impl KdfParams {
+    fn to_json(self) -> Vec<u8> {
+        format!(
+            r#"{{"alg":"argon2id","m_kib":{},"p_cost":{},"t_cost":{}}}"#,
+            self.m_kib, self.p_cost, self.t_cost
+        )
+        .into_bytes()
+    }
+
+    fn from_json(b: &[u8]) -> Result<KdfParams, KeyError> {
+        let v: serde_json::Value = serde_json::from_slice(b)
+            .map_err(|e| KeyError::Crypto(format!("bad kdf_params: {e}")))?;
+        if v["alg"] != "argon2id" {
+            return Err(KeyError::Crypto("unknown kdf".into()));
+        }
+        let n = |k: &str| {
+            v[k].as_u64()
+                .and_then(|x| u32::try_from(x).ok())
+                .ok_or_else(|| KeyError::Crypto(format!("bad kdf_params.{k}")))
+        };
+        KdfParams {
+            m_kib: n("m_kib")?,
+            t_cost: n("t_cost")?,
+            p_cost: n("p_cost")?,
+        }
+        .checked()
+    }
+
+    /// Bounds on stored parameters (C2b review F2): a tampered value must
+    /// fail cleanly, never hang, abort on allocation or overflow in argon2.
+    fn checked(self) -> Result<KdfParams, KeyError> {
+        if self.m_kib > MAX_M_KIB
+            || !(1..=MAX_T_COST).contains(&self.t_cost)
+            || !(1..=MAX_P_COST).contains(&self.p_cost)
+        {
+            return Err(KeyError::Crypto(format!(
+                "kdf_params out of range (m_kib <= {MAX_M_KIB}, t_cost 1..={MAX_T_COST}, p_cost 1..={MAX_P_COST})"
+            )));
+        }
+        Ok(self)
+    }
+}
+
+fn derive(passphrase: &[u8], salt: &[u8], p: &KdfParams) -> Result<[u8; 32], KeyError> {
+    let params = argon2::Params::new(p.m_kib, p.t_cost, p.p_cost, Some(32))
+        .map_err(|e| KeyError::Crypto(format!("kdf params: {e}")))?;
+    let mut out = [0u8; 32];
+    argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+        .hash_password_into(passphrase, salt, &mut out)
+        .map_err(|e| KeyError::Crypto(format!("kdf: {e}")))?;
+    Ok(out)
+}
+
+/// A master key derived from a passphrase.
+struct PassphraseMaster([u8; 32]);
+
+impl MasterKey for PassphraseMaster {
+    fn wrap(&self, key_id: &str, key: &[u8; 32]) -> Result<Vec<u8>, KeyError> {
+        aead_wrap(&self.0, key_id, key)
+    }
+    fn unwrap(&self, key_id: &str, wrapped: &[u8]) -> Result<[u8; 32], KeyError> {
+        aead_unwrap(&self.0, key_id, wrapped)
+    }
+}
+
+/// The master key kept in the OS keystore (C2b R1; decision 039).
+pub struct OsKeystoreMaster([u8; 32]);
+
+impl OsKeystoreMaster {
+    /// Read the master key from the OS keystore, or create and store one.
+    /// Never falls back to a file.
+    pub fn load_or_create(service: &str, account: &str) -> Result<OsKeystoreMaster, KeyError> {
+        // Review F3: keyring falls back to an in-memory mock store on any OS
+        // without a native backend; that would lose the key on restart.
+        if !cfg!(any(
+            target_os = "macos",
+            target_os = "windows",
+            target_os = "linux"
+        )) {
+            return Err(KeyError::Keystore(
+                "no supported OS keystore on this platform; use passphrase mode".into(),
+            ));
+        }
+        let entry =
+            keyring::Entry::new(service, account).map_err(|e| KeyError::Keystore(e.to_string()))?;
+        match entry.get_password() {
+            Ok(hex) => crate::unhex(&hex)
+                .and_then(|v| <[u8; 32]>::try_from(v).ok())
+                .map(OsKeystoreMaster)
+                .ok_or_else(|| KeyError::Keystore("stored master key is malformed".into())),
+            Err(keyring::Error::NoEntry) => {
+                let key: [u8; 32] = random()?;
+                entry
+                    .set_password(&crate::hex(&key))
+                    .map_err(|e| KeyError::Keystore(e.to_string()))?;
+                // Review F4: two first runs may race; use what the keystore
+                // holds now, so every process converges on one key.
+                let stored = entry
+                    .get_password()
+                    .map_err(|e| KeyError::Keystore(e.to_string()))?;
+                crate::unhex(&stored)
+                    .and_then(|v| <[u8; 32]>::try_from(v).ok())
+                    .map(OsKeystoreMaster)
+                    .ok_or_else(|| KeyError::Keystore("stored master key is malformed".into()))
+            }
+            Err(e) => Err(KeyError::Keystore(e.to_string())),
+        }
+    }
+
+    /// Remove the keystore entry.
+    pub fn delete(service: &str, account: &str) -> Result<(), KeyError> {
+        keyring::Entry::new(service, account)
+            .and_then(|e| e.delete_credential())
+            .map_err(|e| KeyError::Keystore(e.to_string()))
+    }
+}
+
+impl MasterKey for OsKeystoreMaster {
+    fn wrap(&self, key_id: &str, key: &[u8; 32]) -> Result<Vec<u8>, KeyError> {
+        aead_wrap(&self.0, key_id, key)
+    }
+    fn unwrap(&self, key_id: &str, wrapped: &[u8]) -> Result<[u8; 32], KeyError> {
+        aead_unwrap(&self.0, key_id, wrapped)
+    }
 }

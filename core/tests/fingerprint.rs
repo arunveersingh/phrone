@@ -261,14 +261,16 @@ fn r3_secret_created_once_per_principal() {
     assert_eq!(n, 1);
 }
 
+/// A wrong master cannot reach the secret. Since C2b R3 it is rejected at
+/// open with `Err(KeyError::WrongMaster)`, before anything is written.
 #[test]
 fn r3_wrong_master_fails() {
     let (_d, p) = kdir();
     let good = fp(&mut keyring(&p, 1), "owner", "input", b"x");
-    let mut bad = keyring(&p, 2);
-    match bad.fingerprint("owner", "input", b"x") {
-        Err(_) => {}
-        Ok(got) => panic!("wrong master gave Ok({got}); original {good}"),
+    match KeyRing::open(&p, Box::new(FixedMasterKey([2; 32]))) {
+        Err(KeyError::WrongMaster) => {}
+        Err(e) => panic!("wrong master: expected Err(WrongMaster), got Err({e:?})"),
+        Ok(_) => panic!("wrong master opened the ring; original {good}"),
     }
     // And it did not replace the stored secret: the right master still works.
     assert_eq!(fp(&mut keyring(&p, 1), "owner", "input", b"x"), good);

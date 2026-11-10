@@ -17,7 +17,7 @@ workspace = true
 proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
 # specs/C1 R8: the real core behind the SystemUnderTest seam (our own crate),
 # and serde_json (MIT OR Apache-2.0) to describe events.
-phrone-core = { path = "../core" }
+phrone-core = { path = "../core", features = ["testing"] }
 serde_json = "1"
 
 [[test]]

@@ -20,11 +20,19 @@ uuid = { version = "1", features = ["v7"] }
 # specs/C2 "New dependencies".
 chacha20poly1305 = "0.10"
 getrandom = "0.3"
+# specs/C2b "New dependencies".
+argon2 = "0.5"
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 # specs/C1: test-only dependencies (tests written before the implementation).
 # Licences checked against deny.toml: serde_json, sha2, tempfile, proptest are
 # MIT OR Apache-2.0; rusqlite is MIT (bundled SQLite is public domain).
+[features]
+# keys::testing (FixedMasterKey, SeqRandom): tests only, never production (C2b R4).
+testing = []
+
 [dev-dependencies]
+phrone-core = { path = ".", features = ["testing"] }
 serde_json = "1"
 sha2 = "0.11"
 rusqlite = { version = "0.41", features = ["bundled"] }
