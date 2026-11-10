@@ -47,7 +47,7 @@ Phrone runs on the owner's machine: the daemon `phroned`, the hook shim `phrone 
 | T15 | A1, A6 | Provenance labels | A project ledger arriving through git or a copied `.phrone/` folder (decision 036), or an imported bundle, carries fabricated `human_explicit` history (F13) | Fake approvals become evidence | A trusted-signer allowlist and capping imported provenance at `backfill` are proposed (F13) | open (Q10) | none yet |
 | T16 | A1 | Content | Reads the turn log in `global.db`, which holds the owner's words before extraction (decision 036) | Every captured word readable by the agent | The turn log is encrypted under a key derived from the master key (decision 039); same per-platform caveat as T11 | decided (039) | none yet |
 | T17 | A1 | Provenance labels | Floods `human_observed` writes, replays old signed events or re-sends turns, or opens and resolves its own points to train its own approvals (F3) | Learning is skewed toward the agent | A bounded rate of `human_observed` writes is proposed (F3); replay protection (sequence or nonce) is not decided | open (Q11) | D1 |
-| T18 | A5 | Content | Reverses clear low-entropy hashes kept for dedup (input, path, author hashes) by dictionary (F9) | Forgotten commands, paths and emails recovered | Keyed HMAC-SHA-256 with a secret per principal (decision 039) | decided (039) | C2 |
+| T18 | A5 | Content | Reverses clear low-entropy hashes kept for dedup (input, path, author hashes) by dictionary (F9) | Forgotten commands, paths and emails recovered | Keyed HMAC-SHA-256 with a secret per principal (decision 039). Fingerprints survive forget, so this holds only against someone without the principal's secret | decided (039) | C2 |
 
 ## 4. What Phrone claims
 

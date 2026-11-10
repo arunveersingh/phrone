@@ -45,7 +45,7 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
   "provenance": "human_explicit" | "human_observed" | "human_inferred" | "engine" | "platform" | "backfill" | "mined" | "engine_auto_confirmed",
   "correlation": {                      // optional; for joining events from one surface
     "host": "claude_code" | "kiro" | "antigravity" | "phrone_ui" | "cli" | "…",   // decision 034
-    "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "sha256:…"
+    "session_id": "…", "prompt_id": "…", "tool_use_id": "…", "input_hash": "hmac-sha256:…"
   },
   "payload_key_id": "key_7f3a…",        // key that encrypts content-bearing fields; null if none
   "redaction": "none" | "summarized" | "hashed_only"
@@ -69,7 +69,9 @@ Chain: `predicate.header.prev` = sha256 of the previous Statement's canonical by
 
 ## 4. Content-bearing fields and forgetting
 
-Fields that may contain personal content are listed per event as `content_fields`. They are encrypted at rest with `payload_key_id`. Hashes of the same content are stored in clear so chain verification and deduplication survive forgetting. A `decision.forgotten` event destroys the key; the record remains, the content does not.
+Dedup fingerprints (`input_hash`, `path_hash`, `author_hash`, `context_refs[].hash`) are keyed: `hmac-sha256:` + hex(HMAC-SHA-256(secret of the principal, field ‖ 0x00 ‖ value)), never a plain hash, because commands, paths and emails are easy to guess (decision 039 §5, threat T18). Content-addressed references to *encrypted* blobs (`blob:sha256:…`) stay plain. Only the daemon computes fingerprints; adapters and hooks never hold the secret. Fingerprints are kept after a forget (they are not under the decision's key), so they protect against guessing only for someone without the principal's secret.
+
+Fields that may contain personal content are listed per event as `content_fields`. They are encrypted at rest with `payload_key_id`. The chain hashes the stored ciphertext (decision 038), and dedup uses the keyed fingerprints above, so both survive forgetting. A `decision.forgotten` event destroys the key; the record remains, the content does not.
 
 ## 5. Core objects
 
@@ -79,21 +81,21 @@ Fields that may contain personal content are listed per event as `content_fields
   "surface": "claude_code.permission_request" | "claude_code.ask_user_question" | "claude_code.plan_approval" | "mcp.tool_call" | "ui.manual" | "ui.question"
            | "repo.adr" | "repo.agent_rules" | "repo.commit" | "repo.pr_review" | "repo.config",   // mined surfaces (decision 013)
   "domain_tags": ["coding", "git", "filesystem"],   // engine- or owner-assigned, editable
-  "project": { "path_hash": "sha256:…", "name": "ai-brain" },
+  "project": { "path_hash": "hmac-sha256:…", "name": "ai-brain" },
   "subject": {                                       // the thing being decided about
     "type": "tool_call" | "plan" | "question" | "free",
     "tool_name": "Bash",
-    "input_hash": "sha256:…",                        // canonical tool_input
+    "input_hash": "hmac-sha256:…",                        // canonical tool_input
     "input_ref": "blob:sha256:…",                    // content-addressed, encrypted
     "summary": "Run `npm test` in project root"      // content field, redacted
   },
-  "context_refs": [ { "type": "prompt" | "file" | "message", "hash": "sha256:…", "ref": "blob:…" } ],
+  "context_refs": [ { "type": "prompt" | "file" | "message", "hash": "hmac-sha256:…", "ref": "blob:…" } ],
   "environment": { "permission_mode": "default", "agent": "claude-code", "agent_version": "…" },
   "summary": "Agent wants to run tests after editing parser",  // content field
   "source": {                                       // only for mined records (provenance = mined)
-    "repo": { "path_hash": "sha256:…", "name": "ai-brain" },
+    "repo": { "path_hash": "hmac-sha256:…", "name": "ai-brain" },
     "commit": "a1b2c3…", "path": "docs/decisions/004-ui-is-the-product.md", "span": [12, 30],
-    "author_hash": "sha256:…",                        // compared with the principal's known identities
+    "author_hash": "hmac-sha256:…",                        // compared with the principal's known identities
     "quote": "…",                                     // content field; kept next to any paraphrase
     "miner": "adr@0.1.0",
     "relation": "own" | "team" | "external"            // external = context only, never evidence (decision 018)

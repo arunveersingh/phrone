@@ -131,6 +131,11 @@ impl KeyRing {
         conn.execute_batch(
             "PRAGMA secure_delete = ON;
              PRAGMA journal_mode = DELETE;
+             CREATE TABLE IF NOT EXISTS secrets (
+                 principal TEXT PRIMARY KEY,
+                 secret_id TEXT UNIQUE NOT NULL,
+                 wrapped BLOB NOT NULL
+             );
              CREATE TABLE IF NOT EXISTS keys (
                  subject TEXT PRIMARY KEY,
                  key_id TEXT UNIQUE NOT NULL,
@@ -254,6 +259,54 @@ impl KeyRing {
             }
             Some((_, None, _)) => KeyStatus::Destroyed,
         })
+    }
+
+    /// Keyed fingerprint of `value` for `principal` (specs/C2d R2):
+    /// `"hmac-sha256:" + hex(HMAC(secret, field || 0x00 || value))`.
+    pub fn fingerprint(
+        &mut self,
+        principal: &str,
+        field: &str,
+        value: &[u8],
+    ) -> Result<String, KeyError> {
+        if field.as_bytes().contains(&0) {
+            return Err(KeyError::Crypto("field must not contain NUL".into()));
+        }
+        let secret = self.secret_for(principal)?;
+        let mut msg = Vec::with_capacity(field.len() + 1 + value.len());
+        msg.extend_from_slice(field.as_bytes());
+        msg.push(0);
+        msg.extend_from_slice(value);
+        Ok(format!(
+            "hmac-sha256:{}",
+            crate::hex(&crate::fingerprint::hmac_sha256(&secret, &msg))
+        ))
+    }
+
+    /// The principal's fingerprint secret, created on first use (R3).
+    fn secret_for(&mut self, principal: &str) -> Result<[u8; 32], KeyError> {
+        let row: Option<(String, Vec<u8>)> = self
+            .conn
+            .query_row(
+                "SELECT secret_id, wrapped FROM secrets WHERE principal = ?1",
+                params![principal],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some((secret_id, wrapped)) = row {
+            return self.master.unwrap(&secret_id, &wrapped);
+        }
+        let mut secret = [0u8; 32];
+        self.rng.fill(&mut secret);
+        let mut id = [0u8; 16];
+        self.rng.fill(&mut id);
+        let secret_id = format!("sec_{}", crate::hex(&id));
+        let wrapped = self.master.wrap(&secret_id, &secret)?;
+        self.conn.execute(
+            "INSERT INTO secrets (principal, secret_id, wrapped) VALUES (?1, ?2, ?3)",
+            params![principal, secret_id, wrapped],
+        )?;
+        Ok(secret)
     }
 
     /// A fresh key id from this ring's random source.
