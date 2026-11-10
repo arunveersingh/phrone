@@ -255,6 +255,7 @@ log:
 - 2026-11-09 23:15 C1 started (spec)
 - '2026-11-10 10:00 C1 ready on wp/C1: tests first, mutants 0 missed, review F1-F4 fixed test-first; merge needs owner trailer (Y12); CI now ~2 h (proposal in Y12)'
 - '2026-11-10 10:00 idle: nothing ready (T6 waits Y10; T8b and C1 wait for the owner trailer, Y11 and Y12; the rest depend on them)'
+- '2026-11-10 10:20 owner OK on the Y12 CI-speed proposal (nested CI runs skip the random-seed property rerun); goes in with the C1 merge under the owner trailer. Owner noted the stalled reviewers were likely waiting on permission prompts'
 health:
   tests: 1 core + 186 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
