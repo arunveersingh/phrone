@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y16
+  title: 'C2c (key backup + recovery key): three choices you will see and live with'
+  ask: '(1) Recovery key format: (A, recommended) 24 words from a standard word list (BIP-39 style, 256 bits, easy to write down and read back); (B) 52 characters in groups of 4 (base32, 256 bits). (2) Backup location: (A, recommended) you pick a folder once (USB drive or a synced folder such as iCloud Drive); Phrone writes one encrypted file there and updates it on every new key and every forget; (B) Phrone only exports when you ask. (3) Restore: (A, recommended) you point Phrone at the backup file and type the recovery key; it restores the keys, then reapplies the forget list before showing anything (decision 041). Phrone will show the recovery key once at setup and ask you to confirm two words/groups back.'
+  blocks:
+  - C2c
 - id: Y15
   title: 'T6: how should the eval runner match extracted items to golden labels?'
   ask: 'In Exp 2, 2b and Q1 the matching of extracted decisions/questions to the answer key was done by hand. The runner must do it automatically, and the rule decides what the thresholds (precision >= 0.95, recall >= 0.85, origin accuracy, merge precision) actually measure. (A, recommended) deterministic: each golden item lists the turn and the verbatim evidence quote(s); an extracted item matches when it cites the same turn and its quote overlaps a golden quote (normalised text, at least N words); unmatched or doubly matched items are listed for you to review, never silently scored. Reproducible and free, and the experiment outputs already carry evidence quotes, so re-scoring them should reproduce the reported numbers as the first acceptance test. (B) an LLM judge decides each match, recorded in a cassette: handles paraphrase, but costs money on re-record and is itself a model to trust. (C) A, plus B only for items A leaves unmatched.'
@@ -40,7 +45,7 @@ items:
   spec: decision 041 §1-4, §6
   depends:
   - C2b
-  status: ready
+  status: needs_you
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -269,6 +274,8 @@ log:
 - '2026-11-10 22:40 C2d merged d82e8ff: tests first (25), review found no code bugs (3 doc fixes), mutants: fingerprint.rs all caught'
 - 2026-11-10 22:50 C2b started (spec)
 - '2026-11-11 00:45 C2b merged 6dc344e with owner trailer: review F1 (owner chose fix) to F4 fixed; F5 noted for D1; mutants explained; owner-run keystore test pending'
+- '2026-11-11 00:50 C2c to needs_you (Y16): recovery key format, backup location, restore flow'
+- '2026-11-11 00:50 idle: nothing ready (T6 waits Y15, C2c waits Y16, C3 waits Y14; the rest depend on them)'
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
