@@ -5,6 +5,12 @@ needs_you:
   ask: 'My mistake: while testing I renamed your .phrone-dev/owner-approval to .phrone-dev/owner-approval.held. I will not recreate it. To approve the T8b merge, run  ! mv .phrone-dev/owner-approval.held .phrone-dev/owner-approval  ; I merge with your trailer and then ask you to remove it. T8b now also includes review fixes: the guard runs from main (a branch cannot weaken it), scripts/ci.sh is protected, and the hook normalises paths and ignores case (tricky spellings no longer bypass it). Question: the budget test can still be switched off via harness/Cargo.toml or harness/src/lib.rs without touching a protected path. Protect those two files too (every harness change then needs your trailer), or leave it to your review?'
   blocks:
   - T8b
+  - C1
+- id: Y12
+  title: 'C1 (event store + hash chain) is ready to merge on wp/C1; it also needs your trailer, plus a CI-speed question'
+  ask: 'C1 passed tests, mutants (0 missed) and review (4 findings fixed test-first). One test line under tests/ci/coverage_map_test.sh changed (a real-repo snapshot: I1 is now COVERED, I6 replaces it as PENDING, and I1/I8 COVERED is newly asserted, so it is stricter), so the guard needs your trailer; with the approval file back (Y11) I merge T8b and C1. CI question: a full scripts/ci.sh now takes about 2 h because tests/ci/ci_gates_test.sh re-runs ci.sh in copies and each copy runs the I1/I8 property tests. Proposal: nested CI runs (PHRONE_CI_NESTED=1) skip the slow random-seed property rerun, which the outer run already does. scripts/ci.sh is protected after T8b, so this needs your OK.'
+  blocks:
+  - C1
 - id: Y10
   title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
   ask: 'G1–G3 need the conversations the extractor reads (session1, session2, sessions 1+2: about 310 KB of your own words). They were only in a temporary folder that can be wiped on restart, so I copied them to .private/eval-inputs/ (git-ignored, never committed; SHA256SUMS kept; the two answer keys match the hashes frozen in the experiment reports). Committing them to evals/golden would publish them when the repo goes open source. (A, recommended) labels in evals/golden are committed and reference each input by sha256; inputs and recorded LLM responses (cassettes, which quote them) stay in .private/; the full eval runs on your machine only, and public CI later runs on a separate synthetic corpus. (B) commit the transcripts too (simple, but public later). (C) other. Also: should .private/ be backed up somewhere you choose, since it is not in git?'
@@ -48,7 +54,7 @@ items:
   depends:
   - T4
   - S0
-  status: ready
+  status: needs_you
 - id: C2
   wp: WP1
   title: Per-decision keys + forget (hash over ciphertext); I6; S11
@@ -246,6 +252,9 @@ log:
 - '2026-11-09 22:05 T4b merged 5843d1e: 8 tests failed first then passed; review found 0 bugs, page Fact labels fixed, #7-from-review regression test added; mutants 30 (0 missed); C4 note on Fact #6'
 - 2026-11-09 22:15 T8b started (spec)
 - '2026-11-09 23:05 T8b review found 3 issues (guard circular, hook path spellings, bare paths); fixed test-first on wp/T8b, CI green; merge waits for owner approval (Y11). Runner error: renamed the owner approval file to .held while testing; not recreated, reported'
+- 2026-11-09 23:15 C1 started (spec)
+- '2026-11-10 10:00 C1 ready on wp/C1: tests first, mutants 0 missed, review F1-F4 fixed test-first; merge needs owner trailer (Y12); CI now ~2 h (proposal in Y12)'
+- '2026-11-10 10:00 idle: nothing ready (T6 waits Y10; T8b and C1 wait for the owner trailer, Y11 and Y12; the rest depend on them)'
 health:
   tests: 1 core + 186 harness (16 pending) + 22 scenarios pending + 9 ci + 38 guard + 51 coverage-map + 83 threat-model
   coverage: 53/57 covered, 4 pending
