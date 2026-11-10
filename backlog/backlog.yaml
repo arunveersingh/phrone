@@ -1,11 +1,10 @@
-now:
-  id: C2
-  title: Per-decision keys + forget (store part)
-  step: spec
-  round: 1
-  since: '2026-11-10 12:00'
-  tests: '-'
+now: null
 needs_you:
+- id: Y13
+  title: 'C2 (keys + forget) is ready on wp/C2; one snapshot test needs your choice and trailer'
+  ask: 'C2 passed tests, review (F1-F7 fixed test-first) and mutation testing (13 survivors explained). The only failing check is tests/ci/coverage_map_test.sh case 37, which hard-codes which invariants are still pending: C2 covered I6, so only I9 is pending. (a) update it again (breaks at the next covered invariant), or (b, recommended) make it robust: no UNCOVERED, and every PENDING item has only ignored tests, no hard-coded ids. Either changes an assertion line, so the merge needs ! touch .phrone-dev/owner-approval.'
+  blocks:
+  - C2
 - id: Y10
   title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
   ask: 'G1–G3 need the conversations the extractor reads (session1, session2, sessions 1+2: about 310 KB of your own words). They were only in a temporary folder that can be wiped on restart, so I copied them to .private/eval-inputs/ (git-ignored, never committed; SHA256SUMS kept; the two answer keys match the hashes frozen in the experiment reports). Committing them to evals/golden would publish them when the repo goes open source. (A, recommended) labels in evals/golden are committed and reference each input by sha256; inputs and recorded LLM responses (cassettes, which quote them) stay in .private/; the full eval runs on your machine only, and public CI later runs on a separate synthetic corpus. (B) commit the transcripts too (simple, but public later). (C) other. Also: should .private/ be backed up somewhere you choose, since it is not in git?'
@@ -41,7 +40,7 @@ items:
   spec: formal-model §3; decisions 005, 038, 039 §1-2, 041 §5 (store part)
   depends:
   - C1
-  status: in_progress
+  status: needs_you
   note: 'Split by owner 2026-11-10 (C2/C2b/C2c/C2d). Turn-log encryption moves to D1.'
 - id: C2b
   wp: WP1
@@ -49,6 +48,7 @@ items:
   spec: decision 039 §1, §3, §4
   depends:
   - C2
+  note: 'From the C2 review: put keys::testing (FixedMasterKey, SeqRandom) behind a cargo feature so production builds cannot use predictable keys.'
   status: ready
 - id: C2c
   wp: WP1
@@ -269,6 +269,7 @@ log:
 - '2026-11-10 10:40 T8b merged 057cc3c with owner trailer'
 - '2026-11-10 11:30 C1 merged eb9c5ab with owner trailer (incl. Y12 CI speed-up); all gates green, coverage 55/57'
 - '2026-11-10 12:00 owner split C2 into C2 (store keys + forget), C2b (OS keystores), C2c (backup/recovery), C2d (keyed fingerprints); turn-log encryption to D1. C2 started (spec)'
+- '2026-11-10 19:00 C2 ready on wp/C2: tests first, review F1-F7 fixed test-first, mutants 13 explained; merge waits for the snapshot-test choice and trailer (Y13)'
 health:
   tests: 97 core + 197 harness (14 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 55/57 covered, 2 pending
