@@ -1,20 +1,10 @@
 now: null
 needs_you:
 - id: Y14
-  title: 'C3 needs event kinds for the lifecycle steps (permanent format)'
+  title: 'C3 needs event kinds for the lifecycle steps (permanent format): owner chose A (named kind per step); draft table in specs/C3/event-kinds-draft.md awaits your review'
   ask: 'The record spec event kinds (decision_point.opened/resolved, question.recorded, link.proposed/confirmed/rejected, fact.recorded/revised/withdrawn, decision.excluded/retracted/forgotten) predate decision 028 and the lifecycle tables, so most numbered transitions have no event: proposing/confirming/rejecting a candidate decision, capturing/linking/forgetting a wording, confirming/merging/rejecting a question, a fact going unused, re-confirming after review, and others. C3 replays events into these lifecycles, so it must define them, and the names become permanent on disk. (A, recommended) one named kind per transition, e.g. decision.proposed / decision.confirmed / decision.rejected / decision.reconfirmed / decision.superseded / decision.reversed, wording.captured / wording.linked, question.proposed / question.opened / question.merged / question.rejected, fact.proposed / fact.added / fact.confirmed / fact.revised / fact.unused / fact.reused / fact.withdrawn, link.proposed / link.confirmed / link.rejected (kept), with a table in the record spec mapping each kind to its lifecycle transition and every body carrying object_id and transition number so replay checks it against the machine; existing kinds stay where they already fit. (B) one generic kind object.transitioned {object_kind, object_id, transition} plus snapshot events for creation: smallest vocabulary, but less readable in the raw log. I would draft the table for A and show it to you before C3 tests are written.'
   blocks:
   - C3
-- id: Y13
-  title: 'C2 (keys + forget) is ready on wp/C2; one snapshot test needs your choice and trailer'
-  ask: 'C2 passed tests, review (F1-F7 fixed test-first) and mutation testing (13 survivors explained). The only failing check is tests/ci/coverage_map_test.sh case 37, which hard-codes which invariants are still pending: C2 covered I6, so only I9 is pending. (a) update it again (breaks at the next covered invariant), or (b, recommended) make it robust: no UNCOVERED, and every PENDING item has only ignored tests, no hard-coded ids. Either changes an assertion line, so the merge needs ! touch .phrone-dev/owner-approval.'
-  blocks:
-  - C2
-- id: Y10
-  title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
-  ask: 'G1–G3 need the conversations the extractor reads (session1, session2, sessions 1+2: about 310 KB of your own words). They were only in a temporary folder that can be wiped on restart, so I copied them to .private/eval-inputs/ (git-ignored, never committed; SHA256SUMS kept; the two answer keys match the hashes frozen in the experiment reports). Committing them to evals/golden would publish them when the repo goes open source. (A, recommended) labels in evals/golden are committed and reference each input by sha256; inputs and recorded LLM responses (cassettes, which quote them) stay in .private/; the full eval runs on your machine only, and public CI later runs on a separate synthetic corpus. (B) commit the transcripts too (simple, but public later). (C) other. Also: should .private/ be backed up somewhere you choose, since it is not in git?'
-  blocks:
-  - T6
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -30,8 +20,8 @@ items:
   spec: spec/test-harness-v0.md §5
   depends:
   - T1
-  status: needs_you
-  note: 'Owner chose Y5 A: I convert G1–G3 and the thresholds; commits carry "Test-change-approved-by: owner"; owner reviews the labels before merge. Before writing evals/**, ask the owner to create .phrone-dev/owner-approval, and to remove it after merge.'
+  status: ready
+  note: 'Owner Y5 A + Y10 (2026-11-10): keep the input conversations private. Commit only labels in evals/golden, each referencing its input by sha256; inputs and recorded LLM responses (cassettes) stay in .private/ (git-ignored); the full eval runs on the owner machine only; public CI later gets a synthetic set. evals/** is protected: ask the owner for .phrone-dev/owner-approval before writing it.'
 - id: T9
   wp: WP-T
   title: L5 simulated-owner skeleton
@@ -39,14 +29,6 @@ items:
   depends:
   - T6
   status: ready
-- id: C2
-  wp: WP1
-  title: 'Per-decision keys + forget: content encrypted, forget destroys the key, hashes over ciphertext; master key behind a KeyStore trait; I6 on the store; S11 (store part)'
-  spec: formal-model §3; decisions 005, 038, 039 §1-2, 041 §5 (store part)
-  depends:
-  - C1
-  status: needs_you
-  note: 'Split by owner 2026-11-10 (C2/C2b/C2c/C2d). Turn-log encryption moves to D1.'
 - id: C2b
   wp: WP1
   title: 'OS keystores (macOS Keychain, Windows Credential Manager, Linux Secret Service) + optional passphrase mode; honest per-platform claims (decision 039)'
@@ -215,6 +197,10 @@ done:
   title: Event store (SQLite) + canonical JSON (JCS) + hash chain; I1, I8
   commit: eb9c5ab
   when: 2026-11-10 11:30
+- id: C2
+  title: 'Per-decision keys + forget (store part); I6'
+  commit: b44bb39
+  when: 2026-11-10 20:20
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -277,9 +263,11 @@ log:
 - '2026-11-10 19:00 C2 ready on wp/C2: tests first, review F1-F7 fixed test-first, mutants 13 explained; merge waits for the snapshot-test choice and trailer (Y13)'
 - '2026-11-10 19:10 C3 to needs_you (Y14): no event kinds for most lifecycle transitions (permanent format)'
 - '2026-11-10 19:10 idle: nothing ready (T6 waits Y10, C2 waits Y13, C3 waits Y14; the rest depend on them)'
+- '2026-11-10 19:20 owner answers: Y13 robust snapshot test, Y14 A (named kind per step), Y10 keep inputs private'
+- '2026-11-10 20:20 C2 merged b44bb39 with owner trailer; coverage 56/57 (only I9 pending); T6 ready; Y14 draft table in specs/C3/event-kinds-draft.md for review'
 health:
-  tests: 97 core + 197 harness (14 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
-  coverage: 55/57 covered, 2 pending
-  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core store.rs 126/126 viable
+  tests: 156 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
+  coverage: 56/57 covered, 1 pending
+  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core store.rs+keys.rs 203 caught, 13 explained
   clippy: clean
-  last_run: 2026-11-10 11:30
+  last_run: 2026-11-10 20:20
