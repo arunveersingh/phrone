@@ -5,7 +5,7 @@
 ## User-visible behaviour
 A new CI gate `guard` (script `scripts/guard-tests.sh`, also run by `scripts/ci.sh`) checks every commit in `BASE..HEAD` (BASE = `$GUARD_BASE`, default `main`), merges included (diffed against their first parent), plus uncommitted changes (label `worktree`; they can carry no trailer, so a protected change must be committed with the trailer first).
 
-- R1: WHEN a commit adds, modifies, deletes or renames a file under `tests/scenarios/`, `evals/golden/`, or the file `evals/thresholds.toml`, AND its message has no trailer `Test-change-approved-by: owner` THEN guard fails and names the commit and path.
+- R1: WHEN a commit adds, modifies, deletes or renames a file under `tests/scenarios/`, `evals/golden/`, or the file `evals/thresholds.toml` (extended by T8b with `bench/**`, `harness/src/bench.rs`, `scripts/guard-tests.sh`, `scripts/guard-protected.sh`), AND its message has no trailer `Test-change-approved-by: owner` THEN guard fails and names the commit and path.
 - R2: WHEN a commit deletes a file anywhere under `tests/` without the trailer THEN guard fails. Renames count as delete + add (so renaming a test file needs the trailer).
 - R3: WHEN a commit removes a line under `tests/` that holds an assertion or a test marker (`assert`, `prop_assert`, `#[test]`, `#[should_panic]`, `expect_fail`, `not_ok`, `has_line`) without the trailer THEN guard fails (weakening).
 - R4: WHEN a commit adds `#[ignore` in a Rust file (`*.rs`) under `tests/` and that line does not contain `pending(` THEN guard fails without the trailer. `#[ignore = "pending(reason)"]` is the allowed way to park a test (§8.4).

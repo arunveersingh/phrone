@@ -686,9 +686,265 @@ case_r8_empty_range() {
     expect_pass "empty range -> 0 commits checked, pass (R8)"
 }
 
+# --- cases: T8b R1 extension (bench/, harness/src/bench.rs, guard scripts) --
+
+# put_file DIR PATH — create PATH (and its parents) inside the repo.
+put_file() {
+    mkdir -p "$(dirname "$1/$2")"
+    printf 'content of %s\n' "$2" >"$1/$2"
+}
+
+# t8b_add_no_trailer NAME TAG PATH — add PATH without trailer -> R1 violation.
+t8b_add_no_trailer() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo "$2")
+    put_file "$d" "$3"
+    commit "$d" "add $3"
+    run_guard "$d"
+    expect_violation "$1" R1 "$3"
+}
+
+# t8b_add_trailer NAME TAG PATH — add PATH with the owner trailer -> pass.
+t8b_add_trailer() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo "$2")
+    put_file "$d" "$3"
+    commit "$d" "add $3" "$TRAILER"
+    run_guard "$d"
+    expect_pass "$1"
+}
+
+# t8b_unprotected NAME TAG PATH — add PATH without trailer -> pass (control).
+t8b_unprotected() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo "$2")
+    put_file "$d" "$3"
+    commit "$d" "add $3"
+    run_guard "$d"
+    expect_pass "$1"
+}
+
+case_t8b_bench_file() {
+    t8b_add_no_trailer "add bench/budgets.rs without trailer -> fail (T8b R1)" t8bbench bench/budgets.rs
+}
+case_t8b_bench_file_ok() {
+    t8b_add_trailer "add bench/budgets.rs with owner trailer -> pass (T8b R1, R3)" t8bbenchok bench/budgets.rs
+}
+case_t8b_bench_nested() {
+    t8b_add_no_trailer "add bench/sub/x.txt without trailer -> fail (T8b R1)" t8bbenchsub bench/sub/x.txt
+}
+case_t8b_bench_bare() {
+    t8b_add_no_trailer "add bare file 'bench' without trailer -> fail (T8b R1)" t8bbare bench
+}
+case_t8b_bench_bare_ok() {
+    t8b_add_trailer "add bare file 'bench' with owner trailer -> pass (T8b R1, R3)" t8bbareok bench
+}
+case_t8b_harness_bench() {
+    t8b_add_no_trailer "add harness/src/bench.rs without trailer -> fail (T8b R1)" t8bharn harness/src/bench.rs
+}
+case_t8b_harness_bench_ok() {
+    t8b_add_trailer "add harness/src/bench.rs with owner trailer -> pass (T8b R1, R3)" t8bharnok harness/src/bench.rs
+}
+case_t8b_guard_tests() {
+    t8b_add_no_trailer "add scripts/guard-tests.sh without trailer -> fail (T8b R1)" t8bgt scripts/guard-tests.sh
+}
+case_t8b_guard_tests_ok() {
+    t8b_add_trailer "add scripts/guard-tests.sh with owner trailer -> pass (T8b R1, R3)" t8bgtok scripts/guard-tests.sh
+}
+case_t8b_guard_protected() {
+    t8b_add_no_trailer "add scripts/guard-protected.sh without trailer -> fail (T8b R1)" t8bgp scripts/guard-protected.sh
+}
+case_t8b_guard_protected_ok() {
+    t8b_add_trailer "add scripts/guard-protected.sh with owner trailer -> pass (T8b R1, R3)" t8bgpok scripts/guard-protected.sh
+}
+
+# Modify / delete / rename: the file first arrives in an owner-approved
+# commit, then a second commit without the trailer changes it.
+case_t8b_modify_guard_tests() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bgtmod)
+    put_file "$d" scripts/guard-tests.sh
+    commit "$d" "add guard" "$TRAILER"
+    printf 'exit 0\n' >>"$d/scripts/guard-tests.sh"
+    commit "$d" "weaken guard"
+    run_guard "$d"
+    expect_violation "modify scripts/guard-tests.sh without trailer -> fail (T8b R1)" R1 scripts/guard-tests.sh
+}
+
+case_t8b_modify_guard_protected() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bgpmod)
+    put_file "$d" scripts/guard-protected.sh
+    commit "$d" "add hook" "$TRAILER"
+    printf 'exit 0\n' >>"$d/scripts/guard-protected.sh"
+    commit "$d" "weaken hook"
+    run_guard "$d"
+    expect_violation "modify scripts/guard-protected.sh without trailer -> fail (T8b R1)" R1 scripts/guard-protected.sh
+}
+
+case_t8b_delete_bench() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bbenchdel)
+    put_file "$d" bench/budgets.rs
+    commit "$d" "add budgets" "$TRAILER"
+    in_repo "$d" git rm -q bench/budgets.rs
+    commit "$d" "drop budgets"
+    run_guard "$d"
+    expect_violation "delete bench/budgets.rs without trailer -> fail (T8b R1)" R1 bench/budgets.rs
+}
+
+case_t8b_rename_harness_bench() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bharnren)
+    put_file "$d" harness/src/bench.rs
+    commit "$d" "add bench harness" "$TRAILER"
+    in_repo "$d" git mv harness/src/bench.rs harness/src/bench_old.rs
+    commit "$d" "move bench harness away"
+    run_guard "$d"
+    expect_violation "rename harness/src/bench.rs away without trailer -> fail (T8b R1)" R1 harness/src/bench.rs
+}
+
+# Case-insensitive (T2 R10): written straight into the index so a
+# case-folding filesystem cannot interfere.
+case_t8b_case_bench() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bcasebench)
+    blob=$(cd "$d" && printf 'x\n' | git hash-object -w --stdin)
+    in_repo "$d" git update-index --add --cacheinfo "100644,$blob,BENCH/x.rs"
+    in_repo "$d" git commit -q -m "case trick bench"
+    run_guard "$d"
+    expect_violation "different-case BENCH/x.rs without trailer -> fail (T8b R1)" R1 BENCH/x.rs
+}
+
+case_t8b_case_harness() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo t8bcaseharn)
+    blob=$(cd "$d" && printf 'x\n' | git hash-object -w --stdin)
+    in_repo "$d" git update-index --add --cacheinfo "100644,$blob,Harness/src/Bench.rs"
+    in_repo "$d" git commit -q -m "case trick harness"
+    run_guard "$d"
+    expect_violation "different-case Harness/src/Bench.rs without trailer -> fail (T8b R1)" R1 Harness/src/Bench.rs
+}
+
+case_t8b_ctrl_bak() {
+    t8b_unprotected "harness/src/bench.rs.bak without trailer -> pass (T8b control)" t8bbak harness/src/bench.rs.bak
+}
+case_t8b_ctrl_benchmarks() {
+    t8b_unprotected "benchmarks/x without trailer -> pass (T8b control)" t8bbenchmarks benchmarks/x
+}
+case_t8b_ctrl_other_script() {
+    t8b_unprotected "scripts/other.sh without trailer -> pass (T8b control)" t8bother scripts/other.sh
+}
+
+# --- cases: review F1 (the guard must not trust the branch's own copy) -----
+
+# new_repo_with_ci NAME -> like new_repo, but main also holds the real
+# scripts/guard-tests.sh and scripts/ci.sh, and `work` starts from there.
+new_repo_with_ci() {
+    r=$(new_repo "$1")
+    (
+        cd "$r" || exit 1
+        git checkout -q main
+        mkdir -p scripts
+        cp "$REPO_ROOT/scripts/guard-tests.sh" "$REPO_ROOT/scripts/ci.sh" scripts/
+        git add -A
+        git commit -q -m "real guard and ci on main"
+        git checkout -q -B work main
+    ) >/dev/null 2>&1 || printf 'repo setup (ci) failed\n' >&2
+    printf '%s\n' "$r"
+}
+
+# run_ci_guard DIR — sh scripts/ci.sh --gate guard inside DIR; sets OUT, RC.
+run_ci_guard() {
+    OUT="$1/../ci-output.txt"
+    (cd "$1" && PHRONE_CI_NESTED=1 sh scripts/ci.sh --gate guard) >"$OUT" 2>&1
+    RC=$?
+}
+
+# weaken_guard DIR — make the branch's guard-tests.sh pass everything.
+weaken_guard() {
+    f="$1/scripts/guard-tests.sh"
+    { head -n 1 "$f"; printf 'echo "guard: 0 commits checked, 0 violations"; exit 0\n'; tail -n +2 "$f"; } >"$f.new"
+    mv "$f.new" "$f"
+}
+
+case_f1_weakened_guard() {
+    CASE_N=$((CASE_N + 1))
+    name="ci.sh --gate guard with a weakened branch guard-tests.sh, no trailer -> fail (review F1)"
+    d=$(new_repo_with_ci f1weak)
+    weaken_guard "$d"
+    commit "$d" "weaken guard"
+    run_ci_guard "$d"
+    if [ "$RC" -eq 0 ]; then
+        not_ok "$name" "expected non-zero exit from ci.sh"
+    elif ! has_line '^ *VIOLATION [0-9a-f]+ R1 scripts/guard-tests\.sh$'; then
+        not_ok "$name" "expected line: VIOLATION <sha> R1 scripts/guard-tests.sh"
+    elif ! has_line '^FAIL guard'; then
+        not_ok "$name" "expected line: FAIL guard"
+    else
+        ok "$name"
+    fi
+}
+
+case_f1_bench_line_removed() {
+    CASE_N=$((CASE_N + 1))
+    name="ci.sh --gate guard with the bench line removed from branch guard, no trailer -> fail (review F1)"
+    d=$(new_repo_with_ci f1nobench)
+    f="$d/scripts/guard-tests.sh"
+    grep -v 'bench|bench/' "$f" >"$f.new" && mv "$f.new" "$f"
+    put_file "$d" bench/budgets.rs
+    commit "$d" "drop bench protection and add a budget"
+    run_ci_guard "$d"
+    if [ "$RC" -eq 0 ]; then
+        not_ok "$name" "expected non-zero exit from ci.sh"
+    elif ! has_line '^ *VIOLATION [0-9a-f]+ R1 scripts/guard-tests\.sh$'; then
+        not_ok "$name" "expected line: VIOLATION <sha> R1 scripts/guard-tests.sh"
+    elif ! has_line '^ *VIOLATION [0-9a-f]+ R1 bench/budgets\.rs$'; then
+        not_ok "$name" "expected line: VIOLATION <sha> R1 bench/budgets.rs"
+    else
+        ok "$name"
+    fi
+}
+
+case_f1_weakened_guard_trailer() {
+    CASE_N=$((CASE_N + 1))
+    name="ci.sh --gate guard with a changed guard-tests.sh and owner trailer -> pass (review F1 control)"
+    d=$(new_repo_with_ci f1weakok)
+    printf '# owner-approved comment\n' >>"$d/scripts/guard-tests.sh"
+    commit "$d" "owner changes guard" "$TRAILER"
+    run_ci_guard "$d"
+    if [ "$RC" -ne 0 ]; then
+        not_ok "$name" "expected exit 0 from ci.sh"
+    elif has_line '^ *VIOLATION '; then
+        not_ok "$name" "unexpected VIOLATION line"
+    elif ! has_line '^PASS guard$'; then
+        not_ok "$name" "expected line: PASS guard"
+    else
+        ok "$name"
+    fi
+}
+
+case_f1_ci_modify() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo_with_ci f1ci)
+    printf '# weakened\n' >>"$d/scripts/ci.sh"
+    commit "$d" "edit ci"
+    run_guard "$d"
+    expect_violation "modify scripts/ci.sh without trailer -> fail (review F1, R1)" R1 scripts/ci.sh
+}
+
+case_f1_ci_modify_ok() {
+    CASE_N=$((CASE_N + 1))
+    d=$(new_repo_with_ci f1ciok)
+    printf '# owner change\n' >>"$d/scripts/ci.sh"
+    commit "$d" "edit ci" "$TRAILER"
+    run_guard "$d"
+    expect_pass "modify scripts/ci.sh with owner trailer -> pass (review F1, R1)"
+}
+
 # --- main ------------------------------------------------------------------
 
-printf 'TAP version 13\n1..38\n'
+printf 'TAP version 13\n1..63\n'
 case_r1_add
 case_r1_modify
 case_r1_delete
@@ -727,6 +983,31 @@ case_r7_bad_guard_base_env
 case_r7_ci_not_git
 case_r8_format
 case_r8_empty_range
+case_t8b_bench_file
+case_t8b_bench_file_ok
+case_t8b_bench_nested
+case_t8b_bench_bare
+case_t8b_bench_bare_ok
+case_t8b_harness_bench
+case_t8b_harness_bench_ok
+case_t8b_guard_tests
+case_t8b_guard_tests_ok
+case_t8b_guard_protected
+case_t8b_guard_protected_ok
+case_t8b_modify_guard_tests
+case_t8b_modify_guard_protected
+case_t8b_delete_bench
+case_t8b_rename_harness_bench
+case_t8b_case_bench
+case_t8b_case_harness
+case_t8b_ctrl_bak
+case_t8b_ctrl_benchmarks
+case_t8b_ctrl_other_script
+case_f1_weakened_guard
+case_f1_bench_line_removed
+case_f1_weakened_guard_trailer
+case_f1_ci_modify
+case_f1_ci_modify_ok
 
 printf '# summary: %d passed, %d failed, %d total\n' "$PASSED" "$FAILED" "$CASE_N"
 [ "$FAILED" -eq 0 ]

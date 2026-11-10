@@ -34,6 +34,7 @@ bench/                   budgets
 
 **Protected paths:**
 - `tests/scenarios/**`, `evals/golden/**` and `evals/thresholds.toml`.
+- The latency budgets and the locks (T8b): `bench/**`, `harness/src/bench.rs`, `scripts/guard-tests.sh`, `scripts/guard-protected.sh`.
 - Deleting or weakening an assertion anywhere in `tests/**`.
 
 Any of these changes needs the commit trailer `Test-change-approved-by: owner`. The CI check `guard-tests` fails without it.

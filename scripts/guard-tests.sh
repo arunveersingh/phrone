@@ -3,7 +3,9 @@
 # Checks every commit in BASE..HEAD (merges included, diffed against their first
 # parent) plus uncommitted changes ("worktree"). Without the git trailer
 # "Test-change-approved-by: owner" a change may not:
-#   R1 touch tests/scenarios/**, evals/golden/** or evals/thresholds.toml
+#   R1 touch tests/scenarios/**, evals/golden/** or evals/thresholds.toml;
+#      since T8b also bench/**, harness/src/bench.rs, scripts/guard-tests.sh
+#      and scripts/guard-protected.sh; since the T8b review also scripts/ci.sh
 #   R2 delete any file under tests/ (renames count as delete + add)
 #   R3 remove an assertion / test-marker line from a file under tests/
 #   R4 add #[ignore ...] in tests/**/*.rs unless the line says pending(...)
@@ -37,6 +39,10 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 is_protected() {
   case "$(lower "$1")" in
     tests|tests/scenarios|tests/scenarios/*|evals|evals/golden|evals/golden/*|evals/thresholds.toml) return 0 ;;
+    # T8b: latency budgets (decision 037) and the locks themselves.
+    bench|bench/*|harness/src/bench.rs|scripts/guard-tests.sh|scripts/guard-protected.sh) return 0 ;;
+    # T8b review F1: ci.sh decides whether this gate runs at all.
+    scripts/ci.sh) return 0 ;;
   esac
   return 1
 }

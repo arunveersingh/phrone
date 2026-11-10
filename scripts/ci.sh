@@ -55,7 +55,21 @@ gate_test()   {
   fi
 }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
-gate_guard()  { sh scripts/guard-tests.sh; }
+# T8b review F1: judge a branch with the guard from its base, never with the
+# branch's own (possibly weakened) copy. Falls back to the local copy only
+# when the base has none.
+gate_guard() {
+  gb="${GUARD_BASE:-main}"
+  if git cat-file -e "$gb:scripts/guard-tests.sh" 2>/dev/null; then
+    gt=$(mktemp "${TMPDIR:-/tmp}/guard-base.XXXXXX") || return 1
+    git show "$gb:scripts/guard-tests.sh" >"$gt" || { rm -f "$gt"; return 1; }
+    echo "guard: using $gb:scripts/guard-tests.sh"
+    sh "$gt"; grc=$?
+    rm -f "$gt"
+    return $grc
+  fi
+  sh scripts/guard-tests.sh
+}
 # specs/T5: every invariant and lifecycle transition has a tagged test.
 gate_coverage() { need python3 && python3 scripts/coverage-map.py; }
 gate_harness() {
