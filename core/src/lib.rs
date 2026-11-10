@@ -1,5 +1,8 @@
-//! Phrone core. Real modules (event store, replay, propagator) arrive in WP1.
+//! Phrone core: event store and hash chain (C1); replay and propagation follow in WP1.
 #![forbid(unsafe_code)]
+
+pub mod jcs;
+pub mod store;
 
 /// Crate version, as compiled.
 pub fn version() -> &'static str {

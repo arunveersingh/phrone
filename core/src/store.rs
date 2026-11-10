@@ -1,0 +1,475 @@
+//! Append-only event store with a hash chain (specs/C1; decisions 005, 036, 038).
+//!
+//! Each event is an in-toto Statement v1, stored as its JCS bytes.
+//! `header.prev` is the lowercase hex SHA-256 of the previous stored bytes,
+//! JSON `null` for the first event. `verify` recomputes everything from the
+//! stored bytes and trusts no cached column.
+
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::jcs::canonical;
+
+/// Version of the SQLite layout, kept in `meta.schema_version`.
+pub const SCHEMA_VERSION: i64 = 1;
+const STATEMENT_TYPE: &str = "https://in-toto.io/Statement/v1";
+const PREDICATE_TYPE: &str = "https://reasonfrom.com/decision-record/v0";
+const RECORD_SCHEMA_VERSION: &str = "0.1.0";
+
+const SCHEMA_SQL: &str = "
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY,
+    event_id TEXT UNIQUE NOT NULL,
+    bytes BLOB NOT NULL,
+    hash BLOB NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+";
+
+/// Source of timestamps (RFC 3339 UTC with milliseconds and "Z").
+pub trait Clock: Send {
+    fn now(&mut self) -> String;
+}
+
+/// Source of event ids ("evt_...").
+pub trait IdSource: Send {
+    fn next_id(&mut self) -> String;
+}
+
+/// The system clock.
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&mut self) -> String {
+        let d = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        rfc3339_millis(d.as_secs(), d.subsec_millis())
+    }
+}
+
+/// UUIDv7 ids, prefixed `evt_`.
+pub struct UuidV7Ids;
+
+impl IdSource for UuidV7Ids {
+    fn next_id(&mut self) -> String {
+        format!("evt_{}", uuid::Uuid::now_v7())
+    }
+}
+
+/// Deterministic sources for tests (specs/C1 R6).
+pub mod testing {
+    use super::{Clock, IdSource};
+
+    /// Always returns `.0`.
+    pub struct FixedClock(pub String);
+
+    impl Clock for FixedClock {
+        fn now(&mut self) -> String {
+            self.0.clone()
+        }
+    }
+
+    /// `evt_<prefix><next>`, then `next += 1`.
+    pub struct SeqIds {
+        pub prefix: String,
+        pub next: u64,
+    }
+
+    impl IdSource for SeqIds {
+        fn next_id(&mut self) -> String {
+            let id = format!("evt_{}{}", self.prefix, self.next);
+            self.next += 1;
+            id
+        }
+    }
+}
+
+/// An event to append.
+pub struct NewEvent {
+    pub kind: String,
+    pub actor: Value,
+    pub provenance: String,
+    pub occurred_at: Option<String>,
+    pub body: Value,
+}
+
+/// The result of an append.
+pub struct Appended {
+    pub seq: u64,
+    pub event_id: String,
+    pub hash: [u8; 32],
+}
+
+/// The chain head after a successful verify.
+pub struct Head {
+    pub count: u64,
+    pub last_hash: Option<[u8; 32]>,
+}
+
+/// The first place the chain does not verify.
+#[derive(Debug)]
+pub struct ChainError {
+    pub seq: u64,
+    pub reason: String,
+}
+
+/// Store-level errors.
+#[derive(Debug)]
+pub enum StoreError {
+    Sqlite(String),
+    Schema(String),
+    Invalid(String),
+}
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(e: rusqlite::Error) -> Self {
+        StoreError::Sqlite(e.to_string())
+    }
+}
+
+/// One project's event log (decision 036: one db, one chain).
+pub struct Store {
+    conn: Connection,
+    clock: Box<dyn Clock>,
+    ids: Box<dyn IdSource>,
+}
+
+impl Store {
+    /// Open or create with the production clock and ids.
+    pub fn open(path: &Path) -> Result<Store, StoreError> {
+        Store::open_with(path, Box::new(SystemClock), Box::new(UuidV7Ids))
+    }
+
+    /// Open or create with the given clock and ids.
+    pub fn open_with(
+        path: &Path,
+        clock: Box<dyn Clock>,
+        ids: Box<dyn IdSource>,
+    ) -> Result<Store, StoreError> {
+        let mut conn = Connection::open(path)?;
+        // Review F3: read the version before writing anything, so a file
+        // from an unknown version is refused untouched.
+        let has_meta: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
+            [],
+            |r| r.get(0),
+        )?;
+        let found: Option<String> = if has_meta {
+            conn.query_row(
+                "SELECT value FROM meta WHERE key = 'schema_version'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?
+        } else {
+            None
+        };
+        if let Some(v) = &found
+            && *v != SCHEMA_VERSION.to_string()
+        {
+            return Err(StoreError::Schema(format!(
+                "unknown schema_version {v:?} (this build knows {SCHEMA_VERSION})"
+            )));
+        }
+        // Schema (re-creating dropped triggers) and version in one transaction.
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute_batch(SCHEMA_SQL)?;
+        if found.is_none() {
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('schema_version', ?1)",
+                params![SCHEMA_VERSION.to_string()],
+            )?;
+        }
+        tx.commit()?;
+        Ok(Store { conn, clock, ids })
+    }
+
+    /// Append one event, atomically.
+    pub fn append(&mut self, ev: NewEvent) -> Result<Appended, StoreError> {
+        if !ev.body.is_object() {
+            return Err(StoreError::Invalid("body must be a JSON object".into()));
+        }
+        // Review F1: JCS writes numbers as IEEE doubles, so a larger integer
+        // would be stored as a different value. Refuse it instead.
+        check_safe_integers(&ev.body, "body")?;
+        check_safe_integers(&ev.actor, "actor")?;
+        // Review F2: take the write lock before reading the head, so a second
+        // writer waits or fails instead of racing (single writer is D1).
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let last: Option<(i64, Vec<u8>)> = tx
+            .query_row(
+                "SELECT seq, bytes FROM events ORDER BY seq DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let (seq, prev) = match &last {
+            None => (1u64, Value::Null),
+            Some((s, b)) => (seq_u64(*s)? + 1, Value::String(hex(&sha256(b)))),
+        };
+        let event_id = self.ids.next_id();
+        let recorded_at = self.clock.now();
+        let occurred_at = ev.occurred_at.unwrap_or_else(|| recorded_at.clone());
+        let predicate = json!({
+            "header": {
+                "event_id": event_id,
+                "kind": ev.kind,
+                "schema_version": RECORD_SCHEMA_VERSION,
+                "occurred_at": occurred_at,
+                "recorded_at": recorded_at,
+                "prev": prev,
+                "actor": ev.actor,
+                "provenance": ev.provenance,
+            },
+            "body": ev.body,
+        });
+        let statement = json!({
+            "_type": STATEMENT_TYPE,
+            "subject": [{"name": event_id, "digest": {"sha256": hex(&sha256(&canonical(&predicate)))}}],
+            "predicateType": PREDICATE_TYPE,
+            "predicate": predicate,
+        });
+        let bytes = canonical(&statement);
+        let hash = sha256(&bytes);
+        let seq_i = i64::try_from(seq).map_err(|_| StoreError::Invalid("seq overflow".into()))?;
+        tx.execute(
+            "INSERT INTO events (seq, event_id, bytes, hash) VALUES (?1, ?2, ?3, ?4)",
+            params![seq_i, event_id, bytes, hash.to_vec()],
+        )?;
+        tx.commit()?;
+        Ok(Appended {
+            seq,
+            event_id,
+            hash,
+        })
+    }
+
+    /// Recompute the whole chain from the stored bytes (I1).
+    pub fn verify(&self) -> Result<Head, ChainError> {
+        let rows = self.rows().map_err(|e| ChainError {
+            seq: 0,
+            reason: format!("cannot read events: {e:?}"),
+        })?;
+        let mut prev: Option<[u8; 32]> = None;
+        let mut expected = 1u64;
+        for (seq_raw, event_id, bytes, hash_col) in rows {
+            let err = |reason: String| ChainError {
+                seq: expected,
+                reason,
+            };
+            let seq = u64::try_from(seq_raw).map_err(|_| err(format!("bad seq {seq_raw}")))?;
+            if seq != expected {
+                return Err(err(format!("missing event: next stored seq is {seq}")));
+            }
+            let v: Value = serde_json::from_slice(&bytes)
+                .map_err(|e| err(format!("stored bytes are not JSON: {e}")))?;
+            if canonical(&v) != bytes {
+                return Err(err("stored bytes are not canonical (JCS)".into()));
+            }
+            let h = sha256(&bytes);
+            if hash_col.as_slice() != h.as_slice() {
+                return Err(err("hash column does not match the stored bytes".into()));
+            }
+            check_statement(&v, &event_id, prev.as_ref()).map_err(err)?;
+            prev = Some(h);
+            expected += 1;
+        }
+        Ok(Head {
+            count: expected - 1,
+            last_hash: prev,
+        })
+    }
+
+    /// `(seq, stored bytes)` in order.
+    pub fn stored(&self) -> Result<Vec<(u64, Vec<u8>)>, StoreError> {
+        self.rows()?
+            .into_iter()
+            .map(|(s, _, b, _)| Ok((seq_u64(s)?, b)))
+            .collect()
+    }
+
+    fn rows(&self) -> Result<Vec<Row>, StoreError> {
+        let mut st = self
+            .conn
+            .prepare("SELECT seq, event_id, bytes, hash FROM events ORDER BY seq")?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+}
+
+/// One stored row: seq, event_id, JCS bytes, cached hash.
+type Row = (i64, String, Vec<u8>, Vec<u8>);
+
+/// Envelope, subject digest, ids and the `prev` link of one statement.
+fn check_statement(v: &Value, event_id_col: &str, prev: Option<&[u8; 32]>) -> Result<(), String> {
+    if v.get("_type").and_then(Value::as_str) != Some(STATEMENT_TYPE) {
+        return Err("wrong or missing _type".into());
+    }
+    if v.get("predicateType").and_then(Value::as_str) != Some(PREDICATE_TYPE) {
+        return Err("wrong or missing predicateType".into());
+    }
+    let predicate = v.get("predicate").ok_or("missing predicate")?;
+    let subject = match v.get("subject").and_then(Value::as_array) {
+        Some(a) if a.len() == 1 => &a[0],
+        _ => return Err("subject must hold exactly one entry".into()),
+    };
+    let digest = subject
+        .get("digest")
+        .and_then(|d| d.get("sha256"))
+        .and_then(Value::as_str)
+        .ok_or("missing subject digest")?;
+    if digest != hex(&sha256(&canonical(predicate))) {
+        return Err("subject digest does not match the predicate".into());
+    }
+    let header = predicate.get("header").ok_or("missing header")?;
+    let header_id = header.get("event_id").and_then(Value::as_str);
+    if subject.get("name").and_then(Value::as_str) != header_id || header_id != Some(event_id_col) {
+        return Err("event_id differs between subject, header and store".into());
+    }
+    match (prev, header.get("prev")) {
+        (None, Some(Value::Null)) => Ok(()),
+        (None, _) => Err("genesis prev must be JSON null".into()),
+        (Some(h), Some(Value::String(s))) if *s == hex(h) => Ok(()),
+        (Some(_), _) => Err("prev does not match the previous event's hash".into()),
+    }
+}
+
+/// Largest integer a JSON number keeps exactly as an IEEE double (2^53 - 1).
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+/// Rejects integers outside +-(2^53 - 1) anywhere in `v` (review F1).
+fn check_safe_integers(v: &Value, at: &str) -> Result<(), StoreError> {
+    match v {
+        Value::Number(n) => {
+            let too_big = match (n.as_u64(), n.as_i64()) {
+                (Some(u), _) => u > MAX_SAFE_INTEGER,
+                (None, Some(i)) => i.unsigned_abs() > MAX_SAFE_INTEGER,
+                (None, None) => false, // a float: stored as JCS formats it
+            };
+            if too_big {
+                return Err(StoreError::Invalid(format!(
+                    "{at}: integer {n} is outside +-(2^53 - 1) and would not be stored exactly"
+                )));
+            }
+            Ok(())
+        }
+        Value::Array(a) => a
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, x)| check_safe_integers(x, &format!("{at}[{i}]"))),
+        Value::Object(o) => o
+            .iter()
+            .try_for_each(|(k, x)| check_safe_integers(x, &format!("{at}.{k}"))),
+        _ => Ok(()),
+    }
+}
+
+fn seq_u64(s: i64) -> Result<u64, StoreError> {
+    u64::try_from(s).map_err(|_| StoreError::Invalid(format!("negative seq {s}")))
+}
+
+fn sha256(b: &[u8]) -> [u8; 32] {
+    Sha256::digest(b).into()
+}
+
+fn hex(b: &[u8]) -> String {
+    const D: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(b.len() * 2);
+    for x in b {
+        s.push(char::from(D[usize::from(x >> 4)]));
+        s.push(char::from(D[usize::from(x & 0xf)]));
+    }
+    s
+}
+
+/// `YYYY-MM-DDTHH:MM:SS.mmmZ` for a Unix time (civil-from-days, H. Hinnant).
+fn rfc3339_millis(secs: u64, millis: u32) -> String {
+    let days = i64::try_from(secs / 86_400).unwrap_or(i64::MAX);
+    let rem = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{millis:03}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rfc3339_millis;
+
+    #[test]
+    fn rfc3339_known_instants() {
+        assert_eq!(rfc3339_millis(0, 0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(rfc3339_millis(951_782_400, 5), "2000-02-29T00:00:00.005Z");
+        assert_eq!(
+            rfc3339_millis(1_762_683_330, 123),
+            "2025-11-09T10:15:30.123Z"
+        );
+        assert_eq!(
+            rfc3339_millis(4_107_542_399, 999),
+            "2100-02-28T23:59:59.999Z"
+        );
+    }
+
+    // Expected values cross-checked with Python's datetime (UTC). The cases sit
+    // at century and 400-year era boundaries of the civil-from-days formula.
+    // 1900-03-01 is before 1970, so it cannot be expressed with u64 seconds.
+    #[test]
+    fn rfc3339_century_boundaries() {
+        let cases: [(u64, u32, &str); 12] = [
+            (946_684_799, 0, "1999-12-31T23:59:59.000Z"),
+            (946_684_800, 0, "2000-01-01T00:00:00.000Z"),
+            (951_868_800, 0, "2000-03-01T00:00:00.000Z"),
+            (978_220_800, 0, "2000-12-31T00:00:00.000Z"),
+            (4_107_542_400, 0, "2100-03-01T00:00:00.000Z"),
+            (4_133_980_799, 0, "2100-12-31T23:59:59.000Z"),
+            (7_263_216_000, 0, "2200-03-01T00:00:00.000Z"),
+            (10_418_889_600, 0, "2300-03-01T00:00:00.000Z"),
+            (1_078_012_800, 0, "2004-02-29T00:00:00.000Z"),
+            (31_535_999, 0, "1970-12-31T23:59:59.000Z"),
+            (68_212_800, 0, "1972-02-29T12:00:00.000Z"),
+            (2_147_483_648, 0, "2038-01-19T03:14:08.000Z"),
+        ];
+        for (secs, ms, want) in cases {
+            assert_eq!(rfc3339_millis(secs, ms), want, "secs {secs}");
+        }
+    }
+
+    #[test]
+    fn rfc3339_era_boundaries() {
+        let cases: [(u64, u32, &str); 6] = [
+            (13_569_465_599, 999, "2399-12-31T23:59:59.999Z"),
+            (13_574_563_200, 0, "2400-02-29T00:00:00.000Z"),
+            (13_574_649_600, 0, "2400-03-01T00:00:00.000Z"),
+            (13_601_001_600, 0, "2400-12-31T00:00:00.000Z"),
+            (13_601_088_000, 1, "2401-01-01T00:00:00.001Z"),
+            (253_402_300_799, 999, "9999-12-31T23:59:59.999Z"),
+        ];
+        for (secs, ms, want) in cases {
+            assert_eq!(rfc3339_millis(secs, ms), want, "secs {secs}");
+        }
+    }
+}

@@ -1,9 +1,10 @@
-//! T4 R8: invariant checks against the real core, pending until WP1.
-//!
-//! Each test is `#[ignore = "pending(<WP>)"]` so it is listed by
-//! `cargo test -- --ignored --list` and visible in the summary (harness §8.4).
-//! Until the core implements the seam, `core_sut()` returns `None` and a
-//! test run with `--ignored` FAILS (pending is never a silent pass).
+//! T4 R8: invariant checks against the real core. I1 and I8 run since C1;
+//! the rest are `#[ignore = "pending(<WP>)"]` until their WP lands, so they
+//! are listed by `cargo test -- --ignored --list` and visible in the summary
+//! (harness §8.4).
+//! Since C1, `core_sut()` returns the real store. Calls the core does not
+//! implement yet panic with `pending(<WP>)`, so a run with `--ignored` still
+//! FAILS for them (pending is never a silent pass).
 //!
 //! Assumed seam (`phrone_harness::sut::SystemUnderTest`, object-safe):
 //! ```ignore
@@ -27,9 +28,9 @@ use phrone_harness::r#gen::{self, Event, ModelState};
 use phrone_harness::sut::SystemUnderTest;
 use proptest::test_runner::{TestCaseError, TestRunner};
 
-/// The real core behind the seam. Replaced when C1 lands.
+/// The real core behind the seam (C1: event store and chain; specs/C1 R8).
 fn core_sut() -> Option<Box<dyn SystemUnderTest>> {
-    None
+    Some(Box::new(phrone_harness::core_sut::CoreSut::new()))
 }
 
 fn sut_or_fail(wp: &str) -> Box<dyn SystemUnderTest> {
@@ -53,7 +54,6 @@ fn fail(msg: String) -> TestCaseError {
 
 // covers: I1
 #[test]
-#[ignore = "pending(C1 event store)"]
 fn i1_chain_integrity_after_every_event() {
     run("C1", |evs| {
         let mut sut = sut_or_fail("C1");
@@ -69,7 +69,6 @@ fn i1_chain_integrity_after_every_event() {
 
 // covers: I8
 #[test]
-#[ignore = "pending(C1 event store)"]
 fn i8_replay_is_deterministic() {
     run("C1", |evs| {
         let mut a = sut_or_fail("C1");

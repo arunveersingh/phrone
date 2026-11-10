@@ -11,3 +11,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# specs/C1 "New dependencies": licences checked against deny.toml.
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde_json = "1"
+serde_jcs = "0.2"
+sha2 = "0.11"
+uuid = { version = "1", features = ["v7"] }
+
+# specs/C1: test-only dependencies (tests written before the implementation).
+# Licences checked against deny.toml: serde_json, sha2, tempfile, proptest are
+# MIT OR Apache-2.0; rusqlite is MIT (bundled SQLite is public domain).
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.11"
+rusqlite = { version = "0.41", features = ["bundled"] }
+tempfile = "3"
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }

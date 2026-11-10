@@ -9,6 +9,7 @@ pub mod scenario;
 pub mod models;
 
 pub mod bench;
+pub mod core_sut;
 pub mod r#gen;
 pub mod sim;
 pub mod sut;

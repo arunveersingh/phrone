@@ -903,8 +903,10 @@ case_real_repo() {
         not_ok "$name" "unexpected UNCOVERED or ERROR line"
     elif ! has_line '^COVERED I2 [0-9]+ test\(s\)$' || ! has_line '^COVERED I7 [0-9]+ test\(s\)$'; then
         not_ok "$name" "expected I2 and I7 COVERED (generator properties)"
-    elif ! has_line '^PENDING I1 [0-9]+ test\(s\)$' || ! has_line '^PENDING I9 [0-9]+ test\(s\)$'; then
-        not_ok "$name" "expected I1 and I9 PENDING (only ignored tests today)"
+    elif ! has_line '^PENDING I6 [0-9]+ test\(s\)$' || ! has_line '^PENDING I9 [0-9]+ test\(s\)$'; then
+        not_ok "$name" "expected I6 and I9 PENDING (only ignored tests today; I1 is covered since C1)"
+    elif ! has_line '^COVERED I1 [0-9]+ test\(s\)$' || ! has_line '^COVERED I8 [0-9]+ test\(s\)$'; then
+        not_ok "$name" "expected I1 and I8 COVERED (C1 event store)"
     elif ! has_line '^COVERED Decision#6 [0-9]+ test\(s\)$' || ! has_line '^COVERED Link#1 [0-9]+ test\(s\)$' \
         || ! has_line '^COVERED ReviewFlag#2 [0-9]+ test\(s\)$'; then
         not_ok "$name" "expected lifecycle transitions COVERED"

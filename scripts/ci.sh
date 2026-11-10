@@ -49,9 +49,13 @@ gate_test()   {
   need cargo && cargo test --workspace --all-features -- --show-output || return 1
   # specs/T4 R9: property tests again with a random seed. The seed is printed
   # (proptest seed: PHRONE_PROPTEST_SEED=...) so a failure can be replayed.
-  if [ -f tests/properties/generator.rs ]; then
+  # Y12 (owner OK 2026-11-10): a nested run (a copy made by the harness tests)
+  # skips this pass, which the outer run already makes. Visible, never silent.
+  if [ "$nested" = 1 ]; then
+    echo "SKIP property tests, random seed (nested run)"
+  elif [ -f tests/properties/generator.rs ]; then
     echo "property tests, random seed:"
-    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos -- --show-output
+    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos --test invariants -- --show-output
   fi
 }
 gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }

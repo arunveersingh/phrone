@@ -303,9 +303,53 @@ RS
     fi
 }
 
+# Y12 (owner-approved CI speed-up): a nested run of the test gate skips the
+# second "property tests, random seed" pass and says so visibly.
+# Note: ci.sh exports PHRONE_CI_NESTED=1 for its own children, so the gate
+# must decide from the value the caller passed in, not the exported one.
+# Gate output is indented by ci.sh, so these lines may start with spaces.
+case_nested_skips_random_seed() {
+    CASE_N=$((CASE_N + 1))
+    name="nested --gate test skips the random-seed property pass, visibly (Y12)"
+    d=$(fresh_copy nestedseed)
+    run_ci "$d" --gate test
+    if [ "$RC" -ne 0 ] || ! has_line '^PASS test$'; then
+        not_ok "$name" "expected exit 0 and PASS test"
+    elif ! has_line '^[[:space:]]*SKIP property tests, random seed \(nested run\)$'; then
+        not_ok "$name" "missing line: SKIP property tests, random seed (nested run)"
+    elif has_line '^[[:space:]]*property tests, random seed:'; then
+        not_ok "$name" "the random-seed pass ran in a nested run"
+    else
+        ok "$name"
+    fi
+}
+
+# Y12: a top-level (non-nested) run of the test gate still runs the
+# random-seed property pass. Reuses the copy and build of the case above.
+case_toplevel_runs_random_seed() {
+    CASE_N=$((CASE_N + 1))
+    name="non-nested --gate test still runs the random-seed property pass (Y12)"
+    d="$WORK/nestedseed/repo"
+    [ -d "$d" ] || d=$(fresh_copy toplevelseed)
+    OUT="$d/../ci-output-toplevel.txt"
+    (cd "$d" && env -u PHRONE_CI_NESTED sh scripts/ci.sh --gate test) >"$OUT" 2>&1
+    RC=$?
+    if [ "$RC" -ne 0 ] || ! has_line '^PASS test$'; then
+        not_ok "$name" "expected exit 0 and PASS test"
+    elif ! has_line '^[[:space:]]*property tests, random seed:'; then
+        not_ok "$name" "missing line: property tests, random seed:"
+    elif ! sed -n '/^[[:space:]]*property tests, random seed:/,$p' "$OUT" | grep -q 'proptest seed: PHRONE_PROPTEST_SEED='; then
+        not_ok "$name" "random-seed pass printed no seed"
+    elif has_line '^[[:space:]]*SKIP property tests, random seed'; then
+        not_ok "$name" "a top-level run reported the nested skip"
+    else
+        ok "$name"
+    fi
+}
+
 # --- main ------------------------------------------------------------------
 
-printf 'TAP version 13\n1..9\n'
+printf 'TAP version 13\n1..11\n'
 case_clean
 case_fmt
 case_clippy
@@ -315,6 +359,8 @@ case_tool_missing
 case_gate_fmt
 case_nested_env
 case_fail_label
+case_nested_skips_random_seed
+case_toplevel_runs_random_seed
 
 printf '# summary: %d passed, %d failed, %d total\n' "$PASSED" "$FAILED" "$CASE_N"
 [ "$FAILED" -eq 0 ]

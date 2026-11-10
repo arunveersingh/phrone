@@ -15,6 +15,10 @@ workspace = true
 # harness crate, so proptest is a normal dependency. MIT OR Apache-2.0.
 # Default features off: no fork/timeout/tempfile machinery.
 proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
+# specs/C1 R8: the real core behind the SystemUnderTest seam (our own crate),
+# and serde_json (MIT OR Apache-2.0) to describe events.
+phrone-core = { path = "../core" }
+serde_json = "1"
 
 [[test]]
 name = "lifecycle"
