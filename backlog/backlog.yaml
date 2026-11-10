@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y14
+  title: 'C3 needs event kinds for the lifecycle steps (permanent format)'
+  ask: 'The record spec event kinds (decision_point.opened/resolved, question.recorded, link.proposed/confirmed/rejected, fact.recorded/revised/withdrawn, decision.excluded/retracted/forgotten) predate decision 028 and the lifecycle tables, so most numbered transitions have no event: proposing/confirming/rejecting a candidate decision, capturing/linking/forgetting a wording, confirming/merging/rejecting a question, a fact going unused, re-confirming after review, and others. C3 replays events into these lifecycles, so it must define them, and the names become permanent on disk. (A, recommended) one named kind per transition, e.g. decision.proposed / decision.confirmed / decision.rejected / decision.reconfirmed / decision.superseded / decision.reversed, wording.captured / wording.linked, question.proposed / question.opened / question.merged / question.rejected, fact.proposed / fact.added / fact.confirmed / fact.revised / fact.unused / fact.reused / fact.withdrawn, link.proposed / link.confirmed / link.rejected (kept), with a table in the record spec mapping each kind to its lifecycle transition and every body carrying object_id and transition number so replay checks it against the machine; existing kinds stay where they already fit. (B) one generic kind object.transitioned {object_kind, object_id, transition} plus snapshot events for creation: smallest vocabulary, but less readable in the raw log. I would draft the table for A and show it to you before C3 tests are written.'
+  blocks:
+  - C3
 - id: Y13
   title: 'C2 (keys + forget) is ready on wp/C2; one snapshot test needs your choice and trailer'
   ask: 'C2 passed tests, review (F1-F7 fixed test-first) and mutation testing (13 survivors explained). The only failing check is tests/ci/coverage_map_test.sh case 37, which hard-codes which invariants are still pending: C2 covered I6, so only I9 is pending. (a) update it again (breaks at the next covered invariant), or (b, recommended) make it robust: no UNCOVERED, and every PENDING item has only ignored tests, no hard-coded ids. Either changes an assertion line, so the merge needs ! touch .phrone-dev/owner-approval.'
@@ -70,7 +75,7 @@ items:
   spec: spec/decision-record-v0.md §5.7; decisions 030, 031
   depends:
   - C1
-  status: ready
+  status: needs_you
 - id: C4
   wp: WP1
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
@@ -270,6 +275,8 @@ log:
 - '2026-11-10 11:30 C1 merged eb9c5ab with owner trailer (incl. Y12 CI speed-up); all gates green, coverage 55/57'
 - '2026-11-10 12:00 owner split C2 into C2 (store keys + forget), C2b (OS keystores), C2c (backup/recovery), C2d (keyed fingerprints); turn-log encryption to D1. C2 started (spec)'
 - '2026-11-10 19:00 C2 ready on wp/C2: tests first, review F1-F7 fixed test-first, mutants 13 explained; merge waits for the snapshot-test choice and trailer (Y13)'
+- '2026-11-10 19:10 C3 to needs_you (Y14): no event kinds for most lifecycle transitions (permanent format)'
+- '2026-11-10 19:10 idle: nothing ready (T6 waits Y10, C2 waits Y13, C3 waits Y14; the rest depend on them)'
 health:
   tests: 97 core + 197 harness (14 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 55/57 covered, 2 pending
