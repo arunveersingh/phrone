@@ -1,4 +1,10 @@
-now: null
+now:
+  id: C2
+  title: Per-decision keys + forget (store part)
+  step: spec
+  round: 1
+  since: '2026-11-10 12:00'
+  tests: '-'
 needs_you:
 - id: Y10
   title: 'T6 golden sets: the input conversations are your private sessions; where may they live?'
@@ -31,12 +37,33 @@ items:
   status: ready
 - id: C2
   wp: WP1
-  title: Per-decision keys + forget (hash over ciphertext); I6; S11
-  spec: formal-model §3
+  title: 'Per-decision keys + forget: content encrypted, forget destroys the key, hashes over ciphertext; master key behind a KeyStore trait; I6 on the store; S11 (store part)'
+  spec: formal-model §3; decisions 005, 038, 039 §1-2, 041 §5 (store part)
   depends:
   - C1
+  status: in_progress
+  note: 'Split by owner 2026-11-10 (C2/C2b/C2c/C2d). Turn-log encryption moves to D1.'
+- id: C2b
+  wp: WP1
+  title: 'OS keystores (macOS Keychain, Windows Credential Manager, Linux Secret Service) + optional passphrase mode; honest per-platform claims (decision 039)'
+  spec: decision 039 §1, §3, §4
+  depends:
+  - C2
   status: ready
-  note: 'Builds decisions 038 (hashes over ciphertext), 039 (keystore, wrapped keys, encrypted turn log, keyed fingerprints) and 041 (key backup, recovery key, forget reapplied on restore, index handling).'
+- id: C2c
+  wp: WP1
+  title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
+  spec: decision 041 §1-4, §6
+  depends:
+  - C2b
+  status: ready
+- id: C2d
+  wp: WP1
+  title: 'Keyed fingerprints: HMAC-SHA-256 per principal for dedup hashes (decision 039 §5; threat T18)'
+  spec: decision 039 §5
+  depends:
+  - C2
+  status: ready
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -59,6 +86,7 @@ items:
   spec: decisions 034, 036; spec/api-v0.md
   depends:
   - C3
+  note: 'Includes turn-log encryption under a key derived from the master key (decision 039 §2; moved here from C2 by the owner 2026-11-10).'
   status: ready
 - id: D2
   wp: WP2
@@ -240,6 +268,7 @@ log:
 - '2026-11-10 10:20 owner OK on the Y12 CI-speed proposal (nested CI runs skip the random-seed property rerun); goes in with the C1 merge under the owner trailer. Owner noted the stalled reviewers were likely waiting on permission prompts'
 - '2026-11-10 10:40 T8b merged 057cc3c with owner trailer'
 - '2026-11-10 11:30 C1 merged eb9c5ab with owner trailer (incl. Y12 CI speed-up); all gates green, coverage 55/57'
+- '2026-11-10 12:00 owner split C2 into C2 (store keys + forget), C2b (OS keystores), C2c (backup/recovery), C2d (keyed fingerprints); turn-log encryption to D1. C2 started (spec)'
 health:
   tests: 97 core + 197 harness (14 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 55/57 covered, 2 pending
