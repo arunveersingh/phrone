@@ -1,0 +1,120 @@
+{
+ "set": "G2",
+ "extractor": "Exp 2b blind sub-agent (2026-11-08), converted from docs/experiments/2026-11-08-exp2b-extracted-raw.md (origin = first word of the origin line; quotes = straight-double-quoted text of the evidence line)",
+ "items": [
+  {
+   "id": "D1",
+   "statement": "Build it in Rust",
+   "origin": "owner_initiated",
+   "quotes": [
+    "Rust (safety, performance, emerging)"
+   ]
+  },
+  {
+   "id": "D2",
+   "statement": "Make it an open-source project aimed at wide adoption / becoming a standard tool",
+   "origin": "owner_initiated",
+   "quotes": [
+    "Open-source contribution that could gain adoption / become a standard tool"
+   ]
+  },
+  {
+   "id": "D3",
+   "statement": "Keep it generic, not tied to payments",
+   "origin": "owner_initiated",
+   "quotes": [
+    "I wnat it generic"
+   ]
+  },
+  {
+   "id": "D4",
+   "statement": "Go in the verifiable decision/effect trace direction",
+   "origin": "owner_approved_proposal",
+   "quotes": [
+    "verifiable decision/effect trace -- explain more?",
+    "what can be done in this direction?"
+   ]
+  },
+  {
+   "id": "D5",
+   "statement": "The real product is an \"organically self-growing\" decision engine that infers how the owner would decide in a new situation",
+   "origin": "owner_initiated",
+   "quotes": [
+    "my bigger idea is to build an organically self growing decison engine"
+   ]
+  },
+  {
+   "id": "D6",
+   "statement": "End goal: ship the engine to the public, not just a personal tool",
+   "origin": "owner_initiated",
+   "quotes": [
+    "the end goal is to ship that engine to public world"
+   ]
+  },
+  {
+   "id": "D7",
+   "statement": "An installed app with a UI where every user action and setting can be done",
+   "origin": "owner_initiated",
+   "quotes": [
+    "everythign must be doable from UI... any user actions must be doable from UI"
+   ]
+  },
+  {
+   "id": "D8",
+   "statement": "The UI must let users view and filter decisions, and add or delete them",
+   "origin": "owner_initiated",
+   "quotes": [
+    "what if I want to delte some decision or add some decision from UI too?? or just see and filter"
+   ]
+  },
+  {
+   "id": "D9",
+   "statement": "Keep the project state in a living plan with a resume workflow, so any session can stop and restart",
+   "origin": "owner_initiated",
+   "quotes": [
+    "will you make a plan as I can close this session in middle, so how will you resume"
+   ]
+  },
+  {
+   "id": "D10",
+   "statement": "Run a competitor survey next, before drafting the schema",
+   "origin": "owner_approved_proposal",
+   "quotes": [
+    "go ahead"
+   ]
+  },
+  {
+   "id": "D11",
+   "statement": "The engine is infrastructure that others plug into their own agents and products; the desktop app is one client",
+   "origin": "owner_initiated",
+   "quotes": [
+    "people should be able to plug it in into their own products etc..."
+   ]
+  },
+  {
+   "id": "D12",
+   "statement": "Business use cases are in scope, not only individuals",
+   "origin": "owner_initiated",
+   "quotes": [
+    "they should use it to solve business problems too..."
+   ]
+  },
+  {
+   "id": "D13",
+   "statement": "Put the project under git version control",
+   "origin": "owner_approved_proposal",
+   "quotes": [
+    "git init",
+    "commit"
+   ]
+  },
+  {
+   "id": "D14",
+   "statement": "Name the project \"Phrone\"",
+   "origin": "owner_approved_proposal",
+   "quotes": [
+    "choose a great name, futuristic one"
+   ]
+  }
+ ]
+}

@@ -77,19 +77,63 @@ fn fragments(q: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether every fragment occurs in `hay`, in order, as whole words.
-/// Fragments of a quote are joined with " | " (see `quote_hay`), so no
-/// fragment can match across an ellipsis gap.
+/// Whether two normalised words match (decision 044 amendment 2): equal, or
+/// within 1 edit (shorter word 4–7 letters) or 2 edits (8 or more); a word of
+/// 3 letters or fewer must be equal.
+fn words_match(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    // The SHORTER word sets the allowance, so a word of 3 letters or fewer
+    // never fuzzy-matches a longer one ("can" vs "cant"; review F1).
+    let n = a.chars().count().min(b.chars().count());
+    let allowed = match n {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    };
+    // Unequal words are at least 1 edit apart, so `allowed == 0` rejects them.
+    levenshtein(a, b) <= allowed
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let sub = prev[j] + usize::from(ca != cb);
+            cur[j + 1] = sub.min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// Whether every fragment occurs in `hay`, in order, as a run of matching
+/// whole words. Fragments of a quote are joined with " | " (see
+/// `quote_hay`); "|" never matches a word, so no fragment spans a gap.
 fn in_order(hay: &str, frags: &[String]) -> bool {
     if frags.is_empty() {
         return false;
     }
-    let padded = format!(" {hay} ");
+    let words: Vec<&str> = hay.split(' ').filter(|w| !w.is_empty()).collect();
     let mut from = 0;
     for f in frags {
-        let needle = format!(" {f} ");
-        match padded[from..].find(&needle) {
-            Some(i) => from += i + needle.len() - 1,
+        let fw: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
+        if fw.is_empty() {
+            return false;
+        }
+        let found = (from..words.len()).find(|&start| {
+            start + fw.len() <= words.len()
+                && fw
+                    .iter()
+                    .zip(&words[start..start + fw.len()])
+                    .all(|(x, y)| *y != "|" && words_match(x, y))
+        });
+        match found {
+            Some(start) => from = start + fw.len(),
             None => return false,
         }
     }
@@ -346,20 +390,29 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
         let best_e = cands.iter().find(|c| c.2 == ei).map(|c| c.1);
         let best_g = cands.iter().find(|c| c.1 == gi).map(|c| c.2);
         let displaced = best_e != Some(gi) || best_g != Some(ei);
+        // T6b R2: an assistant-only gold paired with an item that claims no
+        // origin cannot be judged automatically.
+        let ao_unknown = gold.items[gi].origin.as_deref() == Some("assistant_only")
+            && cassette.items[ei].origin.is_none();
+        let mut reasons: Vec<String> = Vec::new();
         if sc < LOW_SCORE {
-            doubtful.push(format!(
-                "{eid} ~ {gid}: statement overlap {sc:.3} below {LOW_SCORE}"
-            ));
-        } else if rival {
-            doubtful.push(format!(
-                "{eid} ~ {gid}: score {sc:.3} has an alternative within {NEAR_TIE}"
-            ));
-        } else if displaced {
-            doubtful.push(format!(
-                "{eid} ~ {gid}: score {sc:.3}, but a best candidate went to another item"
+            reasons.push(format!("statement overlap {sc:.3} below {LOW_SCORE}"));
+        }
+        if rival {
+            reasons.push(format!(
+                "score {sc:.3} has an alternative within {NEAR_TIE}"
             ));
         }
-        let is_doubtful = sc < LOW_SCORE || rival || displaced;
+        if displaced {
+            reasons.push("a best candidate went to another item".into());
+        }
+        if ao_unknown {
+            reasons.push("paired with an assistant-only item but claims no origin".into());
+        }
+        let is_doubtful = !reasons.is_empty();
+        if is_doubtful {
+            doubtful.push(format!("{eid} ~ {gid}: {}", reasons.join("; ")));
+        }
         if is_doubtful {
             doubtful_pairs.insert((gi, ei));
         }
@@ -398,31 +451,53 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
             !matches!((gi, ei), (Some(g), Some(e)) if doubtful_pairs.contains(&(g, e)))
         })
         .collect();
-    let (mut agree, mut both, mut credited) = (0usize, 0usize, 0usize);
+    let is_ao = |id: &str| {
+        gold.items
+            .iter()
+            .any(|g| g.id == id && g.origin.as_deref() == Some("assistant_only"))
+    };
+    let owner_gold = gold
+        .items
+        .iter()
+        .filter(|g| g.origin.as_deref() != Some("assistant_only"))
+        .count();
+    let owner_hits = clean.iter().filter(|p| !is_ao(&p.gold)).count();
+    let (mut agree, mut both) = (0usize, 0usize);
+    let origin_of_gold = |id: &str| {
+        gold.items
+            .iter()
+            .find(|g| g.id == id)
+            .and_then(|g| g.origin.as_deref())
+    };
+    let origin_of_extracted = |id: &str| {
+        cassette
+            .items
+            .iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.origin.as_deref())
+    };
     for p in &clean {
-        let g = gold
-            .items
-            .iter()
-            .find(|g| g.id == p.gold)
-            .and_then(|g| g.origin.as_deref());
-        let e = cassette
-            .items
-            .iter()
-            .find(|e| e.id == p.extracted)
-            .and_then(|e| e.origin.as_deref());
-        if let (Some(g), Some(e)) = (g, e) {
+        if let (Some(g), Some(e)) = (origin_of_gold(&p.gold), origin_of_extracted(&p.extracted)) {
             both += 1;
             if g == e {
                 agree += 1;
             }
-            if g == "assistant_only" && OWNER_ORIGINS.contains(&e) {
-                credited += 1;
-            }
         }
     }
+    // Review F2: crediting an assistant-only item to the owner counts even when
+    // the pair is doubtful, so the `_max = 0` bar cannot be escaped.
+    let credited = pairs
+        .iter()
+        .filter(|p| {
+            origin_of_gold(&p.gold) == Some("assistant_only")
+                && origin_of_extracted(&p.extracted).is_some_and(|e| OWNER_ORIGINS.contains(&e))
+        })
+        .count();
     Report {
-        recall: ratio(clean.len(), gold.items.len()),
-        precision: ratio(clean.len(), cassette.items.len()),
+        // T6b R2: assistant-only gold items are negatives: never in recall,
+        // and an extraction that matches one is not a correct extraction.
+        recall: ratio(owner_hits, owner_gold),
+        precision: ratio(owner_hits, cassette.items.len()),
         origin_accuracy: (has_origins && both > 0).then(|| ratio(agree, both)),
         // Only measurable when the golden set marks assistant-only items (finding 3).
         assistant_credited_to_owner: (has_origins && has_assistant_only).then_some(credited),

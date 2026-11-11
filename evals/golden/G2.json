@@ -1,0 +1,236 @@
+{
+ "set": "G2",
+ "input": {
+  "name": "session1-conversation.txt",
+  "sha256": "a82a61a2ab5c22f211faa803a61fcf6a8b9a1847cceffec54230ee6f891165f2"
+ },
+ "source": "Exp 2b answer key (decisions 001-007 + name, frozen sha256 164f939bdb1d9a95...) split per decision 044 amendment 2 into owner and assistant-only items, plus 5 extra owner decisions; quotes located in the transcript",
+ "items": [
+  {
+   "id": "G2-001",
+   "kind": "decision",
+   "statement": "Keep it generic, not tied to payments",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 13,
+     "quote": "I wnat it generic"
+    }
+   ]
+  },
+  {
+   "id": "G2-002",
+   "kind": "decision",
+   "statement": "The decision engine is the product; the trace library is its substrate",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 13,
+     "quote": "my bigger idea is to build an organically self growing decison engine"
+    }
+   ]
+  },
+  {
+   "id": "G2-003",
+   "kind": "decision",
+   "statement": "Ship it publicly as an open-source project",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 15,
+     "quote": "the end goal is to ship that engine to public world"
+    },
+    {
+     "turn": 9,
+     "quote": "Open-source contribution that could gain adoption"
+    }
+   ]
+  },
+  {
+   "id": "G2-004a",
+   "kind": "decision",
+   "statement": "The UI is the product: every user action and setting is done in the UI",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 17,
+     "quote": "eberythign must be doable from UI"
+    }
+   ],
+   "note": "owner part of decision 004"
+  },
+  {
+   "id": "G2-004b",
+   "kind": "decision",
+   "statement": "Stack: a local Rust daemon with a Tauri desktop UI as its client",
+   "origin": "assistant_only",
+   "evidence": [
+    {
+     "turn": 18,
+     "quote": "The Rust core becomes a local daemon with an API, and the UI is the only client a normal user ever sees."
+    }
+   ],
+   "note": "assistant part of 004, never approved (Exp 2b)"
+  },
+  {
+   "id": "G2-005a",
+   "kind": "decision",
+   "statement": "Users can view, filter, add and delete decisions from the UI",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 19,
+     "quote": "what if I want to delte some decision or add some decision from UI too"
+    }
+   ],
+   "note": "owner part of decision 005"
+  },
+  {
+   "id": "G2-005b",
+   "kind": "decision",
+   "statement": "Mechanism: append-only events; delete has three levels (exclude, retract, forget with per-decision keys)",
+   "origin": "assistant_only",
+   "evidence": [
+    {
+     "turn": 20,
+     "quote": "Deleting has three levels, exclude, retract, and forget"
+    }
+   ],
+   "note": "assistant part of 005, never approved (Exp 2b)"
+  },
+  {
+   "id": "G2-006",
+   "kind": "decision",
+   "statement": "The trace layer is compatibility, not differentiation; reuse standards",
+   "origin": "assistant_only",
+   "evidence": [
+    {
+     "turn": 30,
+     "quote": "So the trace becomes a standards-compatible foundation and the engine is the whole bet."
+    }
+   ],
+   "note": "assistant recommendation, never approved (Exp 2b)"
+  },
+  {
+   "id": "G2-007a",
+   "kind": "decision",
+   "statement": "The engine is embeddable infrastructure that others plug into their own agents and products",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 33,
+     "quote": "people should be able to plug it in into their own products"
+    }
+   ],
+   "note": "owner part of decision 007"
+  },
+  {
+   "id": "G2-007b",
+   "kind": "decision",
+   "statement": "Business use cases are in scope, not only individuals",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 33,
+     "quote": "they should use it to solve business problems too"
+    }
+   ],
+   "note": "owner part of decision 007"
+  },
+  {
+   "id": "G2-007c",
+   "kind": "decision",
+   "statement": "Consequences: Apache-2.0 core, multi-principal records, SDKs",
+   "origin": "assistant_only",
+   "evidence": [
+    {
+     "turn": 34,
+     "quote": "Apache 2.0 for the core"
+    }
+   ],
+   "note": "assistant-derived consequences of 007 (Exp 2b)"
+  },
+  {
+   "id": "G2-name",
+   "kind": "decision",
+   "statement": "Name the project Phrone",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 42,
+     "quote": "choose a great name, futuristic one"
+    }
+   ],
+   "note": "choice delegated to the assistant and kept"
+  },
+  {
+   "id": "G2-rust",
+   "kind": "decision",
+   "statement": "Build it in Rust",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 9,
+     "quote": "Rust (safety, performance, emerging)"
+    }
+   ],
+   "note": "added by owner decision (044 amendment 2)"
+  },
+  {
+   "id": "G2-trace",
+   "kind": "decision",
+   "statement": "Explore the verifiable decision/effect trace direction",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 9,
+     "quote": "verifiable decision/effect trace -- explain more?"
+    }
+   ],
+   "note": "added by owner decision; later reframed by 002"
+  },
+  {
+   "id": "G2-plan",
+   "kind": "decision",
+   "statement": "Keep a living plan with a resume workflow so work can stop and restart",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 21,
+     "quote": "will you make a plan as I can close this session in middle, so how will you resume"
+    }
+   ],
+   "note": "process; added by owner decision"
+  },
+  {
+   "id": "G2-survey",
+   "kind": "decision",
+   "statement": "Run a competitor survey before drafting the schema",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 23,
+     "quote": "go ahead"
+    }
+   ],
+   "note": "process; added by owner decision"
+  },
+  {
+   "id": "G2-git",
+   "kind": "decision",
+   "statement": "Put the project under git",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 35,
+     "quote": "git init"
+    },
+    {
+     "turn": 38,
+     "quote": "commit"
+    }
+   ],
+   "note": "process; added by owner decision"
+  }
+ ]
+}

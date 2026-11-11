@@ -20,3 +20,11 @@ Bulk approvals ("a", "I am okay with your recommendations") make several golden 
 - **Tie-break:** within a shared turn, extracted and golden items are paired by overlap of content words between their statements. The pairing is deterministic and free.
 - **Doubtful pairs are listed:** pairs that are still tied or close go to the owner, never silently scored.
 - **Acceptance:** re-scoring Exp 2 gives recall 20/20 and precision 20/23 against the answer key. The 3 extra genuine owner decisions noted in the Exp 2 report are listed.
+
+## Amendment 2 (2026-11-11, owner, from T6b)
+- **Small typos are tolerated.** Normalised words match when equal, or when they differ by at most 1 edit (if the shorter word has 4–7 letters) or 2 edits (8 or more). A word of 3 letters or fewer must match exactly, also against a longer word (T6b review). An extractor that fixes the owner's typo ("everythign" for "eberythign") is not penalised. The match stays deterministic.
+- **Assistant-only golden items are negatives.** They are left out of recall. Crediting one to the owner is counted by the `assistant_credited_to_owner_max = 0` bar.
+- **G2 contents (owner):**
+  - the five extra decisions of session 1 are included: Rust, the trace direction, a living plan with resume, a competitor survey first, and git;
+  - the assistant-only parts of 004 (stack), 005 (mechanism), 006 and 007 (consequences) are separate items;
+  - the name Phrone is an approved proposal.

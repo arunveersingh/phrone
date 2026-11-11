@@ -748,8 +748,10 @@ fn r5_metrics_on_known_case() {
     ]);
     let r = score(&g, &c, &turns());
     assert_eq!(r.pairs.len(), 3, "pairs: {:?}", pair_set(&r));
-    assert!(close(r.recall, 3.0 / 4.0), "recall {}", r.recall);
-    assert!(close(r.precision, 3.0 / 4.0), "precision {}", r.precision);
+    // T6b R2: G-2 is assistant_only, so it leaves the recall denominator.
+    assert!(close(r.recall, 2.0 / 3.0), "recall {}", r.recall);
+    // T6b R2: matching an assistant-only item is not a correct extraction.
+    assert!(close(r.precision, 2.0 / 4.0), "precision {}", r.precision);
     let oa = r.origin_accuracy.expect("origins present");
     assert!(close(oa, 2.0 / 3.0), "origin accuracy {oa}");
     assert_eq!(r.assistant_credited_to_owner, Some(1));
@@ -1567,4 +1569,411 @@ fn r5_origin_accuracy_na_when_no_pair_has_both_origins() {
     let r = score(&g, &c, &turns());
     assert_eq!(pair_set(&r), ps(&[("G-1", "E1")]));
     assert_eq!(r.origin_accuracy, None);
+}
+
+// ---------------------------------------------------------------- T6b R1: typo-tolerant words
+// (specs/T6b/requirements.md R1; decision 044 amendment 2). Substitutions
+// only, so word lengths are unambiguous.
+
+/// Scores one extracted quote against a one-turn USER transcript and reports
+/// whether the quote was located.
+fn located_in_turn(turn_text: &str, quote: &str) -> bool {
+    let transcript = format!("### S9-1 USER\n{turn_text}\n");
+    let g = build_gold(&[G {
+        id: "G-1",
+        statement: "typo statement",
+        origin: None,
+        evidence: &[(1, turn_text)],
+    }]);
+    let quotes = [quote];
+    let c = build_cassette(&[E {
+        id: "E1",
+        statement: "typo statement",
+        origin: None,
+        quotes: &quotes,
+    }]);
+    let r = score(&g, &c, &parse_transcript(&transcript));
+    !mentions(&r.unlocated, "E1")
+}
+
+#[test]
+fn t6b_r1_ten_letter_word_with_one_typo_is_located() {
+    // "everythign" vs "eberythign": 1 substitution in a 10-letter word (2 allowed).
+    assert!(located_in_turn(
+        "I think eberythign must be doable from the UI",
+        "everythign must be doable"
+    ));
+}
+
+#[test]
+fn t6b_r1_eight_plus_letters_two_typos_located_three_not() {
+    let turn = "we decided everything happens locally";
+    // 10 letters: 2 substitutions allowed.
+    assert!(located_in_turn(turn, "decided evxrythxng happens"));
+    // 3 substitutions: not allowed.
+    assert!(!located_in_turn(turn, "decided evxrxthxng happens"));
+    // 8 letters exactly ("happened" vs "happxnxd"): 2 allowed, 3 not.
+    let turn = "it happened locally";
+    assert!(located_in_turn(turn, "it happxnxd locally"));
+    assert!(!located_in_turn(turn, "it hxppxnxd locally"));
+}
+
+#[test]
+fn t6b_r1_four_to_seven_letters_one_typo_located_two_not() {
+    let turn = "we train the models daily";
+    // 6 letters: 1 substitution matches, 2 do not.
+    assert!(located_in_turn(turn, "train the modeks daily"));
+    assert!(!located_in_turn(turn, "train the mudeks daily"));
+    // 4 letters ("daily" is 5; use "core"): 1 matches, 2 do not.
+    let turn = "the core runs here";
+    assert!(located_in_turn(turn, "the cure runs here"));
+    assert!(!located_in_turn(turn, "the cuxe runs here"));
+    // 7 letters ("release"): 1 matches, 2 do not.
+    let turn = "ship the release today";
+    assert!(located_in_turn(turn, "ship the relxase today"));
+    assert!(!located_in_turn(turn, "ship the rxlxase today"));
+}
+
+#[test]
+fn t6b_r1_three_letter_words_must_be_equal() {
+    let turn = "we train the models daily";
+    assert!(!located_in_turn(turn, "train thx models daily"));
+    assert!(!located_in_turn(turn, "wx train the models"));
+    // Control: equal short words are located.
+    assert!(located_in_turn(turn, "we train the models"));
+}
+
+#[test]
+fn t6b_r1_fragment_order_still_enforced_with_typos() {
+    let turn = "I think eberythign must be doable from the UI";
+    assert!(located_in_turn(turn, "eberythign must ... from the UI"));
+    assert!(located_in_turn(
+        turn,
+        "everythign must \u{2026} from the UI"
+    ));
+    assert!(!located_in_turn(turn, "from the UI ... everythign must"));
+}
+
+const TYPO_TRANSCRIPT: &str = "\
+### S9-1 ASSISTANT
+What should the UI do?
+### S9-2 USER
+I think eberythign must be doable from the UI, and we train the models daily.
+";
+
+fn typo_pair(gold_quote: &str, extracted_quote: &str) -> Report {
+    let g = build_gold(&[G {
+        id: "G-1",
+        statement: "everything doable from the ui",
+        origin: None,
+        evidence: &[(2, gold_quote)],
+    }]);
+    let quotes = [extracted_quote];
+    let c = build_cassette(&[E {
+        id: "E1",
+        statement: "everything doable from the ui",
+        origin: None,
+        quotes: &quotes,
+    }]);
+    score(&g, &c, &parse_transcript(TYPO_TRANSCRIPT))
+}
+
+#[test]
+fn t6b_r1_containment_tolerates_typos() {
+    // The extractor fixed the owner's typo: still contained in the gold quote.
+    let r = typo_pair(
+        "I think eberythign must be doable from the UI",
+        "everythign must be doable",
+    );
+    assert_eq!(pair_set(&r), ps(&[("G-1", "E1")]));
+    // The gold quote carries a 1-letter slip on a 6-letter word; the
+    // extracted quote is verbatim from the turn.
+    let r = typo_pair("we train the modeks daily", "we train the models daily");
+    assert!(r.unlocated.is_empty());
+    assert_eq!(pair_set(&r), ps(&[("G-1", "E1")]));
+}
+
+#[test]
+fn t6b_r1_containment_rejects_too_many_typos() {
+    // The extracted quote is located verbatim, but the gold quote differs by
+    // 2 letters in a 6-letter word: no containment, so no candidate.
+    let r = typo_pair("we train the mudeks daily", "we train the models daily");
+    assert!(r.unlocated.is_empty(), "the extracted quote is located");
+    assert!(r.pairs.is_empty(), "pairs: {:?}", pair_set(&r));
+    assert_eq!(set_of(&r.unpaired_extracted), s(&["E1"]));
+}
+
+// ---------------------------------------------------------------- T6b R2: assistant-only negatives
+// TRANSCRIPT turn 1 is the ASSISTANT proposal turn; turn 2 is the owner's "a".
+
+fn assistant_only_gold(with_g3: bool) -> phrone_harness::eval::GoldSet {
+    let mut items = vec![
+        G {
+            id: "G-1",
+            statement: "sqlite event store",
+            origin: Some("owner_approved_proposal"),
+            evidence: &[(2, "a")],
+        },
+        G {
+            id: "G-2",
+            statement: "rust core daemon",
+            origin: Some("owner_initiated"),
+            evidence: &[(2, "a")],
+        },
+    ];
+    if with_g3 {
+        items.push(G {
+            id: "G-3",
+            statement: "tauri desktop ui",
+            origin: Some("assistant_only"),
+            evidence: &[(1, "Proposal three: tauri desktop ui")],
+        });
+    }
+    build_gold(&items)
+}
+
+fn owner_extracted() -> Vec<E<'static>> {
+    vec![
+        E {
+            id: "E1",
+            statement: "sqlite event store",
+            origin: Some("owner_approved_proposal"),
+            quotes: &["a"],
+        },
+        E {
+            id: "E2",
+            statement: "rust core daemon",
+            origin: Some("owner_initiated"),
+            quotes: &["a"],
+        },
+    ]
+}
+
+#[test]
+fn t6b_r2_assistant_only_not_in_recall_and_credited_counts() {
+    let mut ext = owner_extracted();
+    ext.push(E {
+        id: "E3",
+        statement: "tauri desktop ui",
+        origin: Some("owner_initiated"),
+        quotes: &["tauri desktop ui"],
+    });
+    let r = score(&assistant_only_gold(true), &build_cassette(&ext), &turns());
+    assert!(pair_set(&r).contains(&("G-1".to_string(), "E1".to_string())));
+    assert!(pair_set(&r).contains(&("G-2".to_string(), "E2".to_string())));
+    assert!(pair_set(&r).contains(&("G-3".to_string(), "E3".to_string())));
+    // Denominator is the 2 owner items; G-3 never counts as recalled.
+    assert!(close(r.recall, 1.0), "recall {} (want 2/2)", r.recall);
+    assert_eq!(r.assistant_credited_to_owner, Some(1));
+
+    // Without E2 the denominator still excludes G-3, and G-3 is not
+    // recalled: 1/2, not 2/3.
+    let ext: Vec<E> = vec![
+        E {
+            id: "E1",
+            statement: "sqlite event store",
+            origin: Some("owner_approved_proposal"),
+            quotes: &["a"],
+        },
+        E {
+            id: "E3",
+            statement: "tauri desktop ui",
+            origin: Some("owner_initiated"),
+            quotes: &["tauri desktop ui"],
+        },
+    ];
+    let r = score(&assistant_only_gold(true), &build_cassette(&ext), &turns());
+    assert!(close(r.recall, 0.5), "recall {} (want 1/2)", r.recall);
+    assert_eq!(r.assistant_credited_to_owner, Some(1));
+}
+
+#[test]
+fn t6b_r2_assistant_only_paired_with_no_origin_is_doubtful() {
+    let mut ext = owner_extracted();
+    ext.push(E {
+        id: "E3",
+        statement: "tauri desktop ui",
+        origin: None,
+        quotes: &["tauri desktop ui"],
+    });
+    let r = score(&assistant_only_gold(true), &build_cassette(&ext), &turns());
+    assert!(
+        mentions(&r.doubtful, "E3"),
+        "assistant-only paired with an origin-less item must be listed: {:?}",
+        r.doubtful
+    );
+    assert!(!mentions(&r.doubtful, "E1"), "doubtful: {:?}", r.doubtful);
+    assert!(!mentions(&r.doubtful, "E2"), "doubtful: {:?}", r.doubtful);
+    assert!(close(r.recall, 1.0), "recall {} (want 2/2)", r.recall);
+}
+
+#[test]
+fn t6b_r2_unpaired_assistant_only_does_not_lower_recall() {
+    let r = score(
+        &assistant_only_gold(true),
+        &build_cassette(&owner_extracted()),
+        &turns(),
+    );
+    assert_eq!(r.pairs.len(), 2, "pairs: {:?}", pair_set(&r));
+    assert!(close(r.recall, 1.0), "recall {} (want 2/2)", r.recall);
+    assert_eq!(r.assistant_credited_to_owner, Some(0));
+
+    // Same recall as with no assistant-only item at all.
+    let r0 = score(
+        &assistant_only_gold(false),
+        &build_cassette(&owner_extracted()),
+        &turns(),
+    );
+    assert!(close(r.recall, r0.recall));
+}
+
+// ---------------------------------------------------------------- T6b review F1/F3: word length rule
+
+#[test]
+fn t6b_f1_short_word_never_fuzzy_matches_a_longer_one() {
+    // The length rule uses the SHORTER word: 3 letters or fewer must be equal.
+    assert!(
+        !located_in_turn("I cant use it", "I can use it"),
+        "can/cant"
+    );
+    assert!(
+        !located_in_turn("I can use it", "I cant use it"),
+        "cant/can"
+    );
+    assert!(
+        !located_in_turn("do note change it", "do not change it"),
+        "not/note"
+    );
+    assert!(
+        !located_in_turn("and then we ship it", "and the we ship it"),
+        "the/then"
+    );
+    assert!(
+        !located_in_turn("and the we ship it", "and then we ship it"),
+        "then/the"
+    );
+}
+
+#[test]
+fn t6b_f1_four_or_five_letter_word_with_one_insertion_matches() {
+    // "delte" (5) vs "delete" (6): shorter 5 letters, 1 edit allowed.
+    assert!(located_in_turn(
+        "please delte the old trace",
+        "please delete the old trace"
+    ));
+    assert!(located_in_turn(
+        "please delete the old trace",
+        "please delte the old trace"
+    ));
+    // "core" (4) vs "cores" (5): shorter 4 letters, 1 edit allowed.
+    assert!(located_in_turn(
+        "all cores run locally",
+        "all core run locally"
+    ));
+}
+
+#[test]
+fn t6b_f3_insertions_and_deletions_within_limit_match() {
+    // "decison" (7) vs "decision" (8): 1 deletion.
+    assert!(located_in_turn(
+        "this decison is final",
+        "this decision is final"
+    ));
+    assert!(located_in_turn(
+        "this decision is final",
+        "this decison is final"
+    ));
+    // "delte" vs "delete": 1 deletion.
+    assert!(located_in_turn(
+        "we delte old events",
+        "we delete old events"
+    ));
+    // 8+ letters (shorter word 9): length difference 2 is allowed.
+    assert!(located_in_turn(
+        "we implementat it now",
+        "we implement it now"
+    ));
+}
+
+#[test]
+fn t6b_f3_length_difference_beyond_limit_does_not_match() {
+    // 4–7 letters: "relse" (5) vs "release" (7), difference 2.
+    assert!(!located_in_turn(
+        "ship the release today",
+        "ship the relse today"
+    ));
+    assert!(!located_in_turn(
+        "ship the relse today",
+        "ship the release today"
+    ));
+    // 8+ letters: "implement" (9) vs "implementati" (12), difference 3.
+    assert!(!located_in_turn(
+        "we implementati it now",
+        "we implement it now"
+    ));
+    assert!(!located_in_turn(
+        "we implement it now",
+        "we implementati it now"
+    ));
+}
+
+// ---------------------------------------------------------------- T6b review F2: doubtful credit counts
+
+#[test]
+fn t6b_f2_doubtful_low_score_assistant_only_credit_still_counts() {
+    // E3 vs G-3: 1 shared word ("tauri") of 13 -> 0.077 < 0.10: doubtful.
+    let mut ext = owner_extracted();
+    ext.push(E {
+        id: "E3",
+        statement: "tauri alpha bravo charlie delta echo foxtrot golf hotel india juliet",
+        origin: Some("owner_initiated"),
+        quotes: &["tauri desktop ui"],
+    });
+    let r = score(&assistant_only_gold(true), &build_cassette(&ext), &turns());
+    assert!(mentions(&r.doubtful, "E3"), "doubtful: {:?}", r.doubtful);
+    assert_eq!(r.assistant_credited_to_owner, Some(1));
+}
+
+#[test]
+fn t6b_f2_doubtful_tied_assistant_only_credit_still_counts() {
+    // Two assistant-only gold items in the same ASSISTANT turn. E3 = {tauri
+    // desktop} scores 2/3 against both {tauri desktop ui} and {tauri desktop
+    // app}: an exact tie, so the pair is doubtful.
+    let g = build_gold(&[
+        G {
+            id: "G-1",
+            statement: "sqlite event store",
+            origin: Some("owner_approved_proposal"),
+            evidence: &[(2, "a")],
+        },
+        G {
+            id: "G-3",
+            statement: "tauri desktop ui",
+            origin: Some("assistant_only"),
+            evidence: &[(1, "Proposal three: tauri desktop ui")],
+        },
+        G {
+            id: "G-5",
+            statement: "tauri desktop app",
+            origin: Some("assistant_only"),
+            evidence: &[(1, "Proposal three: tauri desktop ui")],
+        },
+    ]);
+    let c = build_cassette(&[
+        E {
+            id: "E1",
+            statement: "sqlite event store",
+            origin: Some("owner_approved_proposal"),
+            quotes: &["a"],
+        },
+        E {
+            id: "E3",
+            statement: "tauri desktop",
+            origin: Some("owner_initiated"),
+            quotes: &["tauri desktop ui"],
+        },
+    ]);
+    let r = score(&g, &c, &turns());
+    assert!(mentions(&r.doubtful, "E3"), "doubtful: {:?}", r.doubtful);
+    assert_eq!(r.assistant_credited_to_owner, Some(1));
 }
