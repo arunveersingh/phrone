@@ -9,13 +9,6 @@ needs_you:
   ask: 'Q1 detect removed/replaced hooks or swapped store; Q2 how the owner channel proves it is the owner; Q3 defences against poisoned content; Q4 checks when loopback TCP is enabled, Tauri IPC for the UI; Q5 encrypted rebuildable indexes, retiring derived principles, key store out of backups; Q6 compile personal principles to user level only; Q7 where content keys live, encrypt the turn log; Q8 backlog items for anchoring and peer-credential identity (decided in 026, unplanned); Q9 authenticate spooled turns; Q10 trusted signers for inbound ledgers/bundles; Q11 human_observed rate limit, replay protection; Q12 HMAC dedup hashes. They matter before C1/C2 (Q5, Q7, Q12), D1/D2 (Q1, Q2, Q4, Q8, Q9, Q11), E1 (Q3), M1 (Q6).'
   blocks: []
 items:
-- id: T6b
-  wp: WP-T
-  title: 'Golden set G2 (Exp 2b, unlabelled transcript; assistant-only items marked)'
-  spec: spec/test-harness-v0.md §5; decision 044
-  depends:
-  - T6
-  status: ready
 - id: T6c
   wp: WP-T
   title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
@@ -199,6 +192,10 @@ done:
   title: 'L4 eval runner + golden set G1'
   commit: b845189
   when: 2026-11-11 11:00
+- id: T6b
+  title: 'Golden set G2 (Exp 2b)'
+  commit: bb5bd96
+  when: 2026-11-11 16:00
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -264,6 +261,8 @@ log:
 - '2026-11-11 09:00 owner accepted the recommendations: Y14 -> decision 043, Y15 -> 044, Y16 -> 045; T6, C2c, C3 ready'
 - '2026-11-11 09:10 owner split T6 into T6 (runner + G1), T6b (G2), T6c (G3); T6 started (spec)'
 - '2026-11-11 11:00 T6 merged b845189 with owner trailer: Exp 2 re-scores 23/23 against G1 (3 decisions added by owner); review findings fixed test-first; mutants 0 missed'
+- 2026-11-11 11:05 T6b started (spec)
+- '2026-11-11 16:00 T6b merged with owner trailer: G2 owner-reviewed (13 owner + 4 assistant-only), Exp 2b 13/13 and 13/14; typo tolerance and assistant-only negatives; review F1-F4 fixed; mutants 0 missed'
 - '2026-11-10 19:20 owner answers: Y13 robust snapshot test, Y14 A (named kind per step), Y10 keep inputs private'
 - '2026-11-10 20:20 C2 merged b44bb39 with owner trailer; coverage 56/57 (only I9 pending); T6 ready; Y14 draft table in specs/C3/event-kinds-draft.md for review'
 - 2026-11-10 21:40 T6 started (spec)
@@ -279,4 +278,4 @@ health:
   coverage: 56/57 covered, 1 pending
   mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core store.rs+keys.rs 203 caught, 13 explained
   clippy: clean
-  last_run: 2026-11-11 11:00
+  last_run: 2026-11-11 16:00
