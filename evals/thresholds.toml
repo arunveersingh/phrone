@@ -1,0 +1,9 @@
+# Owner-approved pass bars for L4 extraction evals (spec/test-harness-v0.md §5; specs/T6 R6).
+# Changing a bar needs the owner trailer (protected path).
+decision_precision_min = 0.95
+decision_recall_min = 0.85
+origin_accuracy_min = 0.90
+assistant_credited_to_owner_max = 0
+merge_precision_min = 0.93
+recall_precision_min = 0.95
+assumes_precision_min = 0.85

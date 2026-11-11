@@ -14,3 +14,9 @@
 ## Consequences
 - The thresholds in `evals/thresholds.toml` measure precision and recall under this rule.
 - Paraphrase-only matches are not credited. If that proves too strict, an LLM judge for unmatched items only (option C) can be added later, as a new decision.
+
+## Amendment (2026-11-11, owner)
+Bulk approvals ("a", "I am okay with your recommendations") make several golden decisions share one owner turn and one quote. About 17 of Exp 2's 23 extracted items cite such a turn.
+- **Tie-break:** within a shared turn, extracted and golden items are paired by overlap of content words between their statements. The pairing is deterministic and free.
+- **Doubtful pairs are listed:** pairs that are still tied or close go to the owner, never silently scored.
+- **Acceptance:** re-scoring Exp 2 gives recall 20/20 and precision 20/23 against the answer key. The 3 extra genuine owner decisions noted in the Exp 2 report are listed.

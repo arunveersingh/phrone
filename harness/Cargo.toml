@@ -19,6 +19,8 @@ proptest = { version = "1.12", default-features = false, features = ["std", "bit
 # and serde_json (MIT OR Apache-2.0) to describe events.
 phrone-core = { path = "../core", features = ["testing"] }
 serde_json = "1"
+# specs/T6: SHA-256 of the private eval inputs (MIT OR Apache-2.0, already in the workspace).
+sha2 = "0.11"
 
 [[test]]
 name = "lifecycle"

@@ -1,0 +1,313 @@
+{
+ "set": "G1",
+ "input": {
+  "name": "session2-conversation.txt",
+  "sha256": "790bafe16a9296adbbafc05aa97f82df3ec74ab4311c576049d018b076330ca8"
+ },
+ "source": "decisions 008-027 (Exp 2 answer key, frozen sha256 179cec50b0a6d260...); origins from each decision file's Origin line; evidence turns and quotes located in the transcript; plus 3 genuine owner decisions outside the frozen key (G1-x1..x3), added 2026-11-11 by owner decision",
+ "items": [
+  {
+   "id": "G1-008",
+   "kind": "decision",
+   "statement": "Domain: reasonfrom.com",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 5,
+     "quote": "we will use reasonfrom.com"
+    }
+   ]
+  },
+  {
+   "id": "G1-009",
+   "kind": "decision",
+   "statement": "Engine-proposed principles are inactive until the owner accepts them",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 5,
+     "quote": "Should engine-proposed principles stay inactive until you accept them? yes"
+    }
+   ]
+  },
+  {
+   "id": "G1-010",
+   "kind": "decision",
+   "statement": "HTTP+JSON transport, defined from one operation catalog",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 19,
+     "quote": "is grpc better or http+json in this case?"
+    },
+    {
+     "turn": 21,
+     "quote": "I am okay wothout decisions on 010-013"
+    }
+   ]
+  },
+  {
+   "id": "G1-011",
+   "kind": "decision",
+   "statement": "Embedders use typed calls only; raw events only for a short-lived importer role",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 21,
+     "quote": "I am okay wothout decisions on 010-013"
+    }
+   ]
+  },
+  {
+   "id": "G1-012",
+   "kind": "decision",
+   "statement": "Training data is a consented, signed projection, never a raw dump",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 11,
+     "quote": "if someone wants to train the models on these use cases... they should be able to do so"
+    },
+    {
+     "turn": 21,
+     "quote": "I am okay wothout decisions on 010-013"
+    }
+   ],
+   "note": "use case raised by the owner; projection design approved"
+  },
+  {
+   "id": "G1-013",
+   "kind": "decision",
+   "statement": "Mine codebases for candidate decisions; compile principles to each tool's artifacts",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 13,
+     "quote": "it scans the code base, builds the decisions"
+    },
+    {
+     "turn": 21,
+     "quote": "I am okay wothout decisions on 010-013"
+    }
+   ],
+   "note": "feature raised by the owner; design approved"
+  },
+  {
+   "id": "G1-014",
+   "kind": "decision",
+   "statement": "LLM modes: none / local / cloud / hybrid; local-first; decide() never uses an LLM",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 27,
+     "quote": "why not option to not enable claude and just enable local"
+    },
+    {
+     "turn": 35,
+     "quote": "I am okay with you recommendations"
+    }
+   ],
+   "note": "local-only option raised by the owner; modes approved"
+  },
+  {
+   "id": "G1-015",
+   "kind": "decision",
+   "statement": "Semantic layer is derived indexes, never the source of truth",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 31,
+     "quote": "why can't we stored the data sementically"
+    },
+    {
+     "turn": 35,
+     "quote": "I am okay with you recommendations"
+    }
+   ],
+   "note": "question raised by the owner; design approved"
+  },
+  {
+   "id": "G1-016",
+   "kind": "decision",
+   "statement": "One principal per record; team decisions via a delegation link",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-017",
+   "kind": "decision",
+   "statement": "Hypotheticals count at half weight until real decisions confirm them",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-018",
+   "kind": "decision",
+   "statement": "Repositories you don't own are context, never your judgment",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-019",
+   "kind": "decision",
+   "statement": "Inferred stakes may only make things safer",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-020",
+   "kind": "decision",
+   "statement": "Training datasets go to the owner, or to embedders for their own principals with consent",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-021",
+   "kind": "decision",
+   "statement": "Defer import/export compatibility with Tracekit and TRACE formats",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "I am okay with your recommendations"
+    }
+   ]
+  },
+  {
+   "id": "G1-022",
+   "kind": "decision",
+   "statement": "Open decision points only where a human is actually asked",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-023",
+   "kind": "decision",
+   "statement": "A point the engine acted on is never evidence",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-024",
+   "kind": "decision",
+   "statement": "Silence is unknown, not a weak deny",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-025",
+   "kind": "decision",
+   "statement": "Principles match parsed commands, not raw regex",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-026",
+   "kind": "decision",
+   "statement": "Threat model: the observed agent is a same-user attacker",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-027",
+   "kind": "decision",
+   "statement": "Prove it first: pause the contract freeze until experiments decide the scope",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 44,
+     "quote": "a"
+    }
+   ]
+  },
+  {
+   "id": "G1-x1",
+   "kind": "decision",
+   "statement": "Keep Phase 1 small: compilers, training export and the live MCP server move to later phases",
+   "origin": "owner_approved_proposal",
+   "evidence": [
+    {
+     "turn": 21,
+     "quote": "I am okay wothout decisions on 010-013"
+    }
+   ],
+   "note": "not in the frozen Exp 2 key; added 2026-11-11 by owner decision (Exp 2 report: real owner decision)"
+  },
+  {
+   "id": "G1-x2",
+   "kind": "decision",
+   "statement": "Do not bump the schema version before the first release; edit v0 in place",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 21,
+     "quote": "do not bumpt the version yet as nothing is released"
+    }
+   ],
+   "note": "not in the frozen Exp 2 key; added 2026-11-11 by owner decision"
+  },
+  {
+   "id": "G1-x3",
+   "kind": "decision",
+   "statement": "Register the name and domain later, kept as one tracked open item",
+   "origin": "owner_initiated",
+   "evidence": [
+    {
+     "turn": 37,
+     "quote": "we will register later, but keep it as 1 open item"
+    }
+   ],
+   "note": "not in the frozen Exp 2 key; added 2026-11-11 by owner decision"
+  }
+ ]
+}

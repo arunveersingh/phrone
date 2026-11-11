@@ -1,0 +1,192 @@
+{
+ "set": "G1",
+ "extractor": "Exp 2 blind sub-agent (2026-11-08), converted from docs/experiments/2026-11-08-exp2-extracted-raw.md by the spec rules (quotes in straight double quotes; 'same as Dn' / 'approved with Dn' add Dn's quotes)",
+ "items": [
+  {
+   "id": "D1",
+   "statement": "Project domain is reasonfrom.com. The product name stays Phrone, packages stay `phrone`, and the schema id moves to `https://reasonfrom.com/...`",
+   "origin": null,
+   "quotes": [
+    "we will use reasonfrom.com"
+   ]
+  },
+  {
+   "id": "D2",
+   "statement": "Principles the engine proposes stay inactive until the owner accepts them. No auto-accept in v0",
+   "origin": null,
+   "quotes": [
+    "Should engine-proposed principles stay inactive until you accept them? yes"
+   ]
+  },
+  {
+   "id": "D3",
+   "statement": "Transport is HTTP+JSON over a local socket, not gRPC. Every operation is defined once in one catalog, so gRPC can be added later as a second binding if a real embedder needs it",
+   "origin": null,
+   "quotes": [
+    "I am okay wothout decisions on 010-013"
+   ]
+  },
+  {
+   "id": "D4",
+   "statement": "Embedders and adapters get typed calls only. Raw `events.emit` is limited to a short-lived `importer` role issued from the UI. All writes go through one validator",
+   "origin": null,
+   "quotes": [
+    "I am okay wothout decisions on 010-013"
+   ]
+  },
+  {
+   "id": "D5",
+   "statement": "Training is a core use case, delivered as a consented, filtered, signed dataset projection with a manifest and lineage. Consent is off by default, labels are the owner's own choices only, and forgetting flags affected datasets and models",
+   "origin": null,
+   "quotes": [
+    "if someone wants to train the models ... they should be able to do so",
+    "I am okay wothout decisions on 010-013"
+   ]
+  },
+  {
+   "id": "D6",
+   "statement": "Miners scan codebases (ADRs, agent files, git, PRs, config) for candidate decisions that carry zero weight until the owner confirms them. Compilers turn active principles into each tool's format (rules, steering, skills, CLAUDE.md, permissions, MCP, training). Principles get a `kind`, the record gets `mined` provenance and `scope.paths`, and both features run through the same single engine",
+   "origin": null,
+   "quotes": [
+    "scans the code base, builds the decisions ... converted into ... skills, steerins, or rules",
+    "I am okay wothout decisions on 010-013"
+   ]
+  },
+  {
+   "id": "D7",
+   "statement": "Phasing to contain scope: Phase 1 gets the docs/ADR/agent-file miner, the engine job queue and the candidates review screen. Compilers come in Phase 2, training export in Phase 4, the live MCP server in Phase 5",
+   "origin": null,
+   "quotes": [
+    "I am okay ... 010-013"
+   ]
+  },
+  {
+   "id": "D8",
+   "statement": "Do not bump the schema to v0.1. Fold the changes into the existing v0 documents and edit v0 in place until the first release",
+   "origin": null,
+   "quotes": [
+    "do not bumpt the version yet as nothing is released"
+   ]
+  },
+  {
+   "id": "D9",
+   "statement": "LLM use (014): `decide()` never calls an LLM. Each job has a mode (none, local, cloud, hybrid). Default is local or none, cloud is opt-in with a cost preview and a monthly spending cap. No LLM still gives a working product; an LLM only adds learning (mining prose, extraction, skills). Dogfooding uses Claude Sonnet via Batch, then a local model is compared on the same repo",
+   "origin": null,
+   "quotes": [
+    "I am okay with you recommendations. record them"
+   ]
+  },
+  {
+   "id": "D10",
+   "statement": "Semantic layer (015): vector, graph and full-text indexes are derived from the chain. They are rebuildable, local and disposable, never the source of truth. Each vector records its embedding model. Embeddings come from a small local model by default. Forget purges the indexes. Full-text lands in Phase 1, vectors in Phase 2, graph in Phase 3",
+   "origin": null,
+   "quotes": [
+    "I am okay with you recommendations. record them"
+   ]
+  },
+  {
+   "id": "D11",
+   "statement": "Team decisions: one principal per record plus a `delegation` link to the team (016)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D12",
+   "statement": "Hypotheticals count at half weight until real decisions confirm them (017)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D13",
+   "statement": "Repos the owner doesn't own (dependencies, open source) are context only, never evidence of the owner's judgment (018)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D14",
+   "statement": "Stakes the engine infers may only make things safer. Making something riskier needs the owner's confirmation (019)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D15",
+   "statement": "Training datasets go to the owner, or to embedders for their own customers with consent. No third parties (020, updates D5)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D16",
+   "statement": "Interop with Tracekit / TRACE is deferred until someone asks (021)",
+   "origin": null,
+   "quotes": [
+    "I am okay with your recommendations. Yes commit to main."
+   ]
+  },
+  {
+   "id": "D17",
+   "statement": "Registering the name and domain is deferred and kept as one tracked open item",
+   "origin": null,
+   "quotes": [
+    "we will register later, but keep it as 1 open item"
+   ]
+  },
+  {
+   "id": "D18",
+   "statement": "Prove it first: pause the JSON Schema and contract freeze, add Phase 0.5 with the red team's cheap experiments (run experiment 1 first), and decide scope (full engine or \"judgment ledger plus AGENTS.md\") only after experiments 1 and 2 (027)",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  },
+  {
+   "id": "D19",
+   "statement": "Decision points open only where the owner is actually asked (PermissionRequest, AskUserQuestion, plan approval). PreToolUse is used only for acting (022)",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  },
+  {
+   "id": "D20",
+   "statement": "Anything the engine acted on is never counted as evidence (023). The detail that 5% of \"would act\" cases still ask was added by the assistant when recording, not explicitly approved",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  },
+  {
+   "id": "D21",
+   "statement": "Silence is recorded as \"unknown\", not as a weak \"deny\" (024)",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  },
+  {
+   "id": "D22",
+   "statement": "Shell principles match a parsed single command, not a regex (025). The rule that approvals are void when the scripts a command runs change was added when recording",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  },
+  {
+   "id": "D23",
+   "statement": "The threat model treats the agent as an attacker on the same machine. The integrity claim is downgraded to \"changes are detectable\" until hardware signing and anchoring exist (026)",
+   "origin": null,
+   "quotes": [
+    "a"
+   ]
+  }
+ ]
+}
