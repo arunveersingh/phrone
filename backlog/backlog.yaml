@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y17
+  title: 'T6c (golden set G3): how merges and assumes links are scored, and which counts G3 holds'
+  ask: 'The runner scores decisions only (decision 044). G3 adds questions, same_as merges, part_of trees and assumes links, and the scoring rule decides what merge precision >= 0.93 and assumes precision >= 0.85 measure. Wordings and decisions are still matched by turn and quote (044). (1) Merge precision: (A, recommended) per group, as Exp Q1 counted it: an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question; 0.93 then means at most 1 wrong in 15, which is how the bar was set. (B) per pair of wordings put together (the usual clustering precision; large groups dominate: Q27 alone is 10 of the 51 golden pairs). (C) per wording, judged against the golden question most of its group belongs to. (2) assumes precision: a link is scored only when both ends pair with golden items; links with an unpaired end are listed, never scored. (A, recommended) correct only when the golden set has the same direct link; links the golden set reaches only through a chain are counted wrong and listed, so we can see if the rule is too strict (strict first, as in 044). (B) also correct when the golden set reaches it through a chain (D8 -> D7 -> D6 makes D8 -> D6 correct): no false review flags come from such a link, but each one is still a candidate you must confirm. (3) part_of has no bar in thresholds.toml: (A, recommended) G3 holds the 9 trees and the runner reports part_of precision as a number without a bar; (B) add a bar (you choose the value; protected file); (C) labels only, no number. (4) Counts differ between the harness spec and the raw Exp Q1 file: the spec says 77 questions and 15 same_as groups; the file has 93 question rows (77 numbered + 16 lettered parts) and 21 questions with more than one wording (the 15-bullet list covers 18, because one bullet is Q49-Q52, and leaves out Q40, Q69, Q75). (A, recommended) G3 holds everything in the file and the spec line is corrected to the real counts; (B) G3 holds only the 77 numbered questions and the 15 listed bullets. Also for your review before merge, not choices: the Q1 decisions table gives turns but no quotes, so I would take quotes from G1 and G2 where the decision is the same and write the rest from the transcript; Q59, Q60, Q62, Q63 have no quote at all and need one from S2-41; the 5 assumes links to findings E1, E2, E2b become fact items (decision 031); and the 17 doubts in section 6 of the raw file (for example reading "wothout" as "with" at S2-20) are yours to settle label by label.'
+  blocks:
+  - T6c
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -15,7 +20,7 @@ items:
   spec: spec/test-harness-v0.md §5; decision 044
   depends:
   - T6
-  status: ready
+  status: needs_you
 - id: T9
   wp: WP-T
   title: L5 simulated-owner skeleton
@@ -273,6 +278,8 @@ log:
 - '2026-11-11 00:45 C2b merged 6dc344e with owner trailer: review F1 (owner chose fix) to F4 fixed; F5 noted for D1; mutants explained; owner-run keystore test pending'
 - '2026-11-11 00:50 C2c to needs_you (Y16): recovery key format, backup location, restore flow'
 - '2026-11-11 00:50 idle: nothing ready (T6 waits Y15, C2c waits Y16, C3 waits Y14; the rest depend on them)'
+- 2026-11-22 00:05 T6c started (spec)
+- '2026-11-22 00:30 T6c to needs_you (Y17): no rule for scoring merges and assumes links (044 covers items only); counts in the harness spec differ from the raw Exp Q1 file; no branch made, nothing written besides the backlog'
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
