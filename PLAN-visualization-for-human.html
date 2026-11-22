@@ -241,9 +241,9 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 
 <!-- 00 STATUS (rewritten by hand at each checkpoint; the live item list is BOARD.html) -->
 <section id="status">
-  <div class="kicker">00 · Where we are · 22 Nov 2026, 19:00</div>
+  <div class="kicker">00 · Where we are · 22 Nov 2026, 22:15</div>
   <h2>16 of 32 work items are merged; T9 and C3 are built and wait for your answers to merge.</h2>
-  <p class="lead">Nothing is being built right now. C3, the critical-path item, was built today after your Y22 answer: decisions, questions, facts, wordings and links on top of the event store, with replay. It cannot merge until Y23 and Y20 are answered. There is still nothing you can run and try yet.</p>
+  <p class="lead">C3, the critical-path item, was built today after your Y22 answer: decisions, questions, facts, wordings and links on top of the event store, with replay. Your Y23 answer (decision 046: forget from every decision state, live partners) is built on top, test-first, with 650 tests passing. It cannot merge until Y24 and Y20 are answered. There is still nothing you can run and try yet.</p>
 
   <div class="stat-row">
     <div class="stat st-done"><b>16</b><span>merged on main</span></div>
@@ -261,7 +261,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <span>An arrow means "needs this first".</span>
   </div>
   <figure class="card"><div class="fig-scroll">
-  <svg class="diagram" viewBox="0 0 980 392" role="img" aria-label="All 32 work items of version 1 in three rows. Test harness: 11 of 13 merged, T6c waits on question Y17, T9 is built and waits on Y20. Security and ledger core: 5 of 8 merged, C2c waits on Y21, C3 is built and waits on Y23 and Y20, C4 comes after C3. The 11 items for capture, extraction, review and use have not started and all need C3 first.">
+  <svg class="diagram" viewBox="0 0 980 392" role="img" aria-label="All 32 work items of version 1 in three rows. Test harness: 11 of 13 merged, T6c waits on question Y17, T9 is built and waits on Y20. Security and ledger core: 5 of 8 merged, C2c waits on Y21, C3 is built and waits on Y24 and Y20, C4 comes after C3. The 11 items for capture, extraction, review and use have not started and all need C3 first.">
     <text x="20" y="20" font-weight="600" font-size="12.5">Test harness · tests are written before code</text>
     <text x="956" y="20" text-anchor="end" class="t-muted" font-size="11.5">11 of 13 merged</text>
     <rect x="20" y="30" width="68" height="50" rx="8" class="box-green"/>
@@ -330,7 +330,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <rect x="680" y="118" width="100" height="50" rx="8" class="box-teal" stroke-width="2.6"/>
     <text x="730" y="134" text-anchor="middle" font-weight="700" font-size="12">C3</text>
     <text x="730" y="147" text-anchor="middle" font-size="10">objects + replay</text>
-    <text x="730" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y23</text>
+    <text x="730" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y24</text>
     <rect x="810" y="118" width="100" height="50" rx="8" class="box-2"/>
     <text x="860" y="134" text-anchor="middle" font-weight="700" font-size="12">C4</text>
     <text x="860" y="147" text-anchor="middle" font-size="10">review flags</text>
@@ -400,9 +400,9 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
           <td><b>Let T9 merge.</b> Three parts: approve the test changes the test author made after the review; choose how the dependency security check runs, because the sandbox cannot reach github.com; allow one test that asserts too much to be corrected.</td>
           <td>Approve the changes. Run the gates yourself for T9, then let that check run offline. Correct the test.</td>
           <td>T9 now, and every later merge (the second part).</td></tr>
-        <tr><td><span class="pill amber">2 · Y23</span></td>
-          <td><b>Two points from the C3 review.</b> A decision that is excluded, retracted, rejected or only proposed can never be forgotten today; and what a named partner may be (a rejected decision as a successor, a merge cycle).</td>
-          <td>Make forget possible from every decision state. Refuse rejected or deleted partners and merge cycles.</td>
+        <tr><td><span class="pill amber">2 · Y24</span></td>
+          <td><b>One point from the review of your Y23 answer.</b> A decision can be replaced by one that is only proposed, which you can then reject; the same for a question merged into a proposed one.</td>
+          <td>The replacement or merge target must already be confirmed, so it can never be rejected afterwards.</td>
           <td>The C3 merge, then the 12 items behind it. This is the critical path.</td></tr>
         <tr><td><span class="pill">3 · Y17</span></td>
           <td><b>How golden set G3 is scored.</b> Four choices: merges, <span class="mono">assumes</span> links, <span class="mono">part_of</span> trees, and which counts the set holds.</td>
@@ -1704,6 +1704,12 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <path d="M245 58 L245 92" class="line-red"/>
 <polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(245 92) rotate(90)"/>
 <circle cx="245" cy="82" r="9" class="fill-red"/><text x="245" y="86" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
+<path d="M140 58 L198 92" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(198 92) rotate(30)"/>
+<circle cx="169" cy="75" r="9" class="fill-red"/><text x="169" y="79" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
+<path d="M153 110 L187 110" class="line-red"/>
+<polygon points="-8,-4.5 0,0 -8,4.5" class="mk-red" transform="translate(187 110) rotate(0)"/>
+<circle cx="170" cy="110" r="9" class="fill-red"/><text x="170" y="114" text-anchor="middle" font-size="11" font-weight="700" class="t-on">8</text>
 <rect x="37" y="22" width="116" height="36" rx="10" class="box-accent"/><text x="95" y="44" text-anchor="middle" font-weight="600" font-size="12">Proposed</text>
 <rect x="187" y="22" width="116" height="36" rx="10" class="box-green"/><text x="245" y="44" text-anchor="middle" font-weight="600" font-size="12">Active</text>
 <rect x="337" y="22" width="116" height="36" rx="10" class="box-amber"/><text x="395" y="44" text-anchor="middle" font-weight="600" font-size="12">Needs review</text>
@@ -1718,7 +1724,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
 <li><span class="lcb lcb-you">5</span><span><b class="lca-you">you:</b> re-confirm: still true. Its "as of" date moves forward.</span></li>
 <li><span class="lcb lcb-you">6</span><span><b class="lca-you">you:</b> revise it: a new decision answers the same question; this one stays as history. From Active or Needs review.</span></li>
 <li><span class="lcb lcb-you">7</span><span><b class="lca-you">you:</b> change your mind, or answer "no" when a repeat question shows "Decided on …, still true?". From Active or Needs review.</span></li>
-<li><span class="lcb lcb-del">8</span><span><b class="lca-del">you delete:</b> exclude, retract or forget it (see Deleting). Decisions resting on it are flagged.</span></li>
+<li><span class="lcb lcb-del">8</span><span><b class="lca-del">you delete:</b> exclude, retract or forget it (see Deleting). Decisions resting on it are flagged. Forget works from every state, also for a proposed or rejected one, and after an exclude or retract; a decision is forgotten once (decision 046).</span></li>
 </ol></div></div>
 <div class="card lc"><div class="lc-head"><h3>Question</h3><p>One canonical, scoped question. Every wording of it points here.</p></div>
 <div class="lc-body"><div><svg class="diagram lc-svg" viewBox="0 0 620 135" role="img" aria-label="Question lifecycle: proposed, open, answered, merged, rejected">
@@ -2068,7 +2074,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">044</span>Eval matches extractions by evidence quote</div>
     <div class="tile ok"><span class="n">045</span>24-word recovery key; restore reapplies forgets</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names (Y2)</div>
-    <div class="tile wait"><span class="n">open · your answers</span>Y20, Y23, Y17, Y21, Y18, Y19, Y8: see <a href="#status">Where we are</a></div>
+    <div class="tile wait"><span class="n">open · your answers</span>Y20, Y24, Y17, Y21, Y18, Y19, Y8: see <a href="#status">Where we are</a></div>
   </div>
   <div class="tiles" style="margin-top:8px">
     <div class="tile q"><span class="n">open</span>Matchers vs LLM conditions</div>
