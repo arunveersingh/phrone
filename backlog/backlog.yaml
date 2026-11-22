@@ -1,7 +1,7 @@
 now:
   id: C3
   title: 'Objects + replay: Y23 round (decision 046)'
-  step: mutation
+  step: merge
   round: 1
   since: '2026-11-22 19:37'
   tests: 650 pass, 14 ignored
@@ -32,14 +32,6 @@ items:
   - T6
   status: ready
   note: 'Owner answered Y17 on 2026-11-22 (all recommendations A): (1) merge precision per group, as Exp Q1 counted it (an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question); (2) assumes precision: a link with both ends paired is correct only when the golden set has the same direct link; chain-only links count wrong and are listed; links with an unpaired end are listed, never scored; (3) G3 holds the 9 part_of trees; the runner reports part_of precision without a bar; (4) G3 holds everything in the raw Exp Q1 file (93 question rows, 21 multi-wording questions) and the harness spec line is corrected to the real counts. Still for owner review before merge (not choices): quotes taken from G1/G2 or written from the transcript; Q59, Q60, Q62, Q63 need quotes from S2-41; the 5 assumes links to E1, E2, E2b become fact items (decision 031); the 17 doubts in section 6 of the raw file are the owner''s to settle label by label.'
-- id: T9
-  wp: WP-T
-  title: L5 simulated-owner skeleton
-  spec: spec/test-harness-v0.md §6
-  depends:
-  - T6
-  status: in_progress
-  note: 'Finished on branch wp/T9 (head ac308cb): 286 tests pass, 7 pending; mutants 183 caught, 6 explained (third run); independent review in two passes. Owner answered Y20 on 2026-11-22 (recommendations): (1) trailer approved for the changed assertions (77767e7); (2) deny gate: B for this merge (the owner runs sh scripts/ci.sh outside the sandbox, or the offline gate of C), C as the standing fix (scripts/ci.sh runs cargo deny offline against the local advisory copy, with an age rule; protected file, owner trailer); (3) the test author corrects r15 (stays locked on the fixed seeds; on other seeds it may earn, every check still passing). Then merge.'
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -215,6 +207,10 @@ done:
   title: 'Golden set G2 (Exp 2b)'
   commit: bb5bd96
   when: 2026-11-11 16:00
+- id: T9
+  title: L5 simulated-owner skeleton
+  commit: 9aa5770
+  when: 2026-11-22 23:36
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -324,9 +320,10 @@ log:
 - '2026-11-22 22:15 C3 Y23 round on wp/C3: spec §8d (dd66dc0), failing tests by the test author (4e070a2, 3 changed assertions listed for the trailer), implementation (5a87f5d), review pins (4fa7c36): 650 pass, 14 ignored. Independent review: no high finding; finding 1 to the owner as Y24. Mutation run on objects.rs and ledger.rs in progress.'
 - '2026-11-22 22:15 Y24 to needs_you: a named partner can be rejected after it was named (review finding 1 of the Y23 round). Y20 now also blocks C3 (deny gate).'
 - '2026-11-22 22:21 owner answered Y24 (A: named partners must already be confirmed), Y20 (all recommendations: trailer for T9 and C3, deny gate B now and C as the standing fix, correct the r15 test), Y17 (all A) and Y21 (all A). T6c and C2c ready; T9 and C3 to in_progress for their last steps.'
+- '2026-11-22 23:36 T9 merged (9aa5770, owner trailer): r15 corrected (stays locked on the fixed seeds, support FIXED_SEED included; seed 96598 earns with every check passing); scripts/ci.sh all 7 gates PASS in the sandbox with the offline deny gate (bcd2c94). C3: Y24 built on wp/C3 (0fccb7f), review low findings fixed (e6e2115); mutation run on the Y24 code in progress.'
 health:
-  tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
+  tests: 'main after T9: 778 pass, 21 ignored (32 targets); wp/C3: 667+ pass, 14 ignored'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: gen.rs 188/198 (10 explained), sim.rs all but 3 explained, bench.rs all, models all, core store.rs+keys.rs 203 caught, 13 explained
+  mutants_caught: 'T9 owner.rs 183 caught, 6 explained; C3 objects.rs+ledger.rs run 2 211 caught, 6 explained (Y24 run in progress); earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-11-11 16:00
+  last_run: 2026-11-22 23:36
