@@ -10,8 +10,9 @@
 2. **Every event body carries `object_id` and `transition`** (the lifecycle number), so replay checks each event against the machine.
 3. **The vocabulary is the table in `specs/C3/event-kinds-draft.md`:**
    - 20 new kinds;
-   - 14 existing kinds kept;
-   - 12 derived steps.
+   - 16 existing kinds kept;
+   - 10 derived steps.
+   (Corrected 2026-11-22, owner answer to Y22: the totals first said 14 and 12; the table rows, which are authoritative, hold 16 and 10.)
 4. **New kinds**, by object:
    - **Decision:** `decision.proposed`, `decision.confirmed`, `decision.rejected`, `decision.reconfirmed`, `decision.superseded`, `decision.reversed`.
    - **Question:** `question.confirmed`, `question.merged`, `question.rejected`, `question.asked_again`.

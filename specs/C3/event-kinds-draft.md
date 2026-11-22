@@ -52,7 +52,9 @@
 
 **Totals:**
 - 20 new kinds;
-- 14 existing kinds kept;
-- 12 derived steps with no event.
+- 16 existing kinds kept;
+- 10 derived steps with no event.
+
+(Corrected 2026-11-22, owner answer to Y22: the totals first said 14 and 12; counted from the rows above.)
 
 **C3 covers** Decision, Question, Wording, Fact and Link. Principle, compiled file and review flag come with their own items.
