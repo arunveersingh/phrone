@@ -6,7 +6,7 @@
 # harness = shell harness tests (tests/ci/*.sh). They run ci.sh on repo copies with
 # PHRONE_CI_NESTED=1; such a nested run skips harness (printed as SKIP, never silent).
 # Any other value of PHRONE_CI_NESTED is ignored.
-# The deny gate fetches the RustSec advisory DB, so it needs the network.
+# The deny gate runs offline against the local RustSec advisory DB (Y20 C); refresh it with `cargo deny fetch`.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -58,7 +58,33 @@ gate_test()   {
     PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos --test invariants -- --show-output
   fi
 }
-gate_deny()   { need cargo && need cargo-deny && cargo deny --all-features check; }
+# Y20 C (owner OK 2026-11-22): deny runs offline against the local copy of the
+# RustSec advisory DB, so it passes in a sandbox without network. The copy must
+# be fresh: the gate fails when its newest commit is older than
+# PHRONE_ADVISORY_MAX_DAYS (default 30). Refresh with `cargo deny fetch`.
+gate_deny() {
+  need cargo && need cargo-deny || return 1
+  cargo deny --offline --all-features check || return 1
+  max="${PHRONE_ADVISORY_MAX_DAYS:-30}"
+  newest=0
+  for db in "${CARGO_HOME:-$HOME/.cargo}"/advisory-dbs/*/; do
+    [ -d "$db" ] || continue
+    t=$(git -C "$db" log -1 --format=%ct 2>/dev/null) || continue
+    [ -n "$t" ] && [ "$t" -gt "$newest" ] && newest=$t
+  done
+  if [ "$newest" -eq 0 ]; then
+    echo "advisory copy missing" >"$REASON_FILE"
+    echo "no local advisory DB found; run: cargo deny fetch (needs the network)"
+    return 1
+  fi
+  age=$(( ($(date +%s) - newest) / 86400 ))
+  echo "advisory copy: newest entry $age days old (limit $max)"
+  if [ "$age" -gt "$max" ]; then
+    echo "advisory copy too old" >"$REASON_FILE"
+    echo "refresh it: cargo deny fetch (needs the network)"
+    return 1
+  fi
+}
 # T8b review F1: judge a branch with the guard from its base, never with the
 # branch's own (possibly weakened) copy. Falls back to the local copy only
 # when the base has none.
