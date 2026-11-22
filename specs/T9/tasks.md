@@ -1,0 +1,12 @@
+# T9 — Tasks
+- [ ] needs_you Y19: review seconds per action, skip rule, G4 backlog item, ci.sh seed pass (not blocking T9).
+- [ ] needs_you Y18: formal model §9 example vs S16; digest route vs I9 (blocks L1, not T9).
+- [x] Test author (spec only): `tests/owner/{policy,plan,run,pending}.rs`, with the negative controls of R14.
+- [x] Implement `harness/src/owner.rs`; declare the module; register the four `[[test]]` targets.
+- [ ] `scripts/ci.sh` green (all gates).
+- [x] Mutation testing on `harness/src/owner.rs`: no unexplained surviving mutants (6 explained).
+- [x] Independent review; findings fixed with regression tests first.
+- [x] The reviewer's second pass over the fixes: all eight findings closed; six new low findings (design.md, "Second review pass").
+- [x] Second-pass findings 2 to 5: spec corrected, 17 tests added by the test author (3 red first), code change for finding 3; third mutation run clean (same 6 explained).
+- [ ] needs_you Y20: owner trailer for the changed assertions (commit 77767e7); `deny` gate (sandbox); second-pass finding 1 (a test that asserts "never" for every seed).
+- [ ] Backlog, board and PLAN.md Status updated.

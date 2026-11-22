@@ -49,3 +49,20 @@ path = "../tests/sim/daemon.rs"
 [[test]]
 name = "bench_budgets"
 path = "../bench/budgets.rs"
+
+# specs/T9: L5 simulated-owner skeleton.
+[[test]]
+name = "owner_policy"
+path = "../tests/owner/policy.rs"
+
+[[test]]
+name = "owner_plan"
+path = "../tests/owner/plan.rs"
+
+[[test]]
+name = "owner_run"
+path = "../tests/owner/run.rs"
+
+[[test]]
+name = "owner_pending"
+path = "../tests/owner/pending.rs"

@@ -12,5 +12,6 @@ pub mod bench;
 pub mod core_sut;
 pub mod eval;
 pub mod r#gen;
+pub mod owner;
 pub mod sim;
 pub mod sut;
