@@ -1,4 +1,10 @@
-now: null
+now:
+  id: C2c
+  title: Key backup under a recovery key; forget reaches it; forgets reapplied on restore
+  step: spec
+  round: 1
+  since: '2026-11-22 07:35'
+  tests: '-'
 needs_you:
 - id: Y20
   title: 'T9 is finished on branch wp/T9 but cannot merge: two things only you can do'
@@ -49,7 +55,7 @@ items:
   spec: decision 041 §1-4, §6
   depends:
   - C2b
-  status: ready
+  status: in_progress
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
@@ -306,6 +312,7 @@ log:
 - '2026-11-22 06:20 CI on wp/T9: fmt clippy test guard coverage pass; deny fails (sandbox refuses github.com); harness fails only in its 2 nested deny cases'
 - '2026-11-22 06:35 T9 review fixes test-first: the author changed or added tests, 23 failed, then the code; 269 pass, 7 pending; mutants run 2: 200, 183 caught, 3 timeouts, 6 explained'
 - '2026-11-22 07:35 T9 to needs_you (Y20): changed assertions need the owner trailer (guard R3 on 77767e7) and the deny gate needs the network; Y18 gains point 3 (I5 after a revoke), Y19 gains two readings and the layout question; the reviewer second pass over the fixes has not answered'
+- 2026-11-22 07:35 C2c started (spec)
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
