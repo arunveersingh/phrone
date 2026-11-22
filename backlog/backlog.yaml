@@ -1,4 +1,10 @@
-now: null
+now:
+  id: C3
+  title: 'Objects + replay: wordings, questions, decisions, facts, links; I2-I5; S10'
+  step: spec
+  round: 1
+  since: '2026-11-22 07:55'
+  tests: '-'
 needs_you:
 - id: Y21
   title: 'C2c (key backup): who can open old backup files, what happens when the backup folder is away, and what "excluded from system backups" promises'
@@ -61,7 +67,7 @@ items:
   spec: spec/decision-record-v0.md §5.7; decisions 030, 031
   depends:
   - C1
-  status: ready
+  status: in_progress
 - id: C4
   wp: WP1
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
@@ -313,6 +319,7 @@ log:
 - '2026-11-22 07:35 T9 to needs_you (Y20): changed assertions need the owner trailer (guard R3 on 77767e7) and the deny gate needs the network; Y18 gains point 3 (I5 after a revoke), Y19 gains two readings and the layout question; the reviewer second pass over the fixes has not answered'
 - 2026-11-22 07:35 C2c started (spec)
 - '2026-11-22 07:50 C2c to needs_you (Y21) at the spec step: sealing scheme for the backup file (permanent format, new dependency), behaviour when the backup folder is away, and what 041 point 1 promises per platform; no branch kept, nothing written'
+- 2026-11-22 07:55 C3 started (spec)
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
