@@ -1,10 +1,11 @@
-now: null
+now:
+  id: C3
+  title: 'Objects + replay: Y23 round (decision 046)'
+  step: spec
+  round: 1
+  since: '2026-11-22 19:37'
+  tests: 617 pass (before the Y23 round)
 needs_you:
-- id: Y23
-  title: 'C3 is built on wp/C3; two points from its review need you before merge (forget reach, named partners)'
-  ask: '(1) A decision that is excluded, retracted, rejected or only proposed can never be forgotten. In the approved Decision machine, delete (#8) starts only from Active, Needs review or Superseded, and exclude, retract and forget are three levels of that one step; from Deleted, Rejected or Proposed there is no step. So the text of a rejected candidate, or of a decision you excluded first, stays readable for ever, with the quotes on its links. That works against decision 005 (you can always forget). (A, recommended) forget becomes possible from every decision state, Deleted, Rejected and Proposed included; exclude and retract keep their paths. This adds steps to an approved machine: the reference model changes, tests are added test-first, and the merge carries your trailer. (B) forget becomes its own step apart from exclude and retract, same reach as A; a bigger change to decision 043. (C) accept the limit for now. (2) What a named partner may be (R8). Today a decision can be superseded by a rejected decision, a question merged into a rejected question, two questions merged into each other (no canonical question left), and recall answers for a rejected question whose answers link was confirmed before the rejection. (A, recommended) refuse all four: the partner must be live (not rejected, not deleted), a merge must not close a cycle, and recall of a rejected or merged question is none. (B) leave them. For your information: C3 also turns S10 on (a protected file, edited because Y22 approved it); the edit went through because .phrone-dev/owner-approval from 11 Nov still unlocks protected paths, so you may want to delete that file when you are not unlocking on purpose.'
-  blocks:
-  - C3
 - id: Y21
   title: 'C2c (key backup): who can open old backup files, what happens when the backup folder is away, and what "excluded from system backups" promises'
   ask: '(1) Decision 041 says the backup is "encrypted with a recovery key the owner keeps", and 045 says Phrone updates the file on every new key and every forget. To update it without asking you for the 24 words each time, something must stay on the machine. (A, recommended) public-key sealing: the 24 words give a key pair and the machine keeps only the public half, so it can write new backup files but cannot open any of them. Old versions of the file that still hold a forgotten key (kept by iCloud or Dropbox, or copies you made) can then be opened only with your 24 words, never with what is on the machine. Cost: one new dependency (x25519-dalek, BSD-3-Clause, allowed by deny.toml). (B) a symmetric key derived from the 24 words and kept on the machine under the master key: no new dependency, but anyone who gets the machine key store plus an old backup file can bring forgotten content back, which weakens what 041 promises. The file format is permanent (old backups must stay restorable), so I ask before fixing it. (2) The backup folder is not reachable (USB drive unplugged) when a key is created or something is forgotten: (A, recommended) the key or the forget always succeeds on the machine, the backup is marked stale, the status is shown, and the file is rewritten as soon as the folder is back; a forget never waits for a drive. (B) refuse new content until the backup can be written. (3) Decision 041 point 1, "system backups never hold keys": only macOS has a standard way (a Time Machine exclusion on keys.db). (A, recommended) C2c sets and checks that exclusion on macOS, says plainly that on Windows and Linux Phrone cannot keep the file out of whatever backup tool you use, and you run one check on your Mac (as with the keystore test); (B) point 1 becomes its own item. For your information, not choices: the BIP-39 English list (2048 words) would be a data file in the repo with its source and checksum noted, not a crate (the usual crate is CC0, which deny.toml does not allow); the backup would also carry the fingerprint secret, so repeat detection survives a restore.'
@@ -66,8 +67,8 @@ items:
   spec: spec/decision-record-v0.md §5.7; decisions 030, 031, 043; specs/C3/ on wp/C3 (approved Y22)
   depends:
   - C1
-  status: needs_you
-  note: 'Built on wp/C3 (head 3453ada): 617 tests pass, 14 pending; S10 passes; mutation 211 caught, 6 missed all explained (equivalent); independent review, findings 2-4 fixed test-first. Merge waits for Y23 (two review points), Y20 (deny gate) and your trailer (rewritten generator test f4fe402, S10 status 515f737).'
+  status: in_progress
+  note: 'Built on wp/C3 (head 3453ada): 617 tests pass, 14 pending; S10 passes; mutation 211 caught, 6 missed all explained (equivalent); independent review, findings 2-4 fixed test-first. Y23 answered (decision 046): a test-first round adds forget from every decision state and live named partners. Merge then waits for Y20 (deny gate) and your trailer (rewritten generator test f4fe402, S10 status 515f737, the changed assertions of the Y23 round).'
 - id: C4
   wp: WP1
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
@@ -332,6 +333,7 @@ log:
 - '2026-11-22 18:37 C3 built on wp/C3 (head 3453ada): tests first by a separate author (5 rounds), implementation by a separate implementer; 617 tests pass, 14 pending; S10 active and passing; review fixes R11b, R2b, R9b test-first; mutation run 2: 211 caught, 6 missed (equivalent), 8 timeouts'
 - '2026-11-22 18:37 CI on wp/C3: fmt clippy test coverage pass; deny fails (sandbox); guard R3 only on f4fe402 (approved Y22 rewrite); harness only its 2 nested deny cases'
 - '2026-11-22 18:37 C3 to needs_you (Y23): forget reach for excluded, retracted, rejected and proposed decisions; what a named partner may be. idle: nothing ready'
+- '2026-11-22 19:37 Y23 answered by the owner: recommendations A and A accepted; decision 046 (forget from every decision state; named partners must be live, merges never close a cycle, no recall for a rejected or merged question). C3 back to in_progress for a test-first round on wp/C3.'
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
