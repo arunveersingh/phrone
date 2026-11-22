@@ -1,11 +1,10 @@
-now:
-  id: C3
-  title: 'Objects + replay: wordings, questions, decisions, facts, links; I2-I5; S10'
-  step: spec
-  round: 1
-  since: '2026-11-22 07:55'
-  tests: '-'
+now: null
 needs_you:
+- id: Y22
+  title: 'C3 (objects and replay): a draft spec is ready for your review; five points to settle before tests are written'
+  ask: 'The draft is specs/C3/requirements.md and specs/C3/design.md on branch wp/C3; nothing is built. (1) The reference model fires every numbered lifecycle step as its own event, and owner-reviewed tests rely on that; decision 043 gives ten steps no event (they are consequences). A core built to 043 cannot agree with that model. (A, recommended) the model and the generator change so derived steps happen as consequences; the tests that fire them directly are rewritten by a separate test author, under your trailer at merge. I see no other way that keeps 043. (2) Where C3 ends: Decision needs-review and re-confirm, and Fact unused, used again and clean-up, need the assumes graph, which the backlog gives to C4. (A, recommended) keep the split: C3 refuses those events as "not built yet", and the model-agreement test compares states now and flags from C4 on; (B) build C3 and C4 as one item. (3) Decision 043 and the table totals say 14 kept kinds and 12 derived steps; the table rows hold 16 and 10. I take the rows and would correct the totals. Also: "exclude" can be undone on the page and in the record spec (decision.included), but the Decision machine has no step back from Deleted. (A, recommended) C3 leaves decision.included out and undoing an exclude becomes its own decision; (B) add the step to the machine now. (4) decision.superseded names the new decision; the draft does not require a confirmed supersedes link at that moment, because the reference model does not. Say if it should. (5) Readings of two derived steps: a link goes to history when either end is a superseded decision, for every link type; a link loses its content when an end is forgotten, while exclude and retract leave links as they are; a link that is still proposed when an end is forgotten keeps its state but its quote is forgotten too. Say if you read any of these differently. With C3 parked, nothing else in the backlog is ready: C4 and everything after it depend on C3.'
+  blocks:
+  - C3
 - id: Y21
   title: 'C2c (key backup): who can open old backup files, what happens when the backup folder is away, and what "excluded from system backups" promises'
   ask: '(1) Decision 041 says the backup is "encrypted with a recovery key the owner keeps", and 045 says Phrone updates the file on every new key and every forget. To update it without asking you for the 24 words each time, something must stay on the machine. (A, recommended) public-key sealing: the 24 words give a key pair and the machine keeps only the public half, so it can write new backup files but cannot open any of them. Old versions of the file that still hold a forgotten key (kept by iCloud or Dropbox, or copies you made) can then be opened only with your 24 words, never with what is on the machine. Cost: one new dependency (x25519-dalek, BSD-3-Clause, allowed by deny.toml). (B) a symmetric key derived from the 24 words and kept on the machine under the master key: no new dependency, but anyone who gets the machine key store plus an old backup file can bring forgotten content back, which weakens what 041 promises. The file format is permanent (old backups must stay restorable), so I ask before fixing it. (2) The backup folder is not reachable (USB drive unplugged) when a key is created or something is forgotten: (A, recommended) the key or the forget always succeeds on the machine, the backup is marked stale, the status is shown, and the file is rewritten as soon as the folder is back; a forget never waits for a drive. (B) refuse new content until the backup can be written. (3) Decision 041 point 1, "system backups never hold keys": only macOS has a standard way (a Time Machine exclusion on keys.db). (A, recommended) C2c sets and checks that exclusion on macOS, says plainly that on Windows and Linux Phrone cannot keep the file out of whatever backup tool you use, and you run one check on your Mac (as with the keystore test); (B) point 1 becomes its own item. For your information, not choices: the BIP-39 English list (2048 words) would be a data file in the repo with its source and checksum noted, not a crate (the usual crate is CC0, which deny.toml does not allow); the backup would also carry the fingerprint secret, so repeat detection survives a restore.'
@@ -64,10 +63,10 @@ items:
 - id: C3
   wp: WP1
   title: 'Objects + replay: wordings, questions, decisions, facts, links; I2–I5; S10'
-  spec: spec/decision-record-v0.md §5.7; decisions 030, 031
+  spec: spec/decision-record-v0.md §5.7; decisions 030, 031, 043; draft in specs/C3/
   depends:
   - C1
-  status: in_progress
+  status: needs_you
 - id: C4
   wp: WP1
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
@@ -320,6 +319,8 @@ log:
 - 2026-11-22 07:35 C2c started (spec)
 - '2026-11-22 07:50 C2c to needs_you (Y21) at the spec step: sealing scheme for the backup file (permanent format, new dependency), behaviour when the backup folder is away, and what 041 point 1 promises per platform; no branch kept, nothing written'
 - 2026-11-22 07:55 C3 started (spec)
+- '2026-11-22 08:35 C3 to needs_you (Y22): draft spec written for owner review on wp/C3; the reference model (every step an event) and decision 043 (ten derived steps) disagree; C3/C4 boundary; totals in 043 miscounted; decision.included has no step in the machine'
+- '2026-11-22 08:35 idle: nothing ready (T6c waits Y17, T9 waits Y20, C2c waits Y21, C3 waits Y22; the rest depend on C3)'
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
