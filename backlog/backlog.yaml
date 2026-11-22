@@ -308,19 +308,20 @@ log:
 - '2026-11-22 00:15 runner correction: the line above was first committed with the time 00:30, written from memory; the clock said 00:10'
 - 2026-11-22 00:15 T9 started (spec)
 - '2026-11-22 00:15 Y18 asked (formal model section 9 example vs S16; digest route in 032 vs I9), blocks L1; Y19 asked (T9 inputs: review seconds, skip rule, G4 unplanned, ci.sh seed pass), not blocking'
-- '2026-11-22 01:45 T9 paused on wp/T9 (usage limit): spec, 240 tests (separate author, red first) and implementation committed; mutation run finished (see mutants.out, survivors not yet explained); independent review was stopped unfinished and must be re-run; scripts/ci.sh not run yet; not merged'
 - '2026-11-22 01:20 T9 tests-first: 240 tests by a separate author failed at the stub, 7 pending; the author reported 13 unclear points, spec corrected before any code'
-- '2026-11-22 01:30 T9 implemented: 240/240 on the first run, no test changed'
-- '2026-11-22 04:55 T9 mutants run 1: 193, 176 caught, 3 timeouts, 7 missed (1 killed by a new test, 6 explained)'
-- '2026-11-22 05:30 T9 review (separate reviewer): no code or numeric error; 8 findings in the spec, one check and test gaps; verified by exact arithmetic'
-- '2026-11-22 06:20 CI on wp/T9: fmt clippy test guard coverage pass; deny fails (sandbox refuses github.com); harness fails only in its 2 nested deny cases'
-- '2026-11-22 06:35 T9 review fixes test-first: the author changed or added tests, 23 failed, then the code; 269 pass, 7 pending; mutants run 2: 200, 183 caught, 3 timeouts, 6 explained'
-- '2026-11-22 07:35 T9 to needs_you (Y20): changed assertions need the owner trailer (guard R3 on 77767e7) and the deny gate needs the network; Y18 gains point 3 (I5 after a revoke), Y19 gains two readings and the layout question; the reviewer second pass over the fixes has not answered'
-- 2026-11-22 07:35 C2c started (spec)
-- '2026-11-22 07:50 C2c to needs_you (Y21) at the spec step: sealing scheme for the backup file (permanent format, new dependency), behaviour when the backup folder is away, and what 041 point 1 promises per platform; no branch kept, nothing written'
-- 2026-11-22 07:55 C3 started (spec)
-- '2026-11-22 08:35 C3 to needs_you (Y22): draft spec written for owner review on wp/C3; the reference model (every step an event) and decision 043 (ten derived steps) disagree; C3/C4 boundary; totals in 043 miscounted; decision.included has no step in the machine'
-- '2026-11-22 08:35 idle: nothing ready (T6c waits Y17, T9 waits Y20, C2c waits Y21, C3 waits Y22; the rest depend on C3)'
+- '2026-11-22 01:22 T9 implemented: 240/240 on the first run, no test changed'
+- '2026-11-22 about 01:40 T9 paused on wp/T9 (usage limit): spec, 240 tests (separate author, red first) and implementation committed; mutation run finished (see mutants.out, survivors not yet explained); independent review was stopped unfinished and must be re-run; scripts/ci.sh not run yet; not merged'
+- '2026-11-22 04:53 T9 mutants run 1: 193, 176 caught, 3 timeouts, 7 missed (1 killed by a new test, 6 explained)'
+- '2026-11-22 06:17 T9 review (separate reviewer): no code or numeric error; 8 findings in the spec, one check and test gaps; verified by exact arithmetic'
+- '2026-11-22 06:17 CI on wp/T9: fmt clippy test guard coverage pass; deny fails (sandbox refuses github.com); harness fails only in its 2 nested deny cases'
+- '2026-11-22 06:47 T9 review fixes test-first: the author changed or added tests, 23 failed, then the code; 269 pass, 7 pending; mutants run 2: 200, 183 caught, 3 timeouts, 6 explained'
+- '2026-11-22 07:31 T9 to needs_you (Y20): changed assertions need the owner trailer (guard R3 on 77767e7) and the deny gate needs the network; Y18 gains point 3 (I5 after a revoke), Y19 gains two readings and the layout question; the reviewer second pass over the fixes has not answered'
+- 2026-11-22 07:32 C2c started (spec)
+- '2026-11-22 07:35 C2c to needs_you (Y21) at the spec step: sealing scheme for the backup file (permanent format, new dependency), behaviour when the backup folder is away, and what 041 point 1 promises per platform; no branch kept, nothing written'
+- 2026-11-22 07:35 C3 started (spec)
+- '2026-11-22 07:41 C3 to needs_you (Y22): draft spec written for owner review on wp/C3; the reference model (every step an event) and decision 043 (ten derived steps) disagree; C3/C4 boundary; totals in 043 miscounted; decision.included has no step in the machine'
+- '2026-11-22 07:41 idle: nothing ready (T6c waits Y17, T9 waits Y20, C2c waits Y21, C3 waits Y22; the rest depend on C3)'
+- '2026-11-22 07:45 runner correction: twelve log lines of this session were first written with times from memory (off by up to an hour); they now carry the times of the commits that recorded them; the review line carries the time it was recorded, not when the reviewer finished'
 health:
   tests: 181 core + 199 harness (13 pending) + 22 scenarios pending + 11 ci + 63 guard + 42 hook + 51 coverage-map + 83 threat-model
   coverage: 56/57 covered, 1 pending
