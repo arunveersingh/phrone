@@ -185,6 +185,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-11 | Eval matching by evidence quote, deterministic, doubtful items listed (044) |
 | 2026-11-11 | Key backup: 24-word recovery key, one chosen folder, restore reapplies forgets (045) |
 | 2026-11-22 | Forget reaches every decision state; named partners must be live, merges never close a cycle (046) |
+| 2026-11-23 | Mutation runs: changed lines per round, one full run per item before merge, focused tests (047) |
 
 ## Status
 
