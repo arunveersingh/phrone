@@ -241,14 +241,14 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 
 <!-- 00 STATUS (rewritten by hand at each checkpoint; the live item list is BOARD.html) -->
 <section id="status">
-  <div class="kicker">00 · Where we are · 22 Nov 2026, 15:30</div>
-  <h2>16 of 32 work items are merged. The rest waits on your answers.</h2>
-  <p class="lead">Nothing is being built right now. The build loop stopped itself, because every item it could pick up needs a decision that is yours. So far the test harness and the storage layer exist. There is nothing you can run and try yet.</p>
+  <div class="kicker">00 · Where we are · 22 Nov 2026, 19:00</div>
+  <h2>16 of 32 work items are merged; T9 and C3 are built and wait for your answers to merge.</h2>
+  <p class="lead">Nothing is being built right now. C3, the critical-path item, was built today after your Y22 answer: decisions, questions, facts, wordings and links on top of the event store, with replay. It cannot merge until Y23 and Y20 are answered. There is still nothing you can run and try yet.</p>
 
   <div class="stat-row">
     <div class="stat st-done"><b>16</b><span>merged on main</span></div>
-    <div class="stat st-built"><b>1</b><span>built and reviewed, waits for your OK to merge (T9)</span></div>
-    <div class="stat st-wait"><b>3</b><span>stopped at the spec, wait for your answers (C3, C2c, T6c)</span></div>
+    <div class="stat st-built"><b>2</b><span>built and reviewed, wait for your OK to merge (T9, C3)</span></div>
+    <div class="stat st-wait"><b>2</b><span>stopped at the spec, wait for your answers (C2c, T6c)</span></div>
     <div class="stat st-todo"><b>12</b><span>not started, all behind C3</span></div>
   </div>
 
@@ -261,7 +261,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <span>An arrow means "needs this first".</span>
   </div>
   <figure class="card"><div class="fig-scroll">
-  <svg class="diagram" viewBox="0 0 980 392" role="img" aria-label="All 32 work items of version 1 in three rows. Test harness: 11 of 13 merged, T6c waits on question Y17, T9 is built and waits on Y20. Security and ledger core: 5 of 8 merged, C2c waits on Y21, C3 has a draft spec and waits on Y22, C4 comes after C3. The 11 items for capture, extraction, review and use have not started and all need C3 first.">
+  <svg class="diagram" viewBox="0 0 980 392" role="img" aria-label="All 32 work items of version 1 in three rows. Test harness: 11 of 13 merged, T6c waits on question Y17, T9 is built and waits on Y20. Security and ledger core: 5 of 8 merged, C2c waits on Y21, C3 is built and waits on Y23 and Y20, C4 comes after C3. The 11 items for capture, extraction, review and use have not started and all need C3 first.">
     <text x="20" y="20" font-weight="600" font-size="12.5">Test harness · tests are written before code</text>
     <text x="956" y="20" text-anchor="end" class="t-muted" font-size="11.5">11 of 13 merged</text>
     <rect x="20" y="30" width="68" height="50" rx="8" class="box-green"/>
@@ -307,7 +307,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <text x="922" y="72" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y20</text>
     <text x="20" y="108" font-weight="600" font-size="12.5">Security and ledger core</text>
     <text x="956" y="108" text-anchor="end" class="t-muted" font-size="11.5">5 of 8 merged</text>
-    <text x="730" y="110" text-anchor="middle" class="t-accent" font-size="11" font-weight="700">THE ROUTE IS STOPPED HERE</text>
+    <text x="730" y="110" text-anchor="middle" class="t-accent" font-size="11" font-weight="700">THE ROUTE WAITS HERE</text>
     <rect x="20" y="118" width="100" height="50" rx="8" class="box-green"/>
     <text x="70" y="140" text-anchor="middle" font-weight="700" font-size="12">S0 ✓</text>
     <text x="70" y="155" text-anchor="middle" font-size="10" class="t-muted">threat model</text>
@@ -327,10 +327,10 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <text x="620" y="134" text-anchor="middle" font-weight="700" font-size="12">C2c</text>
     <text x="620" y="147" text-anchor="middle" font-size="10">key backup</text>
     <text x="620" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-amber">waits Y21</text>
-    <rect x="680" y="118" width="100" height="50" rx="8" class="box-amber" stroke-width="2.6"/>
+    <rect x="680" y="118" width="100" height="50" rx="8" class="box-teal" stroke-width="2.6"/>
     <text x="730" y="134" text-anchor="middle" font-weight="700" font-size="12">C3</text>
     <text x="730" y="147" text-anchor="middle" font-size="10">objects + replay</text>
-    <text x="730" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-amber">draft · Y22</text>
+    <text x="730" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y23</text>
     <rect x="810" y="118" width="100" height="50" rx="8" class="box-2"/>
     <text x="860" y="134" text-anchor="middle" font-weight="700" font-size="12">C4</text>
     <text x="860" y="147" text-anchor="middle" font-size="10">review flags</text>
@@ -400,10 +400,10 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
           <td><b>Let T9 merge.</b> Three parts: approve the test changes the test author made after the review; choose how the dependency security check runs, because the sandbox cannot reach github.com; allow one test that asserts too much to be corrected.</td>
           <td>Approve the changes. Run the gates yourself for T9, then let that check run offline. Correct the test.</td>
           <td>T9 now, and every later merge (the second part).</td></tr>
-        <tr><td><span class="pill amber">2 · Y22</span></td>
-          <td><b>Review the draft spec of C3.</b> Five points. The main one: the test model fires every lifecycle step as its own event, while decision 043 says ten steps are consequences of other events. The model and some approved tests have to change.</td>
-          <td>Change the model. Keep C3 and C4 as two items. Correct the totals in decision 043.</td>
-          <td>C3, then the 12 items behind it. This is the critical path.</td></tr>
+        <tr><td><span class="pill amber">2 · Y23</span></td>
+          <td><b>Two points from the C3 review.</b> A decision that is excluded, retracted, rejected or only proposed can never be forgotten today; and what a named partner may be (a rejected decision as a successor, a merge cycle).</td>
+          <td>Make forget possible from every decision state. Refuse rejected or deleted partners and merge cycles.</td>
+          <td>The C3 merge, then the 12 items behind it. This is the critical path.</td></tr>
         <tr><td><span class="pill">3 · Y17</span></td>
           <td><b>How golden set G3 is scored.</b> Four choices: merges, <span class="mono">assumes</span> links, <span class="mono">part_of</span> trees, and which counts the set holds.</td>
           <td>Score merges per group. Count direct links only. Report <span class="mono">part_of</span> without a bar. Hold everything in the raw file.</td>
@@ -447,7 +447,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
       <h3>What does not exist yet</h3>
       <ul class="plain-list">
         <li><b>Built, not merged:</b> the simulated owner (T9), on branch <span class="mono">wp/T9</span>.</li>
-        <li><b>Draft spec only:</b> decisions, questions, facts and links on top of the store (C3), on branch <span class="mono">wp/C3</span>.</li>
+        <li><b>Built, not merged:</b> decisions, questions, facts and links on top of the store, with replay (C3), on branch <span class="mono">wp/C3</span>: 617 tests pass, scenario S10 active.</li>
         <li><b>Not started:</b> the daemon, capture from Claude Code, Kiro and Antigravity, extraction, the review queue, recall, the learning loops, the compiler to CLAUDE.md and AGENTS.md, and any screen.</li>
         <li><b>Outside this backlog, still open in PLAN.md:</b> the JSON Schema and the operation catalog for v0, and experiments 3 to 5.</li>
       </ul>
@@ -466,7 +466,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
         <span class="pill accent">independent review</span><span class="arr">→</span>
         <span class="pill green">merge</span>
       </div>
-      <p class="small muted" style="margin:10px 0 0">When a step needs a decision that is yours, the item is parked, the question becomes a Y entry, and the loop takes another item. When no item is left, the loop stops. That is today's state. T9 has passed every step except the merge.</p>
+      <p class="small muted" style="margin:10px 0 0">When a step needs a decision that is yours, the item is parked, the question becomes a Y entry, and the loop takes another item. When no item is left, the loop stops. That is today's state. T9 and C3 have passed every step except the merge.</p>
     </div>
     <div class="card">
       <h3>How to read the ids</h3>
@@ -2068,7 +2068,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">044</span>Eval matches extractions by evidence quote</div>
     <div class="tile ok"><span class="n">045</span>24-word recovery key; restore reapplies forgets</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names (Y2)</div>
-    <div class="tile wait"><span class="n">open · your answers</span>Y20, Y22, Y17, Y21, Y18, Y19, Y8: see <a href="#status">Where we are</a></div>
+    <div class="tile wait"><span class="n">open · your answers</span>Y20, Y23, Y17, Y21, Y18, Y19, Y8: see <a href="#status">Where we are</a></div>
   </div>
   <div class="tiles" style="margin-top:8px">
     <div class="tile q"><span class="n">open</span>Matchers vs LLM conditions</div>
