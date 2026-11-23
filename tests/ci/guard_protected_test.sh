@@ -230,7 +230,7 @@ case_f2_symlink() {
 
 # --- main ------------------------------------------------------------------
 
-printf 'TAP version 13\n1..42\n'
+printf 'TAP version 13\n1..50\n'
 case_jq_available
 # Existing protected paths (R2: keep working).
 protected_pair tests/scenarios/S01.scenario
@@ -271,6 +271,12 @@ blocked_abs f3scen /tests/scenarios
 blocked_abs f3evals /evals
 blocked_abs f3golden /evals/golden
 blocked_abs f3ci /scripts/ci.sh
+# Owner 2026-11-23: copies of protected paths in a worktree under .worktrees/<id>/.
+protected_pair .worktrees/C4/tests/scenarios/S01.scenario
+protected_pair .worktrees/C4/bench/budgets.rs
+protected_pair .worktrees/C4/scripts/ci.sh
+unprotected .worktrees/C4/core/src/lib.rs
+blocked_abs wtcase /.WORKTREES/C4/Tests/Scenarios/a
 
 printf '# summary: %d passed, %d failed, %d total\n' "$PASSED" "$FAILED" "$CASE_N"
 [ "$FAILED" -eq 0 ]

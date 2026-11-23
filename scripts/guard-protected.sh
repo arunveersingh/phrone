@@ -8,6 +8,7 @@
 # usually case-insensitive. If the path cannot be read or normalised, the edit
 # is blocked (fail closed).
 # The list must stay equal to is_protected() in scripts/guard-tests.sh.
+# Copies under .worktrees/<id>/ are protected the same way (owner, 2026-11-23).
 root="$(cd "$(dirname "$0")/.." && pwd)"
 block() {
   echo "BLOCKED: $1 (decision 035). Ask the owner; the owner approves by running: touch .phrone-dev/owner-approval" >&2
@@ -29,7 +30,13 @@ lr, lp = root.lower(), p.lower()
 if lp == lr:
     print("")
 elif lp.startswith(lr.rstrip("/") + "/"):
-    print(lp[len(lr.rstrip("/")) + 1:])
+    rel = lp[len(lr.rstrip("/")) + 1:]
+    # Owner 2026-11-23: a worktree copy (.worktrees/<id>/...) is matched
+    # like the main tree.
+    parts = rel.split("/", 2)
+    if parts[0] == ".worktrees" and len(parts) == 3:
+        rel = parts[2]
+    print(rel)
 else:
     print("/outside/")
 ') || block "cannot normalise $f"
