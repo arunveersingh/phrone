@@ -39,6 +39,23 @@ pub fn seed() -> u64 {
     FIXED_SEED
 }
 
+/// Checks whose cost grows with the log (I1 chain, I6 forgotten text) run
+/// at sampled points (velocity proposal A, owner OK 2026-11-23): the first
+/// `EARLY` events, every `STRIDE`th event with an offset taken from the seed
+/// (so random runs move the points), and always the last event.
+/// `PHRONE_PROPTEST_FULL=1` checks after every event.
+pub const EARLY: usize = 16;
+pub const STRIDE: usize = 16;
+
+pub fn full_checks() -> bool {
+    std::env::var("PHRONE_PROPTEST_FULL").as_deref() == Ok("1")
+}
+
+/// Whether to run the expensive check after event `i` of `n`.
+pub fn check_after(i: usize, n: usize, offset: usize) -> bool {
+    full_checks() || i < EARLY || i % STRIDE == offset % STRIDE || i + 1 == n
+}
+
 pub fn config() -> ProptestConfig {
     let seed = seed();
     eprintln!("proptest seed: PHRONE_PROPTEST_SEED={seed}");

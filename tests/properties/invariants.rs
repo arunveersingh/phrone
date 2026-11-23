@@ -86,11 +86,14 @@ fn fail(msg: String) -> TestCaseError {
 fn i1_chain_integrity_after_every_event() {
     run("C1", |evs| {
         let mut sut = sut_or_fail("C1");
+        let off = support::seed() as usize;
         for (i, e) in evs.iter().enumerate() {
             sut.apply(e)
                 .map_err(|err| fail(format!("#{i} {e:?}: {err}")))?;
-            sut.verify_chain()
-                .map_err(|err| fail(format!("I1 after #{i}: {err}")))?;
+            if support::check_after(i, evs.len(), off) {
+                sut.verify_chain()
+                    .map_err(|err| fail(format!("I1 after #{i}: {err}")))?;
+            }
         }
         Ok(())
     });
@@ -119,13 +122,22 @@ fn i6_forgotten_means_gone() {
     run("C2", |evs| {
         let mut sut = sut_or_fail("C2");
         let mut model = ModelState::default();
+        let off = support::seed() as usize;
+        let mut gone = 0;
         for (i, e) in evs.iter().enumerate() {
             model
                 .apply(e)
                 .map_err(|err| fail(format!("model #{i}: {err}")))?;
             sut.apply(e)
                 .map_err(|err| fail(format!("sut #{i}: {err}")))?;
-            for p in model.forgotten_plaintexts() {
+            // Always right after a forget, otherwise at the sampled points.
+            let forgotten = model.forgotten_plaintexts();
+            let just_forgot = forgotten.len() != gone;
+            gone = forgotten.len();
+            if !just_forgot && !support::check_after(i, evs.len(), off) {
+                continue;
+            }
+            for p in forgotten {
                 if sut.plaintext_contains(&p) {
                     return Err(fail(format!(
                         "I6 after #{i}: forgotten text still present: {p:?}"

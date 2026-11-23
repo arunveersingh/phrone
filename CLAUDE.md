@@ -30,11 +30,15 @@ Run `/checkpoint` (or do what it does): update the Status block in `PLAN.md`, ti
 - Tests first, written by a separate subagent that sees only the spec. Protected paths (`tests/scenarios/**`, `evals/golden/**`, `evals/thresholds.toml`, and since T8b `bench/**`, `harness/src/bench.rs`, `scripts/guard-tests.sh`, `scripts/guard-protected.sh`) are blocked by a hook for Edit/Write and checked by the `guard` gate (the hook does not see shell commands; the trailer is self-written, so owner review of commits is the backstop); only the owner unlocks them (`.phrone-dev/owner-approval`). Never create that file, never weaken or delete a test (mark `pending(reason)` instead).
 - Stop rule: 3 rounds without a new passing test → write a report to `needs_you`, mark the item `blocked`, move on. Never guess randomly.
 
+## Gates scaled to risk (decision 048)
+- **Tier 1** (store, keys, ledger, objects, forget, backup, propagator, anything the threat model names): every gate below. **Tier 2** (harness, simulator, evals, tooling, UI, docs, read-only code): spec with sources, tests first by the implementer, `scripts/ci.sh` green, one independent review, gates 6 and 7; no separate test author, no mutation run. The spec states the tier; when unsure, tier 1.
+- While CI or a mutation run goes, write the next item's spec in a separate git worktree; merge nothing before its own gates pass.
+
 ## Definition of done (bug gates — all required)
 1. Spec cites the scenarios / invariants / decisions it serves.
 2. Failing tests existed before the implementation.
 3. `scripts/ci.sh` green: rustfmt, clippy `-D warnings`, all unit + property (fixed and random seeds) + scenario tests, guard-tests, cargo-deny/audit, budgets where relevant.
-4. Mutation testing (cargo-mutants) on changed core modules: no unexplained surviving mutants — proves the tests catch bugs. How it runs (decision 047): changed lines only per round, one full run per item before merge, focused test targets.
+4. Mutation testing (cargo-mutants) on changed core modules: no unexplained surviving mutants — proves the tests catch bugs. How it runs (decisions 047, 048): changed lines only per round, one full run per item before merge; test the mutated package first (timeout about 3× its baseline), then only survivors and timeouts against the property tests (timeout 900 s).
 5. Independent review subagent on the diff; every confirmed finding fixed with a regression test first.
 6. No `unsafe`, no new dependency, no network call in tests without a note in the spec.
 7. Backlog, board and PLAN.md Status updated.
