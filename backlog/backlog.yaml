@@ -1,10 +1,10 @@
 now:
   id: D1
   title: 'phroned: single writer, socket API subset, project registry, global.db'
-  step: tests
+  step: implement
   round: 1
   since: 2026-11-23 19:03
-  tests: '-'
+  tests: '91 failing (todo), 5 owner-run'
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -350,6 +350,7 @@ log:
 - '2026-11-23 18:40 hook fix merged (3ed2478, 815aa65: protected paths blocked in .worktrees copies; CI 7/7 PASS). C4 merged (c379c2d, owner trailer for S06/S07 active): scripts/ci.sh all 7 gates PASS (25 min). Follow-ups C4b, C4c, C4d and D2a (anchoring) added.'
 - '2026-11-23 19:03 owner accepted every recommendation for Y25 (D1 Q1-Q11): decision 052 on wp/D1 (58fb8d9). Q1 check: libproc needs bindgen/libclang at build time, so the macOS executable path goes back to the owner as Y26 (recommended: a tiny phrone-sys crate). D1 in progress: test author writing failing tests.'
 - '2026-11-23 19:07 owner answered Y26: phrone-sys (a tiny workspace crate over libc, the only unsafe) for the macOS executable path, not libproc (decision 052).'
+- '2026-11-23 19:57 D1 failing tests by the test author (aebbee3): core 27, phroned 61, phrone-sys 3 fail on todo!() skeletons (one on an assertion: api-v0 has no §4.10 yet); 5 tests owner-run (need socket bind); release_feature_test.sh (R20) cannot be wired into scripts/ci.sh (protected, owner). Implementer started.'
 health:
   tests: 'main after C4: CI log 1089 passed, 20 ignored (summed over every test run in scripts/ci.sh)'
   coverage: 56/57 covered, 1 pending
