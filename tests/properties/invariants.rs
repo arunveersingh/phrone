@@ -20,9 +20,10 @@
 //! }
 //! ```
 //! Since C3 (R15) `CoreSut` translates each generator event into the event
-//! of decision 043, so the tests that run the core draw from
-//! `r#gen::events_c3` (no C4 step, no object outside C3; R14). The C4 and
-//! L1 tests keep the full generator.
+//! of decision 043. Since C4 (specs/C4 R17) the tests that run the core draw
+//! from `r#gen::events_c4` (the C3 object kinds, every step that is an
+//! event, Decision #5 and Fact #8 included); the L1 test keeps the full
+//! generator.
 //! Additional model helpers assumed beyond generator.rs:
 //! - `ModelState::flagged(&self) -> BTreeSet<ObjectId>`: decisions currently flagged
 //!   (union of Flag(x) over every changed x, formal-model §6).
@@ -30,6 +31,8 @@
 //!   item forgotten so far (Wording #3, Link #5).
 
 mod support;
+
+use std::collections::BTreeSet;
 
 use phrone_harness::r#gen::{self, Event, ModelState, ObjectId};
 use phrone_harness::models::ObjectKind;
@@ -48,16 +51,18 @@ fn sut_or_fail(wp: &str) -> Box<dyn SystemUnderTest> {
     }
 }
 
-/// Sequences the C3 core can take (R14 switch): for C1, C2 and C3 checks.
+/// Sequences the C4 core can take (specs/C4 R17 switch; was `events_c3`):
+/// for the C1, C2, C3 and C4 checks.
 fn run(wp: &str, check: impl Fn(&[Event]) -> Result<(), TestCaseError>) {
     let _probe = sut_or_fail(wp);
     let mut runner = TestRunner::new(support::config());
-    if let Err(e) = runner.run(&r#gen::events_c3(r#gen::max_events()), |evs| check(&evs)) {
+    if let Err(e) = runner.run(&r#gen::events_c4(r#gen::max_events()), |evs| check(&evs)) {
         panic!("{e}");
     }
 }
 
-/// The full generator, C4 steps included (for the C4 and L1 checks).
+/// The full generator, principles, compiled files and review flags included
+/// (for the L1 check only, specs/C4 R17).
 fn run_all(wp: &str, check: impl Fn(&[Event]) -> Result<(), TestCaseError>) {
     let _probe = sut_or_fail(wp);
     let mut runner = TestRunner::new(support::config());
@@ -177,11 +182,12 @@ fn model_agreement_real_replay_agrees_with_model() {
     });
 }
 
-/// C3 R16, the flag part: waits for C4 ([Y22.2]).
+/// C3 R16, the flag part; specs/C4 R19 (changed: no longer ignored, draws
+/// from `events_c4` through `run`, and also compares objects and states).
+// covers: I7
 #[test]
-#[ignore = "pending(C4 propagator)"]
 fn model_agreement_flags_agree_with_model() {
-    run_all("C4", |evs| {
+    run("C4", |evs| {
         let mut sut = sut_or_fail("C4");
         let mut model = ModelState::default();
         for (i, e) in evs.iter().enumerate() {
@@ -190,8 +196,17 @@ fn model_agreement_flags_agree_with_model() {
             if m.is_ok() != r.is_ok() {
                 return Err(fail(format!("#{i} {e:?}: model {m:?} vs core {r:?}")));
             }
-            if sut.flags() != model.flagged() {
-                return Err(fail(format!("#{i}: flags differ from model")));
+            let (got, want) = (sut.objects(), model_objects(&model));
+            if got != want {
+                return Err(fail(format!(
+                    "#{i} {e:?}: objects differ\n core:  {got:?}\n model: {want:?}"
+                )));
+            }
+            let (got, want) = (sut.flags(), model.flagged());
+            if got != want {
+                return Err(fail(format!(
+                    "#{i} {e:?}: flags differ from model\n core:  {got:?}\n model: {want:?}"
+                )));
             }
         }
         Ok(())
@@ -292,37 +307,250 @@ fn r15_a_derived_step_is_not_an_event() {
     );
 }
 
+/// One core flag as generator ids: (decision, cause, seq, path).
+type CoreFlag = (ObjectId, ObjectId, u64, Vec<ObjectId>);
+
+/// The core's flags, mapped to generator ids by creation position (the
+/// generator's `ObjectId(i)` is the i-th object created, as in the core).
+fn core_flags(core: &phrone_harness::core_sut::CoreSut) -> Vec<CoreFlag> {
+    let l = core.ledger();
+    let pos: std::collections::BTreeMap<String, ObjectId> = l
+        .objects()
+        .into_iter()
+        .enumerate()
+        .map(|(i, o)| (o.id, ObjectId(i as u32)))
+        .collect();
+    let id = |s: &String| {
+        *pos.get(s)
+            .unwrap_or_else(|| panic!("flag names unknown {s}"))
+    };
+    l.flags()
+        .into_iter()
+        .map(|f| {
+            (
+                id(&f.decision),
+                id(&f.cause),
+                f.seq,
+                f.path.iter().map(id).collect(),
+            )
+        })
+        .collect()
+}
+
+/// Confirmed `assumes` links of the core, as (from, to) generator ids.
+fn core_confirmed_assumes(
+    core: &phrone_harness::core_sut::CoreSut,
+) -> BTreeSet<(ObjectId, ObjectId)> {
+    use phrone_core::objects::LinkType;
+    let objs = core.ledger().objects();
+    let pos = |s: &str| {
+        ObjectId(
+            objs.iter()
+                .position(|o| o.id == s)
+                .unwrap_or_else(|| panic!("link end {s} unknown")) as u32,
+        )
+    };
+    objs.iter()
+        .filter(|o| o.state == "Confirmed")
+        .filter_map(|o| o.link.clone())
+        .filter(|(t, _, _)| *t == LinkType::Assumes)
+        .map(|(_, f, t)| (pos(&f), pos(&t)))
+        .collect()
+}
+
+/// Whether event `e` is a change in model state `m` (specs/C4 §1): Decision
+/// #6–#8, Fact #5 and #9. (The model has no Deleted → Deleted forget, Q4.)
+fn is_change(m: &ModelState, e: &Event) -> Option<ObjectId> {
+    match e {
+        Event::Step { id, n } => m.get(*id).and_then(|o| {
+            matches!(
+                (o.kind, *n),
+                (ObjectKind::Decision, 6..=8) | (ObjectKind::Fact, 5 | 9)
+            )
+            .then_some(*id)
+        }),
+        _ => None,
+    }
+}
+
+/// specs/C4 R15 (I7, formal model §11), after every accepted event of a
+/// generated sequence (changed: was an end-state comparison with the union
+/// of the oracle over every object, which a correct propagator fails, C4
+/// §10 conflict 3; now `events_c4` and no longer ignored):
+/// - the flags this event raised are exactly Flag(x) for the changed x, by
+///   the brute-force `flag_oracle` over the model just before derivation
+///   (the model before the event: the event is a step on x itself, which
+///   changes no link and no other decision); no other event raises a flag;
+/// - a flag already raised is kept as it was (R4) or cleared;
+/// - every raised flag's path runs from its decision to its cause over
+///   `assumes` links that were Confirmed at its change;
+/// - every flagged decision is in Needs review and every decision in Needs
+///   review has a flag (R8).
 // covers: I7
 #[test]
-#[ignore = "pending(C4 propagator)"]
 fn i7_flags_come_only_from_confirmed_assumes() {
-    run_all("C4", |evs| {
-        let mut sut = sut_or_fail("C4");
+    run("C4", |evs| {
+        let mut core = phrone_harness::core_sut::CoreSut::new();
         let mut model = ModelState::default();
         for (i, e) in evs.iter().enumerate() {
+            let pre_model = model.clone();
+            let pre = core_flags(&core);
+            let pre_links = core_confirmed_assumes(&core);
             model
                 .apply(e)
                 .map_err(|err| fail(format!("model #{i}: {err}")))?;
-            sut.apply(e)
-                .map_err(|err| fail(format!("sut #{i}: {err}")))?;
-        }
-        // Recompute Flag(x) with the brute-force oracle for every object and compare.
-        let mut want = std::collections::BTreeSet::new();
-        for x in model.objects() {
-            want.extend(r#gen::flag_oracle(&model, x));
-        }
-        let got = sut.flags();
-        if !got.is_subset(&want) {
-            return Err(fail(format!(
-                "I7: flags not justified by confirmed assumes: {:?}",
-                got.difference(&want).collect::<Vec<_>>()
-            )));
-        }
-        if got != model.flagged() {
-            return Err(fail("I7: core flags differ from model".into()));
+            core.apply(e)
+                .map_err(|err| fail(format!("core #{i} {e:?}: {err}")))?;
+            let after = core_flags(&core);
+            let key = |f: &CoreFlag| (f.0, f.1);
+            let pre_keys: BTreeSet<_> = pre.iter().map(key).collect();
+            let new: Vec<&CoreFlag> = after
+                .iter()
+                .filter(|f| !pre_keys.contains(&key(f)))
+                .collect();
+            for f in &after {
+                if let Some(old) = pre.iter().find(|p| key(p) == key(f))
+                    && old != f
+                {
+                    return Err(fail(format!(
+                        "I7 #{i} {e:?}: a raised flag changed: {old:?} → {f:?}"
+                    )));
+                }
+            }
+            match is_change(&pre_model, e) {
+                None => {
+                    if !new.is_empty() {
+                        return Err(fail(format!(
+                            "I7 #{i} {e:?}: not a change, yet raised {new:?}"
+                        )));
+                    }
+                }
+                Some(x) => {
+                    let want = r#gen::flag_oracle(&pre_model, x);
+                    let raised_now: BTreeSet<ObjectId> = new.iter().map(|f| f.0).collect();
+                    if let Some(bad) = new.iter().find(|f| f.1 != x || !want.contains(&f.0)) {
+                        return Err(fail(format!(
+                            "I7 #{i} {e:?}: flag not in Flag({x:?}) = {want:?}: {bad:?}"
+                        )));
+                    }
+                    let with_x: BTreeSet<ObjectId> =
+                        after.iter().filter(|f| f.1 == x).map(|f| f.0).collect();
+                    if !want.is_subset(&with_x) {
+                        return Err(fail(format!(
+                            "I7 #{i} {e:?}: Flag({x:?}) = {want:?}, flagged with that cause {with_x:?} (new {raised_now:?})"
+                        )));
+                    }
+                    for f in &new {
+                        let ok_ends = f.3.first() == Some(&f.0) && f.3.last() == Some(&x);
+                        let ok_steps = f.3.windows(2).all(|w| pre_links.contains(&(w[0], w[1])));
+                        if !ok_ends || !ok_steps {
+                            return Err(fail(format!(
+                                "I7 #{i} {e:?}: path is not a confirmed assumes chain: {f:?}"
+                            )));
+                        }
+                    }
+                }
+            }
+            let nr: BTreeSet<ObjectId> = sut_objects_in(&core, "NeedsReview");
+            let flagged: BTreeSet<ObjectId> = after.iter().map(|f| f.0).collect();
+            if nr != flagged {
+                return Err(fail(format!(
+                    "I7 #{i} {e:?}: flagged {flagged:?} != Needs review {nr:?}"
+                )));
+            }
         }
         Ok(())
     });
+}
+
+/// Decisions of the core in `state`, as generator ids.
+fn sut_objects_in(core: &phrone_harness::core_sut::CoreSut, state: &str) -> BTreeSet<ObjectId> {
+    core.objects()
+        .into_iter()
+        .enumerate()
+        .filter(|(_, (k, s))| *k == ObjectKind::Decision && s == state)
+        .map(|(i, _)| ObjectId(i as u32))
+        .collect()
+}
+
+/// specs/C4 R18: `CoreSut::flags()` returns the generator ids of the
+/// decisions `Ledger::flags()` names (it no longer panics); Decision #5 and
+/// Fact #8 are translated and taken by the core.
+// covers: Decision#4, Decision#5, Fact#6, Fact#8, I7
+#[test]
+fn r18_core_sut_reports_flags_by_generator_id() {
+    use phrone_harness::r#gen::LinkKind;
+    let mut sut = sut_or_fail("C4");
+    // 0 fact, 1 d1, 2 link d1→f, 3 d2, 4 link d2→d1, 5 d3 (unrelated).
+    let (f, d1, d2) = (ObjectId(0), ObjectId(1), ObjectId(3));
+    apply_all(
+        sut.as_mut(),
+        &[
+            Event::Create {
+                kind: ObjectKind::Fact,
+                n: 2,
+            },
+            Event::Create {
+                kind: ObjectKind::Decision,
+                n: 1,
+            },
+            Event::Step { id: d1, n: 2 },
+            Event::Link {
+                from: d1,
+                to: f,
+                kind: LinkKind::Assumes,
+            },
+            Event::Step {
+                id: ObjectId(2),
+                n: 2,
+            },
+            Event::Create {
+                kind: ObjectKind::Decision,
+                n: 1,
+            },
+            Event::Step { id: d2, n: 2 },
+            Event::Link {
+                from: d2,
+                to: d1,
+                kind: LinkKind::Assumes,
+            },
+            Event::Step {
+                id: ObjectId(4),
+                n: 2,
+            },
+            Event::Create {
+                kind: ObjectKind::Decision,
+                n: 1,
+            },
+            Event::Step {
+                id: ObjectId(5),
+                n: 2,
+            },
+        ],
+    );
+    assert!(sut.flags().is_empty());
+    apply_all(sut.as_mut(), &[Event::Step { id: f, n: 5 }]);
+    assert_eq!(sut.flags(), BTreeSet::from([d1, d2]));
+    assert_eq!(sut.objects()[1].1, "NeedsReview");
+    // Decision #5 through the seam.
+    apply_all(sut.as_mut(), &[Event::Step { id: d1, n: 5 }]);
+    assert_eq!(sut.flags(), BTreeSet::from([d2]));
+    assert_eq!(sut.objects()[1].1, "Active");
+    // Decision #4 fired directly is refused (no event).
+    assert!(
+        sut.apply(&Event::Step {
+            id: ObjectId(5),
+            n: 4
+        })
+        .is_err()
+    );
+    // d1 reversed: f goes Unused (Fact #6), then Fact #8 through the seam.
+    apply_all(sut.as_mut(), &[Event::Step { id: d1, n: 7 }]);
+    assert_eq!(sut.objects()[0].1, "Unused");
+    assert_eq!(sut.flags(), BTreeSet::from([d2]));
+    apply_all(sut.as_mut(), &[Event::Step { id: f, n: 8 }]);
+    assert_eq!(sut.objects()[0].1, "Withdrawn");
+    sut.verify_chain().expect("chain");
 }
 
 // covers: I9
@@ -445,9 +673,10 @@ fn spec8b_3_core_names_a_partner_for_supersede() {
 
 /// One raw draw turned into an event that may be illegal: a creation with any
 /// number, a step with any number on any id (also one past the end), or a
-/// link between any ids. C4 steps (Decision #4, #5; Fact #6, #7, #8) and the
-/// kinds outside C3 are left out (spec 8c R16b). `None` when the draw lands
-/// on a C4 step.
+/// link between any ids. The kinds outside C3 are left out (spec 8c R16b).
+/// specs/C4 R19 (changed): C4 steps (Decision #4, #5; Fact #6, #7, #8) are
+/// no longer left out, so the core's refusal of a derived step fired
+/// directly is checked against the model. Always `Some` since C4.
 fn probe(m: &ModelState, (op, a, b, c): (u32, u32, u32, u32)) -> Option<Event> {
     use phrone_harness::r#gen::LinkKind;
     const KINDS: [ObjectKind; 5] = [
@@ -465,10 +694,7 @@ fn probe(m: &ModelState, (op, a, b, c): (u32, u32, u32, u32)) -> Option<Event> {
             kind: KINDS[a as usize % KINDS.len()],
             n,
         }),
-        1 => {
-            let e = Event::Step { id: any_id(a), n };
-            (!is_c4_step(m, &e)).then_some(e)
-        }
+        1 => Some(Event::Step { id: any_id(a), n }),
         _ => Some(Event::Link {
             from: any_id(a),
             to: any_id(c),
@@ -477,30 +703,17 @@ fn probe(m: &ModelState, (op, a, b, c): (u32, u32, u32, u32)) -> Option<Event> {
     }
 }
 
-/// Whether `e` is a C4 step (Decision #4, #5; Fact #6, #7, #8) in state `m`.
-fn is_c4_step(m: &ModelState, e: &Event) -> bool {
-    match e {
-        Event::Step { id, n } => m.get(*id).is_some_and(|o| {
-            matches!(
-                (o.kind, *n),
-                (ObjectKind::Decision, 4 | 5) | (ObjectKind::Fact, 6..=8)
-            )
-        }),
-        _ => false,
-    }
-}
-
 /// C3 R16b: agreement in both directions. Valid generator events are
 /// interleaved with random probes the model may refuse; after every event
 /// the core accepts exactly what the model accepts and both report the same
 /// objects and states.
-// covers: I2, I3, I4, I5
+// covers: I2, I3, I4, I5, Decision#4, Fact#6, Fact#7
 #[test]
 fn r16b_model_agreement_also_on_refused_events() {
     use proptest::prelude::*;
     let _probe = sut_or_fail("C3");
     let strat = (
-        r#gen::events_c3(r#gen::max_events()),
+        r#gen::events_c4(r#gen::max_events()),
         proptest::collection::vec(any::<(u32, u32, u32, u32)>(), 0..=r#gen::max_events()),
     );
     let mut runner = TestRunner::new(support::config());
@@ -517,10 +730,8 @@ fn r16b_model_agreement_also_on_refused_events() {
                 .chain(std::iter::once(("event", e)))
             {
                 // Accepted probes shift ids, so a generator event can land on
-                // another object; C4 steps stay out on both sides.
-                if is_c4_step(&model, ev) {
-                    continue;
-                }
+                // another object; since C4 every step is taken by both sides
+                // or refused by both (specs/C4 R19).
                 let m = model.apply(ev);
                 let r = sut.apply(ev);
                 if m.is_ok() != r.is_ok() {
@@ -537,6 +748,12 @@ fn r16b_model_agreement_also_on_refused_events() {
                 if got != want {
                     return Err(fail(format!(
                         "#{i} {what} {ev:?}: objects differ\n core:  {got:?}\n model: {want:?}"
+                    )));
+                }
+                let (got, want) = (sut.flags(), model.flagged());
+                if got != want {
+                    return Err(fail(format!(
+                        "#{i} {what} {ev:?}: flags differ\n core:  {got:?}\n model: {want:?}"
                     )));
                 }
             }
@@ -796,4 +1013,46 @@ fn r21_r22_core_refuses_merge_into_rejected_and_a_cycle_attempt_by_the_machine()
         &mut model,
         &[create(ObjectKind::Question), step(2, 3, true)],
     );
+}
+
+/// R22h / specs/C4 R19: a decision in Needs review is an eligible partner
+/// for Decision #6 (the C3 test above could not reach Needs review in the
+/// core); model and core both accept.
+// covers: Decision#4, Decision#6
+#[test]
+fn c4_core_supersede_by_a_needs_review_partner() {
+    use phrone_harness::r#gen::LinkKind;
+    let mut sut = sut_or_fail("C4");
+    let mut model = ModelState::default();
+    agree(
+        sut.as_mut(),
+        &mut model,
+        &[
+            (
+                Event::Create {
+                    kind: ObjectKind::Fact,
+                    n: 2,
+                },
+                true,
+            ), // 0: f
+            create(ObjectKind::Decision), // 1
+            step(1, 2, true),
+            create(ObjectKind::Decision), // 2
+            step(2, 2, true),
+            (
+                Event::Link {
+                    from: ObjectId(2),
+                    to: ObjectId(0),
+                    kind: LinkKind::Assumes,
+                },
+                true,
+            ), // 3
+            step(3, 2, true),
+            step(0, 5, true), // 2: Needs review
+        ],
+    );
+    assert_eq!(sut.objects()[2].1, "NeedsReview");
+    agree(sut.as_mut(), &mut model, &[step(1, 6, true)]);
+    assert_eq!(sut.objects()[1].1, "Superseded");
+    assert_eq!(sut.flags(), model.flagged());
 }

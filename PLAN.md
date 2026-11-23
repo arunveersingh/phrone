@@ -187,6 +187,8 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-11-22 | Forget reaches every decision state; named partners must be live, merges never close a cycle (046) |
 | 2026-11-23 | Mutation runs: changed lines per round, one full run per item before merge, focused tests (047) |
 | 2026-11-23 | Velocity: sampled I1/I6 checks, core-only mutation runs, gates in two tiers by risk, specs written alongside runs (048) |
+| 2026-11-23 | Review flags are derived state, no event; a fact is Unused after its last active decision leaves; Decision #5–#8 end its flags; forget of an excluded decision is no change (049) |
+| 2026-11-23 | Fast mutation suite: scale tests skipped (`.cargo/mutants.toml`), timeout from the measured baseline, property pass only for survivors, a run valid only if its tests ran (050) |
 
 ## Status
 

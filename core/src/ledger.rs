@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::jcs::canonical;
-use crate::objects::{Ev, Fold, LinkType, ObjectKind, ObjectView, forgets};
+use crate::objects::{Ev, Flag, Fold, LinkType, ObjectKind, ObjectView, forgets};
 use crate::store::{NewEvent, Store, StoreError};
 
 /// The store's own kind for a destroyed key (C2); skipped on replay.
@@ -32,7 +32,7 @@ pub enum Write {
     DecisionRejected {
         id: String,
     },
-    /// C4: refused in C3 ([Y22.2]).
+    /// Decision #5 (specs/C4 R7): Needs review → Active, by you.
     DecisionReconfirmed {
         id: String,
     },
@@ -89,7 +89,7 @@ pub enum Write {
         id: String,
         content: Value,
     },
-    /// C4: refused in C3 ([Y22.2]).
+    /// Fact #8 (specs/C4 R10): Unused → Withdrawn, by you.
     FactRemoved {
         id: String,
     },
@@ -469,7 +469,14 @@ impl Ledger {
         }
     }
 
-    /// SHA-256 over the objects and their states (R10).
+    /// Every raised needs-review flag, ordered by the flagged decision's
+    /// creation order, then by the change seq (specs/C4 R14).
+    pub fn flags(&self) -> Vec<Flag> {
+        self.fold.flags()
+    }
+
+    /// SHA-256 over the objects and their states (R10) and the raised flags
+    /// (specs/C4 R13).
     pub fn state_digest(&self) -> [u8; 32] {
         let rows: Vec<Value> = self
             .fold
@@ -486,7 +493,13 @@ impl Ledger {
                 })
             })
             .collect();
-        Sha256::digest(canonical(&Value::Array(rows))).into()
+        let flags: Vec<Value> = self
+            .fold
+            .flags()
+            .into_iter()
+            .map(|f| json!([f.decision, f.cause, f.seq, f.path]))
+            .collect();
+        Sha256::digest(canonical(&json!([rows, flags]))).into()
     }
 
     pub fn store(&self) -> &Store {

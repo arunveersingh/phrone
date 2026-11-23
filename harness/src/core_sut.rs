@@ -13,7 +13,8 @@
 //!   a link stores it as its basis quote (point 13), so I6 can find it while
 //!   the link is live and must not find it once it is forgotten.
 //!
-//! Flags arrive with C4, and that call fails loudly until then.
+//! Since C4 the core's needs-review flags are reported by generator id
+//! (`flags`, specs/C4 R18).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -367,8 +368,23 @@ impl SystemUnderTest for CoreSut {
         })
     }
 
+    /// The generator ids of the decisions `Ledger::flags()` names (specs/C4
+    /// R18). A flagged decision this adapter did not create is a bug.
     fn flags(&self) -> BTreeSet<ObjectId> {
-        panic!("pending(C4 propagator): flags is not implemented yet")
+        self.ledger
+            .flags()
+            .into_iter()
+            .map(|f| {
+                let i = self
+                    .ids
+                    .iter()
+                    .position(|id| *id == f.decision)
+                    .unwrap_or_else(|| {
+                        panic!("flag names {} the adapter did not create", f.decision)
+                    });
+                ObjectId(i as u32)
+            })
+            .collect()
     }
 
     fn objects(&self) -> Vec<(ObjectKind, String)> {

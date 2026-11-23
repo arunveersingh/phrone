@@ -38,7 +38,7 @@ Run `/checkpoint` (or do what it does): update the Status block in `PLAN.md`, ti
 1. Spec cites the scenarios / invariants / decisions it serves.
 2. Failing tests existed before the implementation.
 3. `scripts/ci.sh` green: rustfmt, clippy `-D warnings`, all unit + property (fixed and random seeds) + scenario tests, guard-tests, cargo-deny/audit, budgets where relevant.
-4. Mutation testing (cargo-mutants) on changed core modules: no unexplained surviving mutants — proves the tests catch bugs. How it runs (decisions 047, 048): changed lines only per round, one full run per item before merge; test the mutated package first (timeout about 3× its baseline), then only survivors and timeouts against the property tests (timeout 900 s).
+4. Mutation testing (cargo-mutants) on changed core modules: no unexplained surviving mutants — proves the tests catch bugs. How it runs (decisions 047, 048, 050): changed lines only per round, one full run per item before merge; test the mutated package with the fast suite (`.cargo/mutants.toml`: scale tests skipped, timeout 3× the measured baseline); timeouts re-run alone; only a survivor is run again against the property tests (timeout 900 s).
 5. Independent review subagent on the diff; every confirmed finding fixed with a regression test first.
 6. No `unsafe`, no new dependency, no network call in tests without a note in the spec.
 7. Backlog, board and PLAN.md Status updated.

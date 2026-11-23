@@ -1,6 +1,6 @@
 Scenario: S7 A decision is superseded
 Serves: decision 030 (§2 supersedes, §4 propagation), invariants I4, I7
-Status: pending(C4 propagator)
+Status: active
 
 # elaboration: I7 / formal-model §6 — flags come only from confirmed assumes links on active decisions
 Given active decision D1 answers question Q

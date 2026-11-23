@@ -1,5 +1,5 @@
 //! specs/C3 R1 (ids), R2 (content and plain body), R3 (lifecycle), R4 (human
-//! gate, I5), R8 (named partners), and the C4 steps refused in C3 ([Y22.2]).
+//! gate, I5), R8 (named partners), and the C4 steps of [Y22.2] (built in C4).
 //! Decision 043 (one event kind per step, body carries `object_id` and
 //! `transition`); decisions 005, 038 (content under the object's own key).
 
@@ -894,29 +894,58 @@ fn r8_merged_must_name_an_existing_question() {
 }
 
 // ---------------------------------------------------------------------------
-// [Y22.2]: the C4 steps are refused as not built yet.
+// [Y22.2]: the C4 steps, refused in C3, are built in C4 (specs/C4 R7, R9,
+// R10; changed assertions listed for the owner trailer).
 // ---------------------------------------------------------------------------
 
+/// C4 R7: `decision.reconfirmed` is accepted from Needs review only (was:
+/// refused as not built yet (C4) from Active and Proposed).
 #[test]
 fn y22_2_decision_reconfirmed_is_not_built_yet() {
     let mut fx = Fx::new();
     let d = fx.active_decision();
     let msg = fx.refused(Write::DecisionReconfirmed { id: d.clone() }, HUMAN);
-    assert!(msg.contains("not built yet (C4)"), "refusal text: {msg}");
+    assert!(!msg.contains("not built yet"), "refusal text: {msg}");
+    assert!(msg.contains("Active"), "names the state: {msg}");
     let p = fx.decision();
     let msg = fx.refused(Write::DecisionReconfirmed { id: p }, HUMAN);
-    assert!(msg.contains("not built yet (C4)"), "refusal text: {msg}");
+    assert!(!msg.contains("not built yet"), "refusal text: {msg}");
+    assert!(msg.contains("Proposed"), "names the state: {msg}");
+    // From Needs review it is accepted.
+    let f = fx.fact_current();
+    let n = fx.active_decision();
+    fx.confirmed_link(LinkType::Assumes, &n, &f);
+    fx.ok(
+        Write::FactRevised {
+            id: f,
+            content: text("y22-2"),
+        },
+        HUMAN,
+    );
+    assert_eq!(fx.state(&n), "NeedsReview");
+    fx.ok(Write::DecisionReconfirmed { id: n.clone() }, HUMAN);
+    assert_eq!(fx.state(&n), "Active");
 }
 
+/// C4 R10: `fact.removed` is refused on a Current fact (was: as not built
+/// yet (C4)) and accepted on an Unused one.
 #[test]
 fn y22_2_fact_removed_is_not_built_yet() {
     let mut fx = Fx::new();
     let f = fx.fact_current();
-    let msg = fx.refused(Write::FactRemoved { id: f }, HUMAN);
-    assert!(msg.contains("not built yet (C4)"), "refusal text: {msg}");
+    let msg = fx.refused(Write::FactRemoved { id: f.clone() }, HUMAN);
+    assert!(!msg.contains("not built yet"), "refusal text: {msg}");
+    let d = fx.active_decision();
+    fx.confirmed_link(LinkType::Assumes, &d, &f);
+    fx.ok(Write::DecisionReversed { id: d }, HUMAN);
+    assert_eq!(fx.state(&f), "Unused");
+    fx.ok(Write::FactRemoved { id: f.clone() }, HUMAN);
+    assert_eq!(fx.state(&f), "Withdrawn");
 }
 
-/// C4 derives Decision #4 and Fact #6 / #7; in C3 nothing does.
+/// C4 derives Decision #4 and Fact #6 / #7 (was: in C3 nothing does, `d`
+/// stayed Active). `lonely` stays Current: no decision ever rested on it
+/// (C4 R9, Q2 B).
 #[test]
 fn y22_2_no_needs_review_and_no_unused_in_c3() {
     let mut fx = Fx::new();
@@ -931,10 +960,18 @@ fn y22_2_no_needs_review_and_no_unused_in_c3() {
         },
         HUMAN,
     );
-    assert_eq!(fx.state(&d), "Active", "Decision #4 is C4");
-    assert_eq!(fx.state(&lonely), "Current", "Fact #6 is C4");
+    assert_eq!(fx.state(&d), "NeedsReview", "Decision #4 (C4 R6)");
+    assert_eq!(
+        fx.state(&lonely),
+        "Current",
+        "never used: no Fact #6 (C4 R9)"
+    );
     fx.ok(Write::FactWithdrawn { id: f }, HUMAN);
-    assert_eq!(fx.state(&d), "Active");
+    assert_eq!(
+        fx.state(&d),
+        "NeedsReview",
+        "stays; same cause, the flag is kept (C4 R4)"
+    );
 }
 
 // ---------------------------------------------------------------------------

@@ -243,6 +243,9 @@ fn t4b_r4_deleting_a_decision_flags_confirmed_dependents() {
 
 /// T4b R4: a fact going unused (#6) and back to current (#7) is not a change;
 /// nothing is flagged. Positive control: a revision (#5) does flag.
+/// specs/C4 R9 (changed): #6 and #7 are derived; the fact goes Unused when
+/// its last active decision leaves, Current when one rests on it again (was:
+/// both fired directly).
 // covers: Fact#6, Fact#7
 #[test]
 fn t4b_r4_fact_unused_and_back_flags_nothing() {
@@ -253,8 +256,8 @@ fn t4b_r4_fact_unused_and_back_flags_nothing() {
     let l = s.link(d, f, LinkKind::Assumes).expect("d assumes f");
     s.confirm_link(l).expect("confirm");
 
-    s.apply(&Event::Step { id: f, n: 6 })
-        .expect("Fact #6 Current → Unused");
+    s.apply(&Event::Step { id: d, n: 7 })
+        .expect("Decision #7: d leaves, Fact #6 derived");
     assert_eq!(s.get(f).expect("f").state, "Unused");
     assert!(
         s.flagged().is_empty(),
@@ -262,8 +265,9 @@ fn t4b_r4_fact_unused_and_back_flags_nothing() {
         s.flagged()
     );
 
-    s.apply(&Event::Step { id: f, n: 7 })
-        .expect("Fact #7 Unused → Current");
+    let d2 = s.add_decision();
+    let l2 = s.link(d2, f, LinkKind::Assumes).expect("d2 assumes f");
+    s.confirm_link(l2).expect("confirm: Fact #7 derived");
     assert_eq!(s.get(f).expect("f").state, "Current");
     assert!(
         s.flagged().is_empty(),
@@ -275,25 +279,31 @@ fn t4b_r4_fact_unused_and_back_flags_nothing() {
     // Control: the same setup does flag on a real change (#5 revision).
     s.apply(&Event::Step { id: f, n: 5 })
         .expect("Fact #5 Current → Current");
-    let want: BTreeSet<_> = [d].into_iter().collect();
+    let want: BTreeSet<_> = [d2].into_iter().collect();
     assert_eq!(s.flagged(), want, "control: #5 must flag the dependent");
 }
 
 /// T4b R1 / R4: a decision under review that the owner reverses (#7 from
 /// NeedsReview) becomes Superseded and flags its confirmed dependents.
+/// specs/C4 R6, R8 (changed): Needs review is reached by Decision #4 derived
+/// from a revised fact (was: #4 fired directly); the reversal ends d1's own
+/// flag.
 // covers: Decision#4, Decision#7
 #[test]
 fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
     use phrone_harness::r#gen::Event;
     let mut s = ModelState::default();
+    let f = s.add_fact();
     let d1 = s.add_decision();
+    let l = s.link(d1, f, LinkKind::Assumes).expect("d1 assumes f");
+    s.confirm_link(l).expect("confirm");
     let d2 = s.add_decision();
     let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
     s.confirm_link(l).expect("confirm");
     assert!(s.flagged().is_empty(), "nothing changed yet");
 
-    s.apply(&Event::Step { id: d1, n: 4 })
-        .expect("Decision #4 Active → NeedsReview (World)");
+    s.apply(&Event::Step { id: f, n: 5 })
+        .expect("Fact #5: d1 and d2 to Needs review (Decision #4 derived)");
     assert_eq!(s.get(d1).expect("d1").state, "NeedsReview");
 
     s.apply(&Event::Step { id: d1, n: 7 })
@@ -305,6 +315,8 @@ fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
         "#7 is a change: d2 must be flagged, got {:?}",
         s.flagged()
     );
+    assert!(!s.flagged().contains(&d1), "C4 R8: d1's flag ended");
+    assert_eq!(s.flag_causes(d2), BTreeSet::from([f, d1]));
 }
 
 // ---------------------------------------------------------------- T5 R12 / C3 R17
@@ -312,23 +324,24 @@ fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
 /// A numbered transition of one machine.
 type Hit = (ObjectKind, u8);
 
-/// The C3 steps that decision 043 derives (requirements §5): never an event.
-const DERIVED_C3: [(ObjectKind, u8); 5] = [
+/// The steps that decision 043 derives among the five C3 objects (C3
+/// requirements §5; specs/C4 R6, R9 add Decision #4 and Fact #6 / #7):
+/// never an event. (Was `DERIVED_C3`, without the three C4 rows.)
+const DERIVED: [(ObjectKind, u8); 8] = [
+    (ObjectKind::Decision, 4),
     (ObjectKind::Question, 5),
     (ObjectKind::Question, 6),
     (ObjectKind::Wording, 2),
+    (ObjectKind::Fact, 6),
+    (ObjectKind::Fact, 7),
     (ObjectKind::Link, 4),
     (ObjectKind::Link, 5),
 ];
 
-/// The steps C4 adds ([Y22.2]); the C3 switch of the generator leaves them out.
-const C4_STEPS: [(ObjectKind, u8); 5] = [
-    (ObjectKind::Decision, 4),
-    (ObjectKind::Decision, 5),
-    (ObjectKind::Fact, 6),
-    (ObjectKind::Fact, 7),
-    (ObjectKind::Fact, 8),
-];
+/// The event steps C4 adds ([Y22.2]; specs/C4 R7, R10); the C3 switch of
+/// the generator leaves them out. (Was five steps, the derived ones
+/// included.)
+const C4_STEPS: [(ObjectKind, u8); 2] = [(ObjectKind::Decision, 5), (ObjectKind::Fact, 8)];
 
 const C3_KINDS: [ObjectKind; 5] = [
     ObjectKind::Decision,
@@ -414,7 +427,7 @@ fn exercised(
                     derived.insert(hit);
                 } else {
                     assert!(
-                        !DERIVED_C3.contains(&hit),
+                        !DERIVED.contains(&hit),
                         "event #{i} {e:?} fires the derived step {hit:?} directly"
                     );
                     fired.insert(hit);
@@ -442,7 +455,10 @@ fn names(xs: impl IntoIterator<Item = (ObjectKind, u8)>) -> String {
 #[test]
 fn r12_fixed_seed_generator_exercises_every_transition() {
     // Fixed seed and length regardless of PHRONE_PROPTEST_* (R12: "at the fixed seed").
-    const SEQUENCES: usize = 64;
+    // specs/C4 (changed): 128 sequences, was 64. With Decision #4 and Fact
+    // #6 / #7 derived, the full generator spreads over eight kinds and missed
+    // Question #7 and Fact #7 in 64 sequences at the fixed seed.
+    const SEQUENCES: usize = 128;
     const MAX_LEN: usize = 256;
 
     let want: BTreeSet<(ObjectKind, u8)> = ObjectKind::ALL
@@ -477,7 +493,7 @@ fn r12_fixed_seed_generator_exercises_every_transition() {
         unknown.join(", ")
     );
     // C3 R17: each derived step happened, as a consequence.
-    let not_derived: Vec<_> = DERIVED_C3
+    let not_derived: Vec<_> = DERIVED
         .iter()
         .filter(|h| !derived.contains(h))
         .copied()
@@ -487,10 +503,10 @@ fn r12_fixed_seed_generator_exercises_every_transition() {
         "derived steps never seen as consequences: {}",
         names(not_derived)
     );
-    // Only the steps of §5 are derived in C3 (C4 derives Decision #4, Fact #6 / #7).
+    // Only the steps of §5 and of specs/C4 R6, R9 are derived.
     let extra: Vec<_> = derived
         .iter()
-        .filter(|h| !DERIVED_C3.contains(h))
+        .filter(|h| !DERIVED.contains(h))
         .copied()
         .collect();
     assert!(
@@ -501,9 +517,10 @@ fn r12_fixed_seed_generator_exercises_every_transition() {
 }
 
 /// C3 R14 / R17: the C3 switch of the generator, at the fixed seed, exercises
-/// every transition of the five C3 machines except the C4 steps, and creates
-/// no object of another kind.
-// covers: Decision#1-3, Decision#6-8, Question#1-7, Wording#1-3, Fact#1-5, Fact#9, Link#1-5
+/// every transition of the five C3 machines except the C4 event steps, and
+/// creates no object of another kind. Since C4 the model derives Decision #4
+/// and Fact #6 / #7 under this switch too (was: left out with the C4 steps).
+// covers: Decision#1-4, Decision#6-8, Question#1-7, Wording#1-3, Fact#1-7, Fact#9, Link#1-5
 #[test]
 fn r17_fixed_seed_c3_generator_exercises_the_c3_transitions() {
     const SEQUENCES: usize = 64;
@@ -522,7 +539,7 @@ fn r17_fixed_seed_c3_generator_exercises_the_c3_transitions() {
         names(want.difference(&seen).copied()),
         names(seen.difference(&want).copied())
     );
-    let derived_want: BTreeSet<(ObjectKind, u8)> = DERIVED_C3.into_iter().collect();
+    let derived_want: BTreeSet<(ObjectKind, u8)> = DERIVED.into_iter().collect();
     assert_eq!(
         derived, derived_want,
         "derived steps happen only as consequences"
@@ -534,15 +551,19 @@ fn r17_fixed_seed_c3_generator_exercises_the_c3_transitions() {
 proptest! {
     #![proptest_config(support::config())]
 
-    /// R14: the generator never draws a derived step of §5 (both settings),
-    /// and the C3 switch draws no C4 step and no object outside C3.
-    // covers: Question#5, Question#6, Wording#2, Link#4, Link#5
+    /// R14: the generator never draws a derived step (every setting), and
+    /// the C3 switch draws no C4 step and no object outside C3. specs/C4
+    /// R17 (changed): the derived list gains Decision #4 and Fact #6 / #7,
+    /// and the C4 switch is checked too: no derived step, no object outside
+    /// C3.
+    // covers: Decision#4, Question#5, Question#6, Wording#2, Fact#6, Fact#7, Link#4, Link#5
     #[test]
     fn r14_generator_never_draws_derived_steps(
         all in r#gen::events(r#gen::max_events()),
         c3 in r#gen::events_c3(r#gen::max_events()),
+        c4 in r#gen::events_c4(r#gen::max_events()),
     ) {
-        for (events, is_c3) in [(&all, false), (&c3, true)] {
+        for (events, is_c3, is_c4) in [(&all, false, false), (&c3, true, false), (&c4, false, true)] {
             let mut s = ModelState::default();
             for (i, e) in events.iter().enumerate() {
                 let hit = match e {
@@ -555,13 +576,38 @@ proptest! {
                     ),
                     Event::Link { .. } => (ObjectKind::Link, 1),
                 };
-                prop_assert!(!DERIVED_C3.contains(&hit), "c3={} #{} draws derived {:?}", is_c3, i, hit);
+                prop_assert!(!DERIVED.contains(&hit), "c3={} #{} draws derived {:?}", is_c3, i, hit);
                 if is_c3 {
                     prop_assert!(!C4_STEPS.contains(&hit), "C3 switch draws C4 step {:?}", hit);
                     prop_assert!(C3_KINDS.contains(&hit.0), "C3 switch creates a {:?}", hit.0);
                 }
+                if is_c4 {
+                    prop_assert!(C3_KINDS.contains(&hit.0), "C4 switch creates a {:?}", hit.0);
+                }
                 s.apply(e).map_err(|err| TestCaseError::fail(format!("#{i} {e:?}: {err}")))?;
             }
+        }
+    }
+
+    /// specs/C4 R17: every event of the C4 switch applies, I2–I5 hold after
+    /// each, and (R15 last bullet, with R8) the flagged decisions are
+    /// exactly the decisions in Needs review.
+    // covers: I2, I3, I4, I5, I7
+    #[test]
+    fn r17_c4_events_apply_and_flagged_is_needs_review(events in r#gen::events_c4(r#gen::max_events())) {
+        prop_assert!(events.len() <= r#gen::max_events());
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            s.apply(e).map_err(|err| TestCaseError::fail(format!("event #{i} {e:?}: {err}")))?;
+            if let Err(err) = all_checks(&s) {
+                return Err(TestCaseError::fail(format!("after event #{i} {e:?}: {err}")));
+            }
+            let nr: BTreeSet<ObjectId> = s
+                .objects()
+                .into_iter()
+                .filter(|id| s.get(*id).is_some_and(|o| o.kind == ObjectKind::Decision && o.state == "NeedsReview"))
+                .collect();
+            prop_assert_eq!(s.flagged(), nr, "after event #{} {:?}", i, e);
         }
     }
 
@@ -893,9 +939,22 @@ fn spec8b_9_model_refuses_derived_steps_fired_directly() {
     refuse(&mut s, q, 6, "Question #6 (Answered)");
     refuse(&mut s, l, 4, "Link #4 (Confirmed)");
     refuse(&mut s, l, 5, "Link #5 (Confirmed)");
-    // Control: the C4 steps stay direct events until C4 ([Y22.2]).
-    step(&mut s, d, 4);
-    assert_eq!(state(&s, d), "NeedsReview");
+    // specs/C4 R16 (changed): Decision #4 and Fact #6 / #7 are derived too,
+    // so they are refused fired directly (was: the control fired Decision #4
+    // and it was accepted).
+    refuse(&mut s, d, 4, "Decision #4 (Active)");
+    assert_eq!(state(&s, d), "Active");
+    let f = s.add_fact();
+    refuse(&mut s, f, 6, "Fact #6 (Current)");
+    let d2 = s.add_decision();
+    let a = s.link(d2, f, LinkKind::Assumes).expect("assumes");
+    s.confirm_link(a).expect("confirm");
+    step(&mut s, d2, 7); // f: Fact #6 derived
+    assert_eq!(state(&s, f), "Unused");
+    refuse(&mut s, f, 7, "Fact #7 (Unused)");
+    // Control: the two C4 event steps are taken (#8 here; #5 below).
+    step(&mut s, f, 8);
+    assert_eq!(state(&s, f), "Withdrawn");
 }
 
 /// Spec 8b point 6: a derived step never sets the confirmation time.
@@ -964,10 +1023,10 @@ fn rows_of(before: &ModelState, after: &ModelState, e: &Event) -> Result<Vec<Row
 }
 
 /// C3 R17 / R21: at the fixed seed, the C3 switch of the generator exercises
-/// every row of the five C3 machines whose source state C3 can reach (no C4
-/// step; Needs review and Unused are reached only through C4 steps), the two
-/// rows of decision 046 included: Decision #8 Proposed → Deleted and #8
-/// Rejected → Deleted.
+/// every row of the five C3 machines whose source state it can reach (no C4
+/// event step; since C4 the model derives Needs review and Unused, so their
+/// rows are wanted too, was: left out), the two rows of decision 046
+/// included: Decision #8 Proposed → Deleted and #8 Rejected → Deleted.
 // covers: Decision#8
 #[test]
 fn r21_fixed_seed_c3_generator_exercises_every_row() {
@@ -1105,10 +1164,14 @@ fn r21_model_supersede_needs_an_eligible_partner() {
         "only Proposed, Superseded, Rejected and Deleted decisions: refused"
     );
     assert_eq!(state(&s, d), "Active", "refused: state unchanged");
-    // A Needs review one is eligible (Decision #4 is still a direct step in
-    // the model until C4, [Y22.2]).
+    // A Needs review one is eligible. specs/C4 R6 (changed): Needs review is
+    // reached by Decision #4 derived from a revised fact (was: fired
+    // directly).
+    let f = s.add_fact();
     let nr = s.add_decision();
-    step(&mut s, nr, 4);
+    let a = s.link(nr, f, LinkKind::Assumes).expect("assumes");
+    s.confirm_link(a).expect("confirm");
+    step(&mut s, f, 5);
     assert_eq!(state(&s, nr), "NeedsReview");
     assert_eq!(s.partner(d, ObjectKind::Decision), Some(nr), "Needs review");
     // Once confirmed, the Proposed one is eligible. `nr` is newer and stays
@@ -1222,4 +1285,239 @@ fn r21_model_merge_needs_an_eligible_partner() {
     step(&mut s, z, 3);
     assert_eq!(state(&s, z), "Merged");
     assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+// ---------------------------------------------------------------- C4 R20
+
+/// specs/C4 R20: at the fixed seed, the C4 switch exercises every numbered
+/// transition of the five C3 machines, Decision #4, #5 and Fact #6, #7, #8
+/// included; the derived steps (Decision #4, Fact #6 / #7 and the C3 ones)
+/// only as consequences, the others only as events.
+// covers: Decision#1-8, Question#1-7, Wording#1-3, Fact#1-9, Link#1-5
+#[test]
+fn r20_fixed_seed_c4_generator_exercises_every_transition() {
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+    let want: BTreeSet<(ObjectKind, u8)> = C3_KINDS
+        .iter()
+        .flat_map(|&k| machine(k).transitions.iter().map(move |t| (k, t.n)))
+        .collect();
+    let (fired, derived) = exercised(r#gen::events_c4(MAX_LEN), SEQUENCES);
+    let seen: BTreeSet<(ObjectKind, u8)> = fired.union(&derived).copied().collect();
+    assert_eq!(
+        seen,
+        want,
+        "missing: [{}] extra: [{}]",
+        names(want.difference(&seen).copied()),
+        names(seen.difference(&want).copied())
+    );
+    let derived_want: BTreeSet<(ObjectKind, u8)> = DERIVED.into_iter().collect();
+    assert_eq!(
+        derived, derived_want,
+        "derived steps happen only as consequences"
+    );
+    for c4 in C4_STEPS {
+        assert!(fired.contains(&c4), "{c4:?} never drawn as an event");
+    }
+}
+
+/// specs/C4 R20 (and C3 R21 by row): at the fixed seed, the C4 switch
+/// exercises every row of the five C3 machines.
+// covers: Decision#4, Decision#5, Fact#6, Fact#7, Fact#8
+#[test]
+fn r20_fixed_seed_c4_generator_exercises_every_row() {
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+    let want: BTreeSet<Row> = C3_KINDS
+        .iter()
+        .flat_map(|&k| {
+            machine(k)
+                .transitions
+                .iter()
+                .map(move |t| (k, t.n, t.from, t.to))
+        })
+        .collect();
+    let mut runner = TestRunner::new(ProptestConfig {
+        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    });
+    let strat = r#gen::events_c4(MAX_LEN);
+    let mut seen: BTreeSet<Row> = BTreeSet::new();
+    for _ in 0..SEQUENCES {
+        let events = strat.new_tree(&mut runner).expect("strategy").current();
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            let before = s.clone();
+            s.apply(e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
+            for r in rows_of(&before, &s, e).unwrap_or_else(|err| panic!("#{i} {e:?}: {err}")) {
+                seen.insert(r);
+            }
+        }
+    }
+    let missing: Vec<_> = want.difference(&seen).collect();
+    let extra: Vec<_> = seen.difference(&want).collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "missing rows: {missing:?}\nextra rows: {extra:?}"
+    );
+}
+
+// ---------------------------------------------------------------- C4 R16 (model)
+
+/// A fact, decision `d1` assuming it, `d2` assuming `d1` (all confirmed).
+fn chain(s: &mut ModelState) -> (ObjectId, ObjectId, ObjectId) {
+    let f = s.add_fact();
+    let d1 = s.add_decision();
+    let l = s.link(d1, f, LinkKind::Assumes).expect("d1 assumes f");
+    s.confirm_link(l).expect("confirm");
+    let d2 = s.add_decision();
+    let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
+    s.confirm_link(l).expect("confirm");
+    (f, d1, d2)
+}
+
+/// R16 / R1, R6: a change flags Flag(x) and the flagged Active decisions go
+/// Needs review in the same event; the confirmation time stays.
+// covers: Decision#4, I7
+#[test]
+fn r16_model_decision_4_is_derived_at_the_change() {
+    let mut s = ModelState::default();
+    let (f, d1, d2) = chain(&mut s);
+    let t1 = s.get(d1).expect("d1").t;
+    let oracle = r#gen::flag_oracle(&s, f);
+    step(&mut s, f, 5);
+    assert_eq!(s.flagged(), oracle);
+    assert_eq!(s.flagged(), BTreeSet::from([d1, d2]));
+    assert_eq!(state(&s, d1), "NeedsReview");
+    assert_eq!(state(&s, d2), "NeedsReview");
+    assert_eq!(s.get(d1).expect("d1").t, t1, "derived: no new time");
+    assert_eq!(state(&s, f), "Current", "Needs review is still active");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// R16 / R4: flags per (decision, cause); the same cause twice is one flag.
+#[test]
+fn r16_model_flags_per_decision_and_cause() {
+    let mut s = ModelState::default();
+    let (f, d1, d2) = chain(&mut s);
+    let g = s.add_fact();
+    let d3 = s.add_decision();
+    for x in [f, g] {
+        let l = s.link(d3, x, LinkKind::Assumes).expect("assumes");
+        s.confirm_link(l).expect("confirm");
+    }
+    step(&mut s, f, 5);
+    step(&mut s, f, 5);
+    assert_eq!(s.flag_causes(d1), BTreeSet::from([f]));
+    assert_eq!(s.flag_causes(d2), BTreeSet::from([f]));
+    step(&mut s, g, 9);
+    assert_eq!(s.flag_causes(d3), BTreeSet::from([f, g]));
+    assert_eq!(state(&s, d3), "NeedsReview");
+}
+
+/// R16 / R7: Decision #5 (an event) from Needs review clears every flag of
+/// that decision, flags nothing, keeps the confirmation time; refused from
+/// any other state.
+// covers: Decision#5
+#[test]
+fn r16_model_reconfirm_clears_flags() {
+    let mut s = ModelState::default();
+    let (f, d1, d2) = chain(&mut s);
+    assert!(
+        s.apply(&Event::Step { id: d1, n: 5 }).is_err(),
+        "#5 from Active"
+    );
+    step(&mut s, f, 5);
+    let t1 = s.get(d1).expect("d1").t;
+    step(&mut s, d1, 5);
+    assert_eq!(state(&s, d1), "Active");
+    assert_eq!(s.get(d1).expect("d1").t, t1);
+    assert_eq!(s.flagged(), BTreeSet::from([d2]), "d2 keeps its flag");
+    step(&mut s, d2, 5);
+    assert!(s.flagged().is_empty());
+    let p = create(&mut s, ObjectKind::Decision, 1);
+    assert!(
+        s.apply(&Event::Step { id: p, n: 5 }).is_err(),
+        "#5 from Proposed"
+    );
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// R16 / R8 (Q3 C): #6, #7 and #8 of a flagged decision clear its flags;
+/// its dependents are flagged with it as the cause (clear, then propagate).
+// covers: Decision#6, Decision#7, Decision#8
+#[test]
+fn r16_model_leaving_clears_own_flags() {
+    for n in [6u8, 7, 8] {
+        let mut s = ModelState::default();
+        let (f, d1, d2) = chain(&mut s);
+        step(&mut s, f, 5);
+        step(&mut s, d2, 5);
+        let _partner = s.add_decision();
+        step(&mut s, d1, n);
+        assert!(s.flag_causes(d1).is_empty(), "#{n}: d1's flags end");
+        assert_eq!(s.flag_causes(d2), BTreeSet::from([d1]), "#{n}");
+        assert_eq!(s.flagged(), BTreeSet::from([d2]), "#{n}");
+        assert_eq!(
+            state(&s, f),
+            "Unused",
+            "#{n}: Fact #6, d1 was its only dependent"
+        );
+        assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    }
+}
+
+/// R16 / R9 (Q2 B): Unused only after the last active dependent leaves; a
+/// fact never used stays Current; Unused → Current when one rests on it
+/// again (a link confirmed, or a decision confirmed).
+// covers: Fact#6, Fact#7
+#[test]
+fn r16_model_fact_unused_and_current_derived() {
+    let mut s = ModelState::default();
+    let lonely = s.add_fact();
+    let f = s.add_fact();
+    let d1 = s.add_decision();
+    let d2 = s.add_decision();
+    for d in [d1, d2] {
+        let l = s.link(d, f, LinkKind::Assumes).expect("assumes");
+        s.confirm_link(l).expect("confirm");
+    }
+    step(&mut s, d1, 7);
+    assert_eq!(state(&s, f), "Current", "d2 still rests on it");
+    step(&mut s, d2, 8);
+    assert_eq!(state(&s, f), "Unused");
+    assert_eq!(state(&s, lonely), "Current", "never used");
+    // Back by a decision confirmed after its link.
+    let d3 = create(&mut s, ObjectKind::Decision, 1);
+    let l = s.link(d3, f, LinkKind::Assumes).expect("assumes");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, f), "Unused", "a proposed decision is not active");
+    step(&mut s, d3, 2);
+    assert_eq!(state(&s, f), "Current");
+    assert!(s.flagged().is_empty(), "#6 / #7 flag nothing");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// R16 / R10: Fact #8 is an event from Unused only, and not a change.
+// covers: Fact#8
+#[test]
+fn r16_model_fact_removed_from_unused_only() {
+    let mut s = ModelState::default();
+    let f = s.add_fact();
+    assert!(
+        s.apply(&Event::Step { id: f, n: 8 }).is_err(),
+        "#8 from Current"
+    );
+    let d = s.add_decision();
+    let l = s.link(d, f, LinkKind::Assumes).expect("assumes");
+    s.confirm_link(l).expect("confirm");
+    step(&mut s, d, 7);
+    assert_eq!(state(&s, f), "Unused");
+    step(&mut s, f, 8);
+    assert_eq!(state(&s, f), "Withdrawn");
+    assert!(s.flagged().is_empty());
 }

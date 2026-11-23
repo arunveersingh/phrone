@@ -1,0 +1,10 @@
+# cargo-mutants settings (decision 050).
+# Timeout from the measured baseline, not hand-set.
+timeout_multiplier = 3.0
+minimum_test_timeout = 20.0
+
+# Scale tests are skipped in mutation runs; CI still runs them.
+# Each entry needs its reason in the owning item's design.
+#   r3_deep_chain_and_wide_fan_in: C4, 2,000-deep chain, 30 s of a 53 s suite
+#     (specs/C4/design.md, "Mutation runs").
+additional_cargo_test_args = ["--", "--skip", "r3_deep_chain_and_wide_fan_in"]

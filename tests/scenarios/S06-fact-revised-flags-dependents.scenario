@@ -1,6 +1,6 @@
 Scenario: S6 Fact "single user" revised
 Serves: decision 031 (facts), decision 030 (§4 needs-review propagation), invariant I7
-Status: pending(C4 propagator)
+Status: active
 
 Given fact "single user" is active
 # elaboration: I7 / formal-model §6 — flags come only from confirmed assumes links on active decisions

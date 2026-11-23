@@ -318,9 +318,6 @@ pub fn event_kinds(kind: ObjectKind, n: u8) -> &'static [&'static str] {
     }
 }
 
-/// Event kinds of C4 that C3 refuses ([Y22.2]).
-pub(crate) const C4_KINDS: [&str; 2] = ["decision.reconfirmed", "fact.removed"];
-
 /// The two kinds that destroy the object's key (requirements R2).
 pub(crate) fn forgets(kind: &str) -> bool {
     matches!(kind, "decision.forgotten" | "wording.forgotten")
@@ -415,14 +412,121 @@ fn link_live(o: &Obj) -> bool {
     o.state != "Rejected"
 }
 
+/// A needs-review flag (specs/C4 R5; record spec §6.24): derived state of
+/// the fold, rebuilt by replay (decision 049 point 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Flag {
+    /// The flagged decision (`target_id`).
+    pub decision: String,
+    /// The changed decision or fact (`cause_id`).
+    pub cause: String,
+    /// Sequence number of the change that raised it.
+    pub seq: u64,
+    /// Decision ids from `decision` down to `cause`, both ends included;
+    /// each step a confirmed `assumes` link at the change.
+    pub path: Vec<String>,
+}
+
+/// Whether step `n` of `kind`, taken from state `from`, is a change
+/// (specs/C4 §1): Decision #6, #7, #8 (but not a forget of a decision
+/// already Deleted, decision 049 point 4), Fact #5, #9.
+fn is_change(kind: ObjectKind, n: u8, from: &str) -> bool {
+    match kind {
+        ObjectKind::Decision => matches!(n, 6 | 7) || (n == 8 && from != "Deleted"),
+        ObjectKind::Fact => matches!(n, 5 | 9),
+        _ => false,
+    }
+}
+
 /// The folded state: every object in creation order.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Fold {
     objs: Vec<Obj>,
     index: BTreeMap<String, usize>,
+    /// Raised flags by (flagged decision, cause) (specs/C4 R4).
+    flags: BTreeMap<(String, String), Flag>,
 }
 
 impl Fold {
+    /// Every raised flag, ordered by the flagged decision's creation order,
+    /// then by the change seq (specs/C4 R14).
+    pub fn flags(&self) -> Vec<Flag> {
+        let mut out: Vec<(usize, &Flag)> = self
+            .flags
+            .values()
+            .map(|f| {
+                (
+                    self.index.get(&f.decision).copied().unwrap_or(usize::MAX),
+                    f,
+                )
+            })
+            .collect();
+        out.sort_by(|(a, x), (b, y)| (a, x.seq, &x.cause).cmp(&(b, y.seq, &y.cause)));
+        out.into_iter().map(|(_, f)| f.clone()).collect()
+    }
+
+    /// Facts an active decision rests on: the `to` end of a Confirmed
+    /// `assumes` link from an active decision (specs/C4 R9).
+    fn used_facts(&self) -> BTreeSet<String> {
+        self.links()
+            .filter(|(o, (t, _, _))| *t == LinkType::Assumes && o.state == "Confirmed")
+            .filter(|(_, (_, from, _))| self.get(from).is_some_and(is_active_decision))
+            .filter(|(_, (_, _, to))| self.get(to).is_some_and(|x| x.kind == ObjectKind::Fact))
+            .map(|(_, (_, _, to))| to.clone())
+            .collect()
+    }
+
+    /// Flag(x) (formal model §6; specs/C4 R1–R5): one breadth-first search
+    /// backwards from `x` over the confirmed `assumes` links in place now,
+    /// each object and link visited once. Every reached active decision gets
+    /// a flag with cause `x`, unless it already has one (R4). The path is the
+    /// one the search finds first; links are taken in creation order.
+    fn propagate(&mut self, x: &str, seq: u64) {
+        // Reverse adjacency, `to → [from]`, in link creation order.
+        let mut back: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (o, (t, from, to)) in self.links() {
+            if *t == LinkType::Assumes && o.state == "Confirmed" {
+                back.entry(to.as_str()).or_default().push(from.as_str());
+            }
+        }
+        let mut parent: BTreeMap<&str, &str> = BTreeMap::new();
+        let mut seen: BTreeSet<&str> = BTreeSet::from([x]);
+        let mut order: Vec<&str> = Vec::new();
+        let mut queue = std::collections::VecDeque::from([x]);
+        while let Some(y) = queue.pop_front() {
+            for &d in back.get(y).map(Vec::as_slice).unwrap_or(&[]) {
+                if seen.insert(d) {
+                    parent.insert(d, y);
+                    order.push(d);
+                    queue.push_back(d);
+                }
+            }
+        }
+        let mut raised: Vec<Flag> = Vec::new();
+        for d in order {
+            if !self.get(d).is_some_and(is_active_decision)
+                || self.flags.contains_key(&(d.to_string(), x.to_string()))
+            {
+                continue;
+            }
+            let mut path = vec![d.to_string()];
+            let mut at = d;
+            while let Some(&p) = parent.get(at) {
+                path.push(p.to_string());
+                at = p;
+            }
+            raised.push(Flag {
+                decision: d.to_string(),
+                cause: x.to_string(),
+                seq,
+                path,
+            });
+        }
+        for f in raised {
+            self.flags.insert((f.decision.clone(), f.cause.clone()), f);
+        }
+    }
+
     pub fn views(&self) -> Vec<ObjectView> {
         self.objs.iter().map(Obj::view).collect()
     }
@@ -482,9 +586,6 @@ impl Fold {
 
     /// Check `e` against the folded state (requirements R3–R8). Changes nothing.
     pub fn check(&self, e: &Ev) -> Result<(), String> {
-        if C4_KINDS.contains(&e.kind.as_str()) {
-            return Err(format!("{}: not built yet (C4)", e.kind));
-        }
         let kind = e
             .kind
             .split_once('.')
@@ -685,6 +786,10 @@ impl Fold {
             .ok_or_else(|| format!("unknown event kind {:?}", e.kind))?;
         let n = e.transition;
         let human = matches!(actor(kind, n), Some(Actor::You));
+        // Fact #6 (specs/C4 R9, Q2 B): the facts an active decision rested
+        // on just before this event.
+        let had = self.used_facts();
+        let mut changed: Option<&str> = None;
         if let Some(to) = target(kind, NONE, n) {
             let o = Obj {
                 id: e.object_id.clone(),
@@ -709,6 +814,9 @@ impl Fold {
             if human && is_in_use(kind, to) && o.confirmed_at.is_none() {
                 o.confirmed_at = Some(seq);
             }
+            if is_change(kind, n, o.state) {
+                changed = Some(&e.object_id);
+            }
             o.state = to;
             if forgets(&e.kind) {
                 o.forgotten = true;
@@ -716,14 +824,26 @@ impl Fold {
             if e.kind == "question.merged" {
                 o.merged_into = e.partner.clone();
             }
+            // specs/C4 R7, R8 (decision 049 point 3): your Decision #5–#8
+            // ends the decision's flags. First clear, then propagate.
+            if kind == ObjectKind::Decision && matches!(n, 5..=8) {
+                let id = &e.object_id;
+                self.flags.retain(|(d, _), _| d != id);
+            }
         }
-        self.derive();
+        // specs/C4 R1: over the links in place before derivation.
+        if let Some(x) = changed {
+            self.propagate(x, seq);
+        }
+        self.derive(&had);
         Ok(())
     }
 
-    /// The derived steps of requirements §5, until nothing changes. They never
-    /// set a confirmation time (spec 8b point 6).
-    fn derive(&mut self) {
+    /// The derived steps of requirements §5 and specs/C4 R6, R9, until
+    /// nothing changes. They never set a confirmation time (spec 8b point 6)
+    /// and are never a change. `had`: the facts an active decision rested on
+    /// before the event.
+    fn derive(&mut self, had: &BTreeSet<String>) {
         loop {
             let mut changed = false;
             // Link #4 and #5.
@@ -765,8 +885,22 @@ impl Fold {
                     _ => {}
                 }
             }
+            let flagged: BTreeSet<&str> = self.flags.keys().map(|(d, _)| d.as_str()).collect();
+            let used = self.used_facts();
             for o in &mut self.objs {
                 let next = match (o.kind, o.state) {
+                    // Decision #4 (R6): an Active decision with a raised flag.
+                    (ObjectKind::Decision, "Active") if flagged.contains(o.id.as_str()) => {
+                        "NeedsReview"
+                    }
+                    // Fact #6 (R9): it lost its last active dependent.
+                    (ObjectKind::Fact, "Current")
+                        if had.contains(&o.id) && !used.contains(&o.id) =>
+                    {
+                        "Unused"
+                    }
+                    // Fact #7 (R9): an active decision rests on it again.
+                    (ObjectKind::Fact, "Unused") if used.contains(&o.id) => "Current",
                     (ObjectKind::Wording, "Captured") if linked.contains(&o.id) => "Linked",
                     (ObjectKind::Question, "Open") if answered.contains(&o.id) => "Answered",
                     (ObjectKind::Question, "Answered") if !answered.contains(&o.id) => "Open",

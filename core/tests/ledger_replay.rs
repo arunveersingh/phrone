@@ -65,13 +65,15 @@ fn write_for(
             let id = x.id.clone();
             let other = pick(c).expect("non-empty").id.clone();
             let w = match x.kind {
-                ObjectKind::Decision => match b % 8 {
+                // C4: + `decision.reconfirmed` (specs/C4 §8, an addition).
+                ObjectKind::Decision => match b % 9 {
                     0 | 1 => Write::DecisionConfirmed { id },
                     2 => Write::DecisionRejected { id },
                     3 => Write::DecisionSuperseded { id, by: other },
                     4 => Write::DecisionReversed { id },
                     5 => Write::DecisionExcluded { id },
                     6 => Write::DecisionRetracted { id },
+                    7 => Write::DecisionReconfirmed { id },
                     _ => Write::DecisionForgotten { id },
                 },
                 ObjectKind::Question => match b % 5 {
@@ -83,11 +85,13 @@ fn write_for(
                     }
                 },
                 ObjectKind::Wording => Write::WordingForgotten { id },
-                ObjectKind::Fact => match b % 5 {
+                // C4: + `fact.removed` (specs/C4 §8, an addition).
+                ObjectKind::Fact => match b % 6 {
                     0 => Write::FactConfirmed { id },
                     1 => Write::FactRejected { id },
                     2 => Write::FactRevised { id, content },
                     3 => Write::FactWithdrawn { id },
+                    4 => Write::FactRemoved { id },
                     _ => Write::FactConfirmed { id },
                 },
                 ObjectKind::Link => match b % 3 {
@@ -127,6 +131,14 @@ fn feed(fx: &mut Fx, draws: &[(u8, u8, u8, u8)]) -> Result<usize, TestCaseError>
     Ok(accepted)
 }
 
+/// C4 R12, R13: the raised flags as plain data (decision, cause, seq, path).
+fn flag_rows(l: &Ledger) -> Vec<(String, String, u64, Vec<String>)> {
+    l.flags()
+        .into_iter()
+        .map(|f| (f.decision, f.cause, f.seq, f.path))
+        .collect()
+}
+
 fn draws() -> impl Strategy<Value = Vec<(u8, u8, u8, u8)>> {
     proptest::collection::vec(any::<(u8, u8, u8, u8)>(), 0..=48)
 }
@@ -142,9 +154,12 @@ proptest! {
         feed(&mut fx, &d)?;
         let objs = fx.l.objects();
         let digest = fx.l.state_digest();
+        let flags = flag_rows(&fx.l);
         let fx = fx.reopen();
         prop_assert_eq!(fx.l.objects(), objs);
         prop_assert_eq!(fx.l.state_digest(), digest);
+        // C4 R12: replay rebuilds the same flags and paths.
+        prop_assert_eq!(flag_rows(&fx.l), flags);
     }
 
     /// R10: two ledgers fed the same events report the same objects, states
@@ -158,6 +173,8 @@ proptest! {
         prop_assert_eq!(na, nb);
         prop_assert_eq!(a.l.objects(), b.l.objects());
         prop_assert_eq!(a.l.state_digest(), b.l.state_digest());
+        // C4 R13: the same flags too.
+        prop_assert_eq!(flag_rows(&a.l), flag_rows(&b.l));
     }
 }
 
@@ -490,6 +507,9 @@ fn r11_second_active_answer_is_refused_on_replay() {
     assert_refused_at(seq, r, "R7: a second active answer");
 }
 
+/// C4 §8 (changed): a stored `decision.reconfirmed` on an Active decision is
+/// still refused, now by the lifecycle rule (was: as a C4 kind); on a Needs
+/// review decision it replays.
 #[test]
 fn r11_c4_kinds_are_refused_on_replay() {
     let mut fx = Fx::new();
@@ -503,7 +523,41 @@ fn r11_c4_kinds_are_refused_on_replay() {
             json!({"object_id": d, "transition": 5}),
         )
     });
-    assert_refused_at(seq, r, "decision.reconfirmed is C4");
+    if let Err(LedgerError::Replay { reason, .. }) = &r {
+        assert!(
+            !reason.contains("not built yet"),
+            "refused by the lifecycle, not as a C4 kind: {reason}"
+        );
+    }
+    assert_refused_at(seq, r, "decision.reconfirmed on an Active decision");
+    // On a Needs review decision it replays (C4 R7, R12).
+    let mut fx = Fx::new();
+    let f = fx.fact_current();
+    let d = fx.active_decision();
+    fx.confirmed_link(LinkType::Assumes, &d, &f);
+    fx.ok(
+        Write::FactRevised {
+            id: f,
+            content: json!({"text": "r11-c4"}),
+        },
+        HUMAN,
+    );
+    assert_eq!(fx.state(&d), "NeedsReview");
+    let (r, dir, path, _) = fx.try_reopen();
+    drop(r.expect("the undamaged log replays"));
+    craft(
+        &path,
+        "evt_x1",
+        "decision.reconfirmed",
+        HUMAN,
+        json!({"object_id": d, "transition": 5}),
+    );
+    let l = Ledger::open(common::keyed_store(&path, "z"))
+        .unwrap_or_else(|e| panic!("a valid decision.reconfirmed must replay: {e:?}"));
+    assert_eq!(l.object(&d).expect("d").state, "Active");
+    assert!(l.flags().is_empty());
+    drop(l);
+    drop(dir);
 }
 
 /// The refusal names the damaged event even when it sits in the middle.
