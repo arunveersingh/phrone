@@ -7,3 +7,4 @@ BOARD.html
 mutants.out/
 mutants.out.old/
 .private/
+.worktrees/

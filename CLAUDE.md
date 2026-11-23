@@ -32,7 +32,7 @@ Run `/checkpoint` (or do what it does): update the Status block in `PLAN.md`, ti
 
 ## Gates scaled to risk (decision 048)
 - **Tier 1** (store, keys, ledger, objects, forget, backup, propagator, anything the threat model names): every gate below. **Tier 2** (harness, simulator, evals, tooling, UI, docs, read-only code): spec with sources, tests first by the implementer, `scripts/ci.sh` green, one independent review, gates 6 and 7; no separate test author, no mutation run. The spec states the tier; when unsure, tier 1.
-- While CI or a mutation run goes, write the next item's spec in a separate git worktree; merge nothing before its own gates pass.
+- While CI or a mutation run goes, write the next item's spec in a separate git worktree under `.worktrees/<id>` (git-ignored, inside the working directory, so commands need no permission prompt; use absolute paths, no `export` of relative paths); merge nothing before its own gates pass.
 
 ## Definition of done (bug gates — all required)
 1. Spec cites the scenarios / invariants / decisions it serves.
