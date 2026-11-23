@@ -23,10 +23,6 @@ needs_you:
   title: 'Threat model open questions (docs/security/threat-model.md §7): Q5, Q7, Q12 decided (039, 041); the rest before D1/E1/M1'
   ask: 'Remaining: Q3 defences against poisoned content (before E1); Q6 compile personal principles to user level only (before M1); Q10 trusted signers for inbound ledgers/bundles (not yet scheduled). Decided: Q5 (041), Q7, Q12 (039); Q1, Q2, Q4, Q8, Q9, Q11 (051, owner 2026-11-23).'
   blocks: []
-- id: Y26
-  title: 'D1 Q1: macOS executable path of the caller (decision 052 Open)'
-  ask: 'libproc 0.15 (MIT) runs bindgen on macOS, so the build needs libclang and a tree of build-time crates. Alternative: a tiny workspace crate phrone-sys, about 20 lines over libc (already in the lock), the only unsafe in the workspace, with a gate-6 note. Recommended: phrone-sys. Not blocking the test author; blocks the implementation of R9 on macOS.'
-  blocks: []
 items:
 - id: T6c
   wp: WP-T
@@ -353,6 +349,7 @@ log:
 - '2026-11-23 17:49 C4 mutation run with the fast suite: 312 mutants, 260 caught, 31 unviable, 12 loop forever, 9 equivalent (all explained; specs/C4/design.md). One re-run discarded: the skip was given twice and filtered out every test (decision 050 point 5). A first pass under load (a subagent building beside it) showed false timeouts.'
 - '2026-11-23 18:40 hook fix merged (3ed2478, 815aa65: protected paths blocked in .worktrees copies; CI 7/7 PASS). C4 merged (c379c2d, owner trailer for S06/S07 active): scripts/ci.sh all 7 gates PASS (25 min). Follow-ups C4b, C4c, C4d and D2a (anchoring) added.'
 - '2026-11-23 19:03 owner accepted every recommendation for Y25 (D1 Q1-Q11): decision 052 on wp/D1 (58fb8d9). Q1 check: libproc needs bindgen/libclang at build time, so the macOS executable path goes back to the owner as Y26 (recommended: a tiny phrone-sys crate). D1 in progress: test author writing failing tests.'
+- '2026-11-23 19:07 owner answered Y26: phrone-sys (a tiny workspace crate over libc, the only unsafe) for the macOS executable path, not libproc (decision 052).'
 health:
   tests: 'main after C4: CI log 1089 passed, 20 ignored (summed over every test run in scripts/ci.sh)'
   coverage: 56/57 covered, 1 pending
