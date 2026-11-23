@@ -228,9 +228,50 @@ case_f2_symlink() {
     expect_blocked "<symlink-to-root>/bench/a.rs without approval -> exit 2, BLOCKED (review F2)"
 }
 
+# git_root_with_worktree NAME -> a git repo at $WORK/NAME/root with one commit
+# holding the hook, and a worktree at <root>/.worktrees/w (its own hook copy).
+git_root_with_worktree() {
+    gr="$WORK/$1/root"
+    mkdir -p "$gr/scripts"
+    cp "$HOOK" "$gr/scripts/guard-protected.sh"
+    printf '.worktrees/\n' >"$gr/.gitignore"
+    (
+        cd "$gr" && git init -q && git add . &&
+            git -c user.name=t -c user.email=t@t commit -q -m init &&
+            git worktree add -q .worktrees/w 2>/dev/null
+    ) >/dev/null 2>&1
+    (cd "$gr" && pwd)
+}
+
+# run_wt_hook ROOT JSON — run the worktree's own copy of the hook.
+run_wt_hook() {
+    root=$1
+    OUT="$root/../hook-output.txt"
+    ERR="$root/../hook-stderr.txt"
+    printf '%s' "$2" | sh "$root/.worktrees/w/scripts/guard-protected.sh" >"$OUT.stdout" 2>"$ERR"
+    RC=$?
+    cat "$OUT.stdout" "$ERR" >"$OUT"
+}
+
+case_worktree_hook_uses_main_root() {
+    CASE_N=$((CASE_N + 1))
+    r=$(git_root_with_worktree wtroot)
+    run_wt_hook "$r" "$(json_for "$r/tests/scenarios/a.scenario")"
+    expect_blocked "worktree hook copy, main-tree tests/scenarios/a.scenario -> exit 2, BLOCKED (review 3ed2478 F2)"
+}
+
+case_worktree_approval_does_not_unlock() {
+    CASE_N=$((CASE_N + 1))
+    r=$(git_root_with_worktree wtappr)
+    mkdir -p "$r/.worktrees/w/.phrone-dev"
+    : >"$r/.worktrees/w/.phrone-dev/owner-approval"
+    run_wt_hook "$r" "$(json_for "$r/.worktrees/w/bench/a.rs")"
+    expect_blocked "approval file inside a worktree does not unlock its bench/a.rs (review 3ed2478 F2)"
+}
+
 # --- main ------------------------------------------------------------------
 
-printf 'TAP version 13\n1..50\n'
+printf 'TAP version 13\n1..54\n'
 case_jq_available
 # Existing protected paths (R2: keep working).
 protected_pair tests/scenarios/S01.scenario
@@ -277,6 +318,12 @@ protected_pair .worktrees/C4/bench/budgets.rs
 protected_pair .worktrees/C4/scripts/ci.sh
 unprotected .worktrees/C4/core/src/lib.rs
 blocked_abs wtcase /.WORKTREES/C4/Tests/Scenarios/a
+# Review of 3ed2478, finding 1: nested worktree prefixes.
+blocked_abs wtnest /.worktrees/a/.worktrees/b/tests/scenarios/x
+blocked_abs wtnest2 /.worktrees/C4/.worktrees/b/evals/thresholds.toml
+# Finding 2: the hook copy inside a worktree uses the main root.
+case_worktree_hook_uses_main_root
+case_worktree_approval_does_not_unlock
 
 printf '# summary: %d passed, %d failed, %d total\n' "$PASSED" "$FAILED" "$CASE_N"
 [ "$FAILED" -eq 0 ]

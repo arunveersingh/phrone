@@ -10,6 +10,11 @@
 # The list must stay equal to is_protected() in scripts/guard-tests.sh.
 # Copies under .worktrees/<id>/ are protected the same way (owner, 2026-11-23).
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# Review of 3ed2478, F2: a worktree's copy of this hook must judge against the
+# main tree (its approval file, its paths). The git common dir is the same for
+# every worktree; outside git the script's own parent stays the root.
+common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+  [ -n "$common" ] && root="$(cd "$common/.." && pwd)"
 block() {
   echo "BLOCKED: $1 (decision 035). Ask the owner; the owner approves by running: touch .phrone-dev/owner-approval" >&2
   exit 2
@@ -34,8 +39,9 @@ elif lp.startswith(lr.rstrip("/") + "/"):
     # Owner 2026-11-23: a worktree copy (.worktrees/<id>/...) is matched
     # like the main tree.
     parts = rel.split("/", 2)
-    if parts[0] == ".worktrees" and len(parts) == 3:
+    while parts[0] == ".worktrees" and len(parts) == 3:
         rel = parts[2]
+        parts = rel.split("/", 2)
     print(rel)
 else:
     print("/outside/")
