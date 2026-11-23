@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::r#gen::{Event, ObjectId};
+use crate::models::ObjectKind;
 
 /// A system that consumes the generator's events: the real core, once C1 lands.
 pub trait SystemUnderTest {
@@ -16,4 +17,6 @@ pub trait SystemUnderTest {
     fn plaintext_contains(&self, needle: &str) -> bool;
     /// Decisions currently flagged for review (I7).
     fn flags(&self) -> BTreeSet<ObjectId>;
+    /// Every object with its kind and state, in creation order (specs/C3 R15).
+    fn objects(&self) -> Vec<(ObjectKind, String)>;
 }

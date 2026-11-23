@@ -5,19 +5,20 @@
 //! and the summary `scenarios: P passed, N pending, F failed`, then fails if
 //! any scenario failed or did not parse, or the ids are not exactly 1..=22.
 //!
-//! Step definitions are added by later work packages; until then the
-//! registry is empty and every scenario is `pending(...)`.
+//! Step definitions come from `phrone_harness::steps::registry()` (C3 binds
+//! the steps of S10); a scenario whose work package has not landed stays
+//! `pending(...)`.
 
 use std::path::Path;
 
-use phrone_harness::scenario::{Outcome, Registry, check_ids, load_dir};
+use phrone_harness::scenario::{Outcome, check_ids, load_dir};
 
 #[test]
 fn scenarios() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/scenarios");
     assert!(dir.is_dir(), "scenario dir not readable: {}", dir.display());
 
-    let registry = Registry::new();
+    let registry = phrone_harness::steps::registry();
     let loaded = load_dir(&dir);
 
     let (mut passed, mut pending, mut failed) = (0usize, 0usize, 0usize);

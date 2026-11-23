@@ -255,6 +255,11 @@ impl Store {
         Ok(store)
     }
 
+    /// A fresh id from the store's id source, for a new object (specs/C3 R1).
+    pub fn new_id(&mut self) -> String {
+        self.ids.next_id()
+    }
+
     /// Append one event, atomically.
     pub fn append(&mut self, ev: NewEvent) -> Result<Appended, StoreError> {
         reject_reserved(&ev)?;

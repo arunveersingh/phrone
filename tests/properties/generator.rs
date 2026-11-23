@@ -25,7 +25,8 @@ mod support;
 
 use std::collections::BTreeSet;
 
-use phrone_harness::r#gen::{self, LinkKind, ModelState};
+use phrone_harness::r#gen::{self, Event, LinkKind, ModelState, ObjectId};
+use phrone_harness::models::{NONE, ObjectKind, machine};
 use proptest::prelude::*;
 
 fn all_checks(s: &ModelState) -> Result<(), String> {
@@ -306,21 +307,140 @@ fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
     );
 }
 
-// ---------------------------------------------------------------- T5 R12
+// ---------------------------------------------------------------- T5 R12 / C3 R17
 
-/// T5 R12: at the FIXED seed the generator exercises every numbered lifecycle
-/// transition of every machine in `tests/models/` (Link #1 through
-/// `Event::Link`), with I2–I5 holding after every event. A transition the
-/// generator can never reach makes this fail, naming it.
+/// A numbered transition of one machine.
+type Hit = (ObjectKind, u8);
+
+/// The C3 steps that decision 043 derives (requirements §5): never an event.
+const DERIVED_C3: [(ObjectKind, u8); 5] = [
+    (ObjectKind::Question, 5),
+    (ObjectKind::Question, 6),
+    (ObjectKind::Wording, 2),
+    (ObjectKind::Link, 4),
+    (ObjectKind::Link, 5),
+];
+
+/// The steps C4 adds ([Y22.2]); the C3 switch of the generator leaves them out.
+const C4_STEPS: [(ObjectKind, u8); 5] = [
+    (ObjectKind::Decision, 4),
+    (ObjectKind::Decision, 5),
+    (ObjectKind::Fact, 6),
+    (ObjectKind::Fact, 7),
+    (ObjectKind::Fact, 8),
+];
+
+const C3_KINDS: [ObjectKind; 5] = [
+    ObjectKind::Decision,
+    ObjectKind::Question,
+    ObjectKind::Wording,
+    ObjectKind::Fact,
+    ObjectKind::Link,
+];
+
+/// The transitions one event caused: the event's own step (`false`) and the
+/// derived ones (`true`), read from the states before and after.
+fn transitions_of(
+    before: &ModelState,
+    after: &ModelState,
+    e: &Event,
+) -> Result<Vec<(Hit, bool)>, String> {
+    let own: Option<(ObjectId, u8)> = match e {
+        Event::Create { n, .. } => Some((ObjectId(before.objects().len() as u32), *n)),
+        Event::Link { .. } => Some((ObjectId(before.objects().len() as u32), 1)),
+        Event::Step { id, n } => Some((*id, *n)),
+    };
+    let unique = |k: ObjectKind, from: &str, to: &str| -> Result<u8, String> {
+        let ns: BTreeSet<u8> = machine(k)
+            .transitions
+            .iter()
+            .filter(|t| t.from == from && t.to == to)
+            .map(|t| t.n)
+            .collect();
+        match ns.len() {
+            1 => Ok(*ns.iter().next().unwrap_or(&0)),
+            _ => Err(format!(
+                "{k:?}: {from} → {to} is not one transition: {ns:?}"
+            )),
+        }
+    };
+    let mut out = Vec::new();
+    for id in after.objects() {
+        let o = after.get(id).ok_or("listed object missing")?;
+        let prev = before.get(id).map_or(NONE, |p| p.state);
+        let mut from = prev;
+        if let Some((oid, n)) = own
+            && oid == id
+        {
+            let mid = machine(o.kind).step(prev, n)?;
+            out.push(((o.kind, n), false));
+            from = mid;
+        }
+        if from != o.state {
+            out.push(((o.kind, unique(o.kind, from, o.state)?), true));
+        }
+    }
+    Ok(out)
+}
+
+/// Run `sequences` fixed-seed sequences and collect what they exercised:
+/// (transitions fired as events, transitions derived as consequences).
+fn exercised(
+    strat: impl Strategy<Value = Vec<Event>>,
+    sequences: usize,
+) -> (BTreeSet<Hit>, BTreeSet<Hit>) {
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
+    let mut runner = TestRunner::new(ProptestConfig {
+        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    });
+    let (mut fired, mut derived) = (BTreeSet::new(), BTreeSet::new());
+    for _ in 0..sequences {
+        let events = strat.new_tree(&mut runner).expect("strategy").current();
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            let before = s.clone();
+            s.apply(e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
+            if let Err(err) = all_checks(&s) {
+                panic!("after event #{i} {e:?}: {err}");
+            }
+            let hits = transitions_of(&before, &s, e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?}: {err}"));
+            for (hit, is_derived) in hits {
+                if is_derived {
+                    derived.insert(hit);
+                } else {
+                    assert!(
+                        !DERIVED_C3.contains(&hit),
+                        "event #{i} {e:?} fires the derived step {hit:?} directly"
+                    );
+                    fired.insert(hit);
+                }
+            }
+        }
+    }
+    (fired, derived)
+}
+
+fn names(xs: impl IntoIterator<Item = (ObjectKind, u8)>) -> String {
+    xs.into_iter()
+        .map(|(k, n)| format!("{k:?}#{n}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// T5 R12, C3 R17: at the FIXED seed the generator exercises every numbered
+/// lifecycle transition of every machine in `tests/models/` (Link #1 through
+/// `Event::Link`), with I2–I5 holding after every event. Since C3 the derived
+/// steps of requirements §5 happen as consequences, never as events. A
+/// transition the generator can never reach makes this fail, naming it.
 // covers: Decision#1-8, Question#1-7, Wording#1-3, Fact#1-9, Link#1-5
 // covers: Principle#1-8, CompiledFile#1-6, ReviewFlag#1-2
 #[test]
 fn r12_fixed_seed_generator_exercises_every_transition() {
-    use phrone_harness::r#gen::Event;
-    use phrone_harness::models::{ObjectKind, machine};
-    use proptest::strategy::ValueTree;
-    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
-
     // Fixed seed and length regardless of PHRONE_PROPTEST_* (R12: "at the fixed seed").
     const SEQUENCES: usize = 64;
     const MAX_LEN: usize = 256;
@@ -334,38 +454,8 @@ fn r12_fixed_seed_generator_exercises_every_transition() {
         "models expose too few transitions: {want:?}"
     );
 
-    let mut runner = TestRunner::new(ProptestConfig {
-        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
-        failure_persistence: None,
-        ..ProptestConfig::default()
-    });
-    let strat = r#gen::events(MAX_LEN);
-    let mut seen: BTreeSet<(ObjectKind, u8)> = BTreeSet::new();
-    for _ in 0..SEQUENCES {
-        if seen.is_superset(&want) {
-            break;
-        }
-        let events = strat.new_tree(&mut runner).expect("strategy").current();
-        let mut s = ModelState::default();
-        for (i, e) in events.iter().enumerate() {
-            let hit = match e {
-                Event::Create { kind, n } => (*kind, *n),
-                Event::Step { id, n } => (
-                    s.get(*id)
-                        .unwrap_or_else(|| panic!("event #{i} {e:?}: unknown object"))
-                        .kind,
-                    *n,
-                ),
-                Event::Link { .. } => (ObjectKind::Link, 1),
-            };
-            s.apply(e)
-                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
-            if let Err(err) = all_checks(&s) {
-                panic!("after event #{i} {e:?}: {err}");
-            }
-            seen.insert(hit);
-        }
-    }
+    let (fired, derived) = exercised(r#gen::events(MAX_LEN), SEQUENCES);
+    let seen: BTreeSet<(ObjectKind, u8)> = fired.union(&derived).copied().collect();
 
     let missing: Vec<String> = want
         .difference(&seen)
@@ -386,4 +476,750 @@ fn r12_fixed_seed_generator_exercises_every_transition() {
         "generator produced transitions not in tests/models/: {}",
         unknown.join(", ")
     );
+    // C3 R17: each derived step happened, as a consequence.
+    let not_derived: Vec<_> = DERIVED_C3
+        .iter()
+        .filter(|h| !derived.contains(h))
+        .copied()
+        .collect();
+    assert!(
+        not_derived.is_empty(),
+        "derived steps never seen as consequences: {}",
+        names(not_derived)
+    );
+    // Only the steps of §5 are derived in C3 (C4 derives Decision #4, Fact #6 / #7).
+    let extra: Vec<_> = derived
+        .iter()
+        .filter(|h| !DERIVED_C3.contains(h))
+        .copied()
+        .collect();
+    assert!(
+        extra.is_empty(),
+        "unexpected derived steps: {}",
+        names(extra)
+    );
+}
+
+/// C3 R14 / R17: the C3 switch of the generator, at the fixed seed, exercises
+/// every transition of the five C3 machines except the C4 steps, and creates
+/// no object of another kind.
+// covers: Decision#1-3, Decision#6-8, Question#1-7, Wording#1-3, Fact#1-5, Fact#9, Link#1-5
+#[test]
+fn r17_fixed_seed_c3_generator_exercises_the_c3_transitions() {
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+    let want: BTreeSet<(ObjectKind, u8)> = C3_KINDS
+        .iter()
+        .flat_map(|&k| machine(k).transitions.iter().map(move |t| (k, t.n)))
+        .filter(|h| !C4_STEPS.contains(h))
+        .collect();
+    let (fired, derived) = exercised(r#gen::events_c3(MAX_LEN), SEQUENCES);
+    let seen: BTreeSet<(ObjectKind, u8)> = fired.union(&derived).copied().collect();
+    assert_eq!(
+        seen,
+        want,
+        "missing: [{}] extra: [{}]",
+        names(want.difference(&seen).copied()),
+        names(seen.difference(&want).copied())
+    );
+    let derived_want: BTreeSet<(ObjectKind, u8)> = DERIVED_C3.into_iter().collect();
+    assert_eq!(
+        derived, derived_want,
+        "derived steps happen only as consequences"
+    );
+}
+
+// ---------------------------------------------------------------- C3 R14
+
+proptest! {
+    #![proptest_config(support::config())]
+
+    /// R14: the generator never draws a derived step of §5 (both settings),
+    /// and the C3 switch draws no C4 step and no object outside C3.
+    // covers: Question#5, Question#6, Wording#2, Link#4, Link#5
+    #[test]
+    fn r14_generator_never_draws_derived_steps(
+        all in r#gen::events(r#gen::max_events()),
+        c3 in r#gen::events_c3(r#gen::max_events()),
+    ) {
+        for (events, is_c3) in [(&all, false), (&c3, true)] {
+            let mut s = ModelState::default();
+            for (i, e) in events.iter().enumerate() {
+                let hit = match e {
+                    Event::Create { kind, n } => (*kind, *n),
+                    Event::Step { id, n } => (
+                        s.get(*id).map(|o| o.kind).ok_or_else(|| {
+                            TestCaseError::fail(format!("event #{i} {e:?}: unknown object"))
+                        })?,
+                        *n,
+                    ),
+                    Event::Link { .. } => (ObjectKind::Link, 1),
+                };
+                prop_assert!(!DERIVED_C3.contains(&hit), "c3={} #{} draws derived {:?}", is_c3, i, hit);
+                if is_c3 {
+                    prop_assert!(!C4_STEPS.contains(&hit), "C3 switch draws C4 step {:?}", hit);
+                    prop_assert!(C3_KINDS.contains(&hit.0), "C3 switch creates a {:?}", hit.0);
+                }
+                s.apply(e).map_err(|err| TestCaseError::fail(format!("#{i} {e:?}: {err}")))?;
+            }
+        }
+    }
+
+    /// R14: every event of the C3 switch applies, and I2–I5 hold after each.
+    // covers: I2, I3, I4, I5
+    #[test]
+    fn r14_c3_events_apply_and_invariants_hold(events in r#gen::events_c3(r#gen::max_events())) {
+        prop_assert!(events.len() <= r#gen::max_events());
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            s.apply(e).map_err(|err| TestCaseError::fail(format!("event #{i} {e:?}: {err}")))?;
+            if let Err(err) = all_checks(&s) {
+                return Err(TestCaseError::fail(format!("after event #{i} {e:?}: {err}")));
+            }
+        }
+    }
+}
+
+fn state(s: &ModelState, id: ObjectId) -> &'static str {
+    s.get(id).expect("object").state
+}
+
+fn create(s: &mut ModelState, kind: ObjectKind, n: u8) -> ObjectId {
+    s.apply(&Event::Create { kind, n }).expect("create");
+    ObjectId(s.objects().len() as u32 - 1)
+}
+
+fn step(s: &mut ModelState, id: ObjectId, n: u8) {
+    s.apply(&Event::Step { id, n })
+        .unwrap_or_else(|e| panic!("step {id:?} #{n}: {e}"));
+}
+
+fn open_question(s: &mut ModelState) -> ObjectId {
+    let q = create(s, ObjectKind::Question, 1);
+    step(s, q, 2);
+    q
+}
+
+/// R14, §5 Question #5: Open → Answered when an active decision has a
+/// confirmed `answers` link to it; no event fires #5.
+// covers: Question#5
+#[test]
+fn r14_model_derives_question_answered() {
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    let d = s.add_decision();
+    let l = s.link(d, q, LinkKind::Answers).expect("answers");
+    assert_eq!(state(&s, q), "Open", "a proposed link does not answer");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, q), "Answered");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    // Decision confirmed after the link.
+    let q2 = open_question(&mut s);
+    let d2 = create(&mut s, ObjectKind::Decision, 1);
+    let l2 = s.link(d2, q2, LinkKind::Answers).expect("answers");
+    s.confirm_link(l2).expect("confirm");
+    assert_eq!(state(&s, q2), "Open", "a proposed decision is not active");
+    step(&mut s, d2, 2);
+    assert_eq!(state(&s, q2), "Answered");
+}
+
+/// R14, §5 reading: a question that is still Proposed waits, and is checked
+/// again when confirmed.
+// covers: Question#5
+#[test]
+fn r14_model_proposed_question_waits() {
+    let mut s = ModelState::default();
+    let q = create(&mut s, ObjectKind::Question, 1);
+    let d = s.add_decision();
+    let l = s.link(d, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, q), "Proposed");
+    step(&mut s, q, 2);
+    assert_eq!(state(&s, q), "Answered", "#2, then #5 as a consequence");
+}
+
+/// R14, §5 Question #6: Answered → Open when no active answer is left
+/// (superseded #6, reversed #7, deleted #8).
+// covers: Question#6
+#[test]
+fn r14_model_derives_question_open_again() {
+    for n in [6u8, 7, 8] {
+        let mut s = ModelState::default();
+        let q = open_question(&mut s);
+        let d = s.add_decision();
+        let l = s.link(d, q, LinkKind::Answers).expect("answers");
+        s.confirm_link(l).expect("confirm");
+        assert_eq!(state(&s, q), "Answered");
+        // Spec 8b point 3: Decision #6 needs another decision to exist;
+        // R22h: an Active one.
+        let _partner = s.add_decision();
+        step(&mut s, d, n);
+        assert_eq!(state(&s, q), "Open", "Decision #{n}: Question #6");
+        assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    }
+}
+
+/// R14, §5 Wording #2: Captured → Linked on a confirmed `same_as` link.
+// covers: Wording#2
+#[test]
+fn r14_model_derives_wording_linked() {
+    let mut s = ModelState::default();
+    let q = create(&mut s, ObjectKind::Question, 1);
+    let w = create(&mut s, ObjectKind::Wording, 1);
+    let l = s.link(w, q, LinkKind::SameAs).expect("same_as");
+    assert_eq!(state(&s, w), "Captured");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, w), "Linked");
+    assert!(
+        all_checks(&s).is_ok(),
+        "I5 holds for a derived Linked: {:?}",
+        all_checks(&s)
+    );
+    // A rejected same_as does not link.
+    let w2 = create(&mut s, ObjectKind::Wording, 1);
+    let l2 = s.link(w2, q, LinkKind::SameAs).expect("same_as");
+    step(&mut s, l2, 3);
+    assert_eq!(state(&s, w2), "Captured");
+}
+
+/// R14, §5 Link #4 [Y22.5]: every confirmed link with a Superseded end goes
+/// to History, the `supersedes` link included; proposed links stay.
+// covers: Link#4
+#[test]
+fn r14_model_derives_link_history() {
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    let f = s.add_fact();
+    let d1 = s.add_decision();
+    let d2 = s.add_decision();
+    let answers = s.link(d1, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(answers).expect("confirm");
+    let sup = s.link(d2, d1, LinkKind::Supersedes).expect("supersedes");
+    s.confirm_link(sup).expect("confirm");
+    let follows = s.link(f, d1, LinkKind::Follows).expect("follows");
+    s.confirm_link(follows).expect("confirm");
+    let proposed = s.link(d1, f, LinkKind::Assumes).expect("assumes");
+    let unrelated = s.link(d2, f, LinkKind::Follows).expect("follows");
+    s.confirm_link(unrelated).expect("confirm");
+    step(&mut s, d1, 6);
+    for l in [answers, sup, follows] {
+        assert_eq!(state(&s, l), "History", "{l:?}");
+    }
+    assert_eq!(state(&s, proposed), "Proposed");
+    assert_eq!(state(&s, unrelated), "Confirmed");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// R14, §5 Link #5: Confirmed or History → ContentGone when an end's content
+/// is forgotten (here a wording, Wording #3).
+// covers: Link#5
+#[test]
+fn r14_model_derives_link_content_gone() {
+    let mut s = ModelState::default();
+    let q = create(&mut s, ObjectKind::Question, 1);
+    let w = create(&mut s, ObjectKind::Wording, 1);
+    let l = s.link(w, q, LinkKind::SameAs).expect("same_as");
+    s.confirm_link(l).expect("confirm");
+    let w2 = create(&mut s, ObjectKind::Wording, 1);
+    let p = s.link(w2, q, LinkKind::SameAs).expect("same_as");
+    step(&mut s, w, 3);
+    assert_eq!(state(&s, l), "ContentGone");
+    step(&mut s, w2, 3);
+    assert_eq!(state(&s, p), "Proposed", "a proposed link has no #5");
+    assert!(s.forgotten_plaintexts().contains(&ModelState::plaintext(l)));
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+// ---------------------------------------------------------------- C3 spec 8b
+
+/// Spec 8b point 1: flags are raised at the change, over the `assumes` links
+/// confirmed at that moment; only then do those links derive to History
+/// (superseded #6, reversed #7) or Content gone (deleted #8, point 2).
+// covers: Decision#6, Decision#7, Decision#8, Link#4, Link#5, I7
+#[test]
+fn spec8b_1_flags_at_the_change_while_links_derive() {
+    for (n, link_after) in [(6u8, "History"), (7, "History"), (8, "ContentGone")] {
+        let mut s = ModelState::default();
+        let d1 = s.add_decision();
+        let d2 = s.add_decision();
+        let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
+        s.confirm_link(l).expect("confirm");
+        // An unconfirmed dependent is never flagged.
+        let d3 = create(&mut s, ObjectKind::Decision, 1);
+        let _l3 = s.link(d3, d1, LinkKind::Assumes).expect("d3 assumes d1");
+        assert!(s.flagged().is_empty(), "#{n}: nothing changed yet");
+        step(&mut s, d1, n);
+        assert_eq!(state(&s, l), link_after, "#{n}: Link #4 / #5 derived");
+        assert_eq!(
+            s.flagged(),
+            BTreeSet::from([d2]),
+            "#{n}: d2 flagged through the link confirmed at the change"
+        );
+        assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    }
+}
+
+/// Spec 8b point 1: a link confirmed after the change does not flag (the
+/// flag is raised over the links in place before it).
+// covers: Link#4, I7
+#[test]
+fn spec8b_1_a_link_confirmed_after_the_change_does_not_flag() {
+    let mut s = ModelState::default();
+    let d1 = s.add_decision();
+    let _partner = s.add_decision();
+    step(&mut s, d1, 6);
+    assert!(s.flagged().is_empty(), "no dependent at the change");
+    let d3 = create(&mut s, ObjectKind::Decision, 1);
+    let l = s.link(d3, d1, LinkKind::Assumes).expect("d1 keeps its t");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, l), "History", "Link #4 at once");
+    assert!(
+        !s.flagged().contains(&d3),
+        "d3 assumed d1 after the change: {:?}",
+        s.flagged()
+    );
+}
+
+/// Spec 8b point 2: Link #5 derives on a link whose end is a Deleted
+/// decision, from Confirmed and from History; a proposed link stays.
+// covers: Link#5, Decision#8
+#[test]
+fn spec8b_2_link_5_on_a_deleted_decision() {
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    let f = s.add_fact();
+    let d = s.add_decision();
+    let a = s.link(d, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(a).expect("confirm");
+    let p = s.link(d, f, LinkKind::Follows).expect("follows");
+    step(&mut s, d, 8);
+    assert_eq!(state(&s, a), "ContentGone", "from Confirmed");
+    assert_eq!(state(&s, p), "Proposed", "a proposed link has no #5");
+    assert!(s.forgotten_plaintexts().contains(&ModelState::plaintext(a)));
+    // From History: superseded first, then deleted.
+    let d1 = s.add_decision();
+    let _d2 = s.add_decision();
+    let h = s.link(d1, f, LinkKind::Follows).expect("follows");
+    s.confirm_link(h).expect("confirm");
+    step(&mut s, d1, 6);
+    assert_eq!(state(&s, h), "History");
+    step(&mut s, d1, 8);
+    assert_eq!(state(&s, h), "ContentGone", "from History");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// Spec 8b point 3: the model mirrors R8. Decision #6 needs another
+/// decision, Question #3 another question, Question #7 an existing wording.
+// covers: Decision#6, Question#3, Question#7
+#[test]
+fn spec8b_3_named_partners_in_the_model() {
+    // Decision #6.
+    let mut s = ModelState::default();
+    let d = s.add_decision();
+    assert!(
+        s.apply(&Event::Step { id: d, n: 6 }).is_err(),
+        "no other decision"
+    );
+    assert_eq!(state(&s, d), "Active", "refused: state unchanged");
+    // R22h: the other decision must be confirmed; a Proposed one is not
+    // enough.
+    let other = create(&mut s, ObjectKind::Decision, 1);
+    assert!(
+        s.apply(&Event::Step { id: d, n: 6 }).is_err(),
+        "the only other decision is Proposed (R22h)"
+    );
+    assert_eq!(state(&s, d), "Active", "refused: state unchanged");
+    step(&mut s, other, 2);
+    step(&mut s, d, 6);
+    assert_eq!(state(&s, d), "Superseded");
+    // Question #3.
+    let mut s = ModelState::default();
+    let q = create(&mut s, ObjectKind::Question, 1);
+    let _w = create(&mut s, ObjectKind::Wording, 1);
+    assert!(
+        s.apply(&Event::Step { id: q, n: 3 }).is_err(),
+        "no other question"
+    );
+    assert_eq!(state(&s, q), "Proposed");
+    // R22h: the other question must be confirmed; a Proposed one is not
+    // enough.
+    let q2 = create(&mut s, ObjectKind::Question, 1);
+    assert!(
+        s.apply(&Event::Step { id: q, n: 3 }).is_err(),
+        "the only other question is Proposed (R22h)"
+    );
+    assert_eq!(state(&s, q), "Proposed");
+    step(&mut s, q2, 2);
+    step(&mut s, q, 3);
+    assert_eq!(state(&s, q), "Merged");
+    // Question #7.
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    let d = s.add_decision();
+    let l = s.link(d, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, q), "Answered");
+    assert!(s.apply(&Event::Step { id: q, n: 7 }).is_err(), "no wording");
+    let _w = create(&mut s, ObjectKind::Wording, 1);
+    step(&mut s, q, 7);
+    assert_eq!(state(&s, q), "Answered");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// Spec 8b point 9: the model refuses each C3 derived step fired directly,
+/// and changes nothing.
+// covers: Question#5, Question#6, Wording#2, Link#4, Link#5
+#[test]
+fn spec8b_9_model_refuses_derived_steps_fired_directly() {
+    let refuse = |s: &mut ModelState, id: ObjectId, n: u8, what: &str| {
+        let before = state(s, id);
+        let count = s.objects().len();
+        assert!(
+            s.apply(&Event::Step { id, n }).is_err(),
+            "{what} fired directly"
+        );
+        assert_eq!(state(s, id), before, "{what}: state unchanged");
+        assert_eq!(s.objects().len(), count);
+    };
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    refuse(&mut s, q, 5, "Question #5 (Open)");
+    let w = create(&mut s, ObjectKind::Wording, 1);
+    refuse(&mut s, w, 2, "Wording #2 (Captured)");
+    let d = s.add_decision();
+    let l = s.link(d, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, q), "Answered");
+    refuse(&mut s, q, 6, "Question #6 (Answered)");
+    refuse(&mut s, l, 4, "Link #4 (Confirmed)");
+    refuse(&mut s, l, 5, "Link #5 (Confirmed)");
+    // Control: the C4 steps stay direct events until C4 ([Y22.2]).
+    step(&mut s, d, 4);
+    assert_eq!(state(&s, d), "NeedsReview");
+}
+
+/// Spec 8b point 6: a derived step never sets the confirmation time.
+// covers: Wording#2, Question#5
+#[test]
+fn spec8b_6_derived_steps_set_no_confirmation_time() {
+    let mut s = ModelState::default();
+    let q = open_question(&mut s);
+    let tq = s.get(q).expect("q").t;
+    assert!(tq.is_some(), "Question #2 is a step of yours");
+    let w = create(&mut s, ObjectKind::Wording, 1);
+    let l = s.link(w, q, LinkKind::SameAs).expect("same_as");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, w), "Linked");
+    assert_eq!(s.get(w).expect("w").t, None, "Wording #2 is derived");
+    let d = s.add_decision();
+    let a = s.link(d, q, LinkKind::Answers).expect("answers");
+    s.confirm_link(a).expect("confirm");
+    assert_eq!(state(&s, q), "Answered");
+    assert_eq!(
+        s.get(q).expect("q").t,
+        tq,
+        "Question #5 keeps the time of #2"
+    );
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+// ---------------------------------------------------------------- C3 §8d (R21)
+
+/// One exercised row: (kind, n, from, to).
+type Row = (ObjectKind, u8, &'static str, &'static str);
+
+/// The rows one event caused: its own step and the derived ones, read from
+/// the states before and after (as `transitions_of`, by row).
+fn rows_of(before: &ModelState, after: &ModelState, e: &Event) -> Result<Vec<Row>, String> {
+    let own: (ObjectId, u8) = match e {
+        Event::Create { n, .. } => (ObjectId(before.objects().len() as u32), *n),
+        Event::Link { .. } => (ObjectId(before.objects().len() as u32), 1),
+        Event::Step { id, n } => (*id, *n),
+    };
+    let mut out = Vec::new();
+    for id in after.objects() {
+        let o = after.get(id).ok_or("listed object missing")?;
+        let prev = before.get(id).map_or(NONE, |p| p.state);
+        let mut from = prev;
+        if own.0 == id {
+            let t = machine(o.kind)
+                .transition(prev, own.1)
+                .ok_or_else(|| format!("{:?}: no #{} from {prev}", o.kind, own.1))?;
+            out.push((o.kind, t.n, t.from, t.to));
+            from = t.to;
+        }
+        if from != o.state {
+            let ts: Vec<_> = machine(o.kind)
+                .transitions
+                .iter()
+                .filter(|t| t.from == from && t.to == o.state)
+                .collect();
+            match ts.as_slice() {
+                [t] => out.push((o.kind, t.n, t.from, t.to)),
+                _ => return Err(format!("{:?}: {from} → {} is not one row", o.kind, o.state)),
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// C3 R17 / R21: at the fixed seed, the C3 switch of the generator exercises
+/// every row of the five C3 machines whose source state C3 can reach (no C4
+/// step; Needs review and Unused are reached only through C4 steps), the two
+/// rows of decision 046 included: Decision #8 Proposed → Deleted and #8
+/// Rejected → Deleted.
+// covers: Decision#8
+#[test]
+fn r21_fixed_seed_c3_generator_exercises_every_row() {
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+
+    // Rows C3 can reach: BFS from ∅ over the rows that are not C4 steps.
+    let mut want: BTreeSet<Row> = BTreeSet::new();
+    for kind in C3_KINDS {
+        let m = machine(kind);
+        let live = |t: &&phrone_harness::models::Transition| !C4_STEPS.contains(&(kind, t.n));
+        let mut reach: Vec<&str> = vec![NONE];
+        let mut i = 0;
+        while i < reach.len() {
+            let s = reach[i];
+            for t in m.transitions.iter().filter(live) {
+                if t.from == s && !reach.contains(&t.to) {
+                    reach.push(t.to);
+                }
+            }
+            i += 1;
+        }
+        for t in m.transitions.iter().filter(live) {
+            if reach.contains(&t.from) {
+                want.insert((kind, t.n, t.from, t.to));
+            }
+        }
+    }
+    for new_row in [
+        (ObjectKind::Decision, 8, "Proposed", "Deleted"),
+        (ObjectKind::Decision, 8, "Rejected", "Deleted"),
+    ] {
+        assert!(
+            want.contains(&new_row),
+            "the reference machine lacks the decision 046 row {new_row:?}"
+        );
+    }
+
+    let mut runner = TestRunner::new(ProptestConfig {
+        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    });
+    let strat = r#gen::events_c3(MAX_LEN);
+    let mut seen: BTreeSet<Row> = BTreeSet::new();
+    for _ in 0..SEQUENCES {
+        let events = strat.new_tree(&mut runner).expect("strategy").current();
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            let before = s.clone();
+            s.apply(e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
+            for r in rows_of(&before, &s, e).unwrap_or_else(|err| panic!("#{i} {e:?}: {err}")) {
+                seen.insert(r);
+            }
+        }
+    }
+    let missing: Vec<_> = want.difference(&seen).collect();
+    let extra: Vec<_> = seen.difference(&want).collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "missing rows: {missing:?}\nextra rows: {extra:?}"
+    );
+}
+
+/// R21 / R18m: the model takes Decision #8 from Proposed and from Rejected;
+/// the decision is Deleted (forgotten, spec 8b point 2), its Confirmed link
+/// derives to Content gone, and a second #8 is refused.
+// covers: Decision#8, Link#5
+#[test]
+fn r21_model_forgets_from_proposed_and_rejected() {
+    for reject_first in [false, true] {
+        let mut s = ModelState::default();
+        let f = s.add_fact();
+        let d = create(&mut s, ObjectKind::Decision, 1);
+        let l = s.link(f, d, LinkKind::Follows).expect("follows");
+        s.confirm_link(l).expect("confirm");
+        if reject_first {
+            step(&mut s, d, 3);
+            assert_eq!(state(&s, d), "Rejected");
+        }
+        step(&mut s, d, 8);
+        assert_eq!(state(&s, d), "Deleted", "rejected first: {reject_first}");
+        assert_eq!(state(&s, l), "ContentGone", "Link #5");
+        assert!(s.forgotten_plaintexts().contains(&ModelState::plaintext(d)));
+        assert!(
+            s.apply(&Event::Step { id: d, n: 8 }).is_err(),
+            "no #8 Deleted → Deleted (R18m reading)"
+        );
+        assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    }
+}
+
+/// R21 / R19, updated by R22h: Decision #6 needs an eligible partner, a
+/// decision that is Active or Needs review; `partner` names the most
+/// recently created eligible one.
+// covers: Decision#6
+#[test]
+fn r21_model_supersede_needs_an_eligible_partner() {
+    let mut s = ModelState::default();
+    let d = s.add_decision();
+    let old = s.add_decision(); // eligible (Active), created early
+    let r = create(&mut s, ObjectKind::Decision, 1);
+    step(&mut s, r, 3); // Rejected
+    let x = create(&mut s, ObjectKind::Decision, 1);
+    step(&mut s, x, 8); // Deleted
+    assert_eq!(
+        s.partner(d, ObjectKind::Decision),
+        Some(old),
+        "the most recent eligible partner, skipping Rejected and Deleted"
+    );
+    // Only ineligible partners left.
+    step(&mut s, old, 8);
+    assert_eq!(s.partner(d, ObjectKind::Decision), None);
+    assert!(
+        s.apply(&Event::Step { id: d, n: 6 }).is_err(),
+        "only Rejected and Deleted decisions: refused"
+    );
+    assert_eq!(state(&s, d), "Active", "refused: state unchanged");
+    // R22h: a Superseded decision is not eligible (was: eligible, R19
+    // reading).
+    let sup = s.add_decision();
+    step(&mut s, sup, 7); // reversed: Superseded (#7 names no partner)
+    assert_eq!(state(&s, sup), "Superseded");
+    let r_late = create(&mut s, ObjectKind::Decision, 1);
+    step(&mut s, r_late, 3);
+    assert_eq!(s.partner(d, ObjectKind::Decision), None, "Superseded");
+    // R22h: a Proposed one is not eligible either (was: eligible).
+    let prop = create(&mut s, ObjectKind::Decision, 1);
+    assert_eq!(s.partner(d, ObjectKind::Decision), None, "Proposed");
+    assert!(
+        s.apply(&Event::Step { id: d, n: 6 }).is_err(),
+        "only Proposed, Superseded, Rejected and Deleted decisions: refused"
+    );
+    assert_eq!(state(&s, d), "Active", "refused: state unchanged");
+    // A Needs review one is eligible (Decision #4 is still a direct step in
+    // the model until C4, [Y22.2]).
+    let nr = s.add_decision();
+    step(&mut s, nr, 4);
+    assert_eq!(state(&s, nr), "NeedsReview");
+    assert_eq!(s.partner(d, ObjectKind::Decision), Some(nr), "Needs review");
+    // Once confirmed, the Proposed one is eligible. `nr` is newer and stays
+    // the named partner (newest eligible, R21); once `nr` is forgotten,
+    // `prop` is named.
+    step(&mut s, prop, 2);
+    assert_eq!(state(&s, prop), "Active");
+    assert_eq!(
+        s.partner(d, ObjectKind::Decision),
+        Some(nr),
+        "newest eligible"
+    );
+    step(&mut s, nr, 8);
+    assert_eq!(s.partner(d, ObjectKind::Decision), Some(prop), "Active");
+    step(&mut s, d, 6);
+    assert_eq!(state(&s, d), "Superseded");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+}
+
+/// R21 / R19, updated by R22h: Question #3 needs an eligible partner, a
+/// question that is Open, Answered or Merged and whose merge chain does not
+/// lead back (two- and three-step cycles); merging into a Merged question
+/// that does not lead back is a chain and allowed. With R22 the cycles are
+/// built end first, so closing one is refused by the lifecycle too (§8e
+/// "Consequence"); `partner` must still skip the questions that lead back.
+// covers: Question#3
+#[test]
+fn r21_model_merge_needs_an_eligible_partner() {
+    // Only a Rejected question: refused.
+    let mut s = ModelState::default();
+    let q = create(&mut s, ObjectKind::Question, 1);
+    let r = create(&mut s, ObjectKind::Question, 1);
+    step(&mut s, r, 4);
+    assert_eq!(s.partner(q, ObjectKind::Question), None);
+    assert!(
+        s.apply(&Event::Step { id: q, n: 3 }).is_err(),
+        "into Rejected"
+    );
+    assert_eq!(state(&s, q), "Proposed");
+    // R22h: a Proposed question is not eligible.
+    let _p = create(&mut s, ObjectKind::Question, 1);
+    assert_eq!(s.partner(q, ObjectKind::Question), None, "Proposed");
+    assert!(
+        s.apply(&Event::Step { id: q, n: 3 }).is_err(),
+        "into Proposed (R22h)"
+    );
+    assert_eq!(state(&s, q), "Proposed");
+    // Answered is eligible.
+    let ans = open_question(&mut s);
+    let d = s.add_decision();
+    let l = s.link(d, ans, LinkKind::Answers).expect("answers");
+    s.confirm_link(l).expect("confirm");
+    assert_eq!(state(&s, ans), "Answered");
+    assert_eq!(s.partner(q, ObjectKind::Question), Some(ans), "Answered");
+
+    // Two-step cycle: a into b (b confirmed, R22h); b's only other question
+    // is a.
+    let mut s = ModelState::default();
+    let a = create(&mut s, ObjectKind::Question, 1);
+    let b = create(&mut s, ObjectKind::Question, 1);
+    assert_eq!(s.partner(a, ObjectKind::Question), None, "b is Proposed");
+    step(&mut s, b, 2);
+    assert_eq!(s.partner(a, ObjectKind::Question), Some(b));
+    step(&mut s, a, 3); // a into b
+    assert_eq!(
+        s.partner(b, ObjectKind::Question),
+        None,
+        "a leads back to b"
+    );
+    assert!(
+        s.apply(&Event::Step { id: b, n: 3 }).is_err(),
+        "two-step cycle"
+    );
+    assert_eq!(state(&s, b), "Open");
+
+    // Three-step cycle, built end first (R22h): b into the Open c, then a
+    // into the Merged b; c's others both lead back. `c` is created first, so
+    // the Merged `b` is the newest eligible partner of `a` (R21).
+    let mut s = ModelState::default();
+    let c = open_question(&mut s);
+    let a = create(&mut s, ObjectKind::Question, 1);
+    let b = create(&mut s, ObjectKind::Question, 1);
+    assert_eq!(s.partner(b, ObjectKind::Question), Some(c));
+    step(&mut s, b, 3); // b into c
+    assert_eq!(s.partner(a, ObjectKind::Question), Some(b), "chain");
+    step(&mut s, a, 3); // a into b
+    assert_eq!(
+        s.partner(c, ObjectKind::Question),
+        None,
+        "b and a lead to c"
+    );
+    assert!(
+        s.apply(&Event::Step { id: c, n: 3 }).is_err(),
+        "three-step cycle"
+    );
+    assert_eq!(state(&s, c), "Open");
+
+    // Chain: x into y (Open, R22h); then z (older) into x, a Merged question
+    // that does not lead back to z.
+    let mut s = ModelState::default();
+    let z = create(&mut s, ObjectKind::Question, 1);
+    let y = open_question(&mut s);
+    let x = create(&mut s, ObjectKind::Question, 1);
+    assert_eq!(s.partner(x, ObjectKind::Question), Some(y));
+    step(&mut s, x, 3); // x into y
+    assert_eq!(
+        s.partner(z, ObjectKind::Question),
+        Some(x),
+        "a Merged question that does not lead back is eligible"
+    );
+    step(&mut s, z, 3);
+    assert_eq!(state(&s, z), "Merged");
+    assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
 }

@@ -305,6 +305,10 @@ pub fn load_dir(dir: impl AsRef<Path>) -> Vec<(String, Result<Scenario, ParseErr
 pub struct World {
     /// Free-form notes for step definitions (e.g. what was set up).
     pub log: Vec<String>,
+    /// The real core (C3): a ledger over a temporary store.
+    pub core: Option<crate::core_sut::CoreSut>,
+    /// Object ids by the names the steps give them ("candidate", "question").
+    pub names: std::collections::BTreeMap<String, String>,
 }
 
 pub type StepFn = fn(&mut World, &str) -> Result<(), String>;

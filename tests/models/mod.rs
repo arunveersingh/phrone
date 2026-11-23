@@ -144,6 +144,9 @@ static DECISION: Machine = Machine {
         t(8, "Active", "Deleted", YouDelete),
         t(8, "NeedsReview", "Deleted", YouDelete),
         t(8, "Superseded", "Deleted", YouDelete),
+        // Decision 046 / specs/C3 R18m: forget reaches every decision state.
+        t(8, "Proposed", "Deleted", YouDelete),
+        t(8, "Rejected", "Deleted", YouDelete),
     ],
 };
 

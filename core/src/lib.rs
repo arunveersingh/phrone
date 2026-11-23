@@ -4,6 +4,8 @@
 pub mod fingerprint;
 pub mod jcs;
 pub mod keys;
+pub mod ledger;
+pub mod objects;
 pub mod store;
 
 /// Lowercase hex.

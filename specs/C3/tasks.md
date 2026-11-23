@@ -1,0 +1,13 @@
+# C3 — Tasks
+- [x] Spec approved by the owner (Y22, 2026-11-22: every recommendation accepted)
+- [x] Failing tests written (separate author), four rounds: spec, §8b readings, review, mutation pins
+- [x] Implementation (separate implementer), review fixes test-first
+- [x] S10 `Status: active` (6322e84 steps; 515f737 status, protected path, owner trailer at merge)
+- [ ] scripts/ci.sh green (all gates; deny needs Y20 point 2)
+- [x] Mutation testing: 6 missed, all equivalent (design.md)
+- [x] Independent review; findings 2–4 fixed test-first; 1 and 7 to the owner (Y23)
+- [x] Y23 answered (decision 046); spec §8d, design "Y23 round"
+- [x] Y23 round: failing tests (separate author), then implementation
+- [x] Y23 round: gates, mutation run on objects.rs and ledger.rs, independent review of the round's diff
+- [x] Y24 round (R22): failing tests, implementation, review fixes; full mutation run: 8 missed, all equivalent; 8 timeouts loop (design.md)
+- [ ] Merge with the owner trailer (changed assertions under tests/); backlog, board, PLAN.md updated

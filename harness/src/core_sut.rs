@@ -1,11 +1,19 @@
-//! The real core behind the `SystemUnderTest` seam (specs/C1 R8, C2 R6).
+//! The real core behind the `SystemUnderTest` seam (specs/C1 R8, C2 R6, C3 R15).
 //!
-//! Every generator event is appended to a file-backed store. Created
-//! Wordings, Links and Decisions store their text `ModelState::plaintext(id)`
-//! as encrypted content under subject `obj-<id>`. Wording #3, Link #5 and
-//! Decision #8 forget that subject. The adapter mirrors the reference model
-//! only to learn object ids and states. Objects and replay arrive with C3,
-//! flags with C4, and those calls fail loudly until then.
+//! Since C3 every generator event is translated into the ledger write of
+//! decision 043 (requirements §3) and the core decides on its own whether
+//! to take it; the adapter no longer mirrors the reference model. Readings
+//! of spec 8b:
+//! - Decision #8 is written as `decision.forgotten` (point 2).
+//! - Decision #6, Question #3 and #7 name the most recently created
+//!   eligible decision, question or wording other than the object itself
+//!   (point 3, R21); see `CoreSut::partner` for eligibility and the fallback
+//!   that lets the core refuse an ineligible partner.
+//! - Every created object stores `ModelState::plaintext(id)` as its content;
+//!   a link stores it as its basis quote (point 13), so I6 can find it while
+//!   the link is live and must not find it once it is forgotten.
+//!
+//! Flags arrive with C4, and that call fails loudly until then.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -13,11 +21,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use phrone_core::keys::KeyRing;
 use phrone_core::keys::testing::{FixedMasterKey, SeqRandom};
+use phrone_core::ledger::{Ledger, Write};
+use phrone_core::objects::{self, Actor, LinkType, ObjectKind as CoreKind};
+use phrone_core::store::Store;
 use phrone_core::store::testing::{FixedClock, SeqIds};
-use phrone_core::store::{NewEvent, Store};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::r#gen::{Event, ModelState, ObjectId};
+use crate::r#gen::{Event, LinkKind, ModelState, ObjectId};
 use crate::models::ObjectKind;
 use crate::sut::SystemUnderTest;
 
@@ -44,15 +54,27 @@ impl Drop for TempDir {
     }
 }
 
-/// A file-backed store with a fixed clock, sequential ids, a seeded random
-/// source and a test master key, so two instances fed the same events hold
-/// byte-identical logs (specs/C2 R2b).
+/// A ledger over a file-backed store with a fixed clock, sequential ids, a
+/// seeded random source and a test master key, so two instances fed the
+/// same events hold the same state (specs/C2 R2b, C3 R10).
 pub struct CoreSut {
-    store: Store,
-    mirror: ModelState,
-    /// Content event seq per object.
-    content_seq: BTreeMap<u32, u64>,
+    ledger: Ledger,
+    /// The core id of each generator object, in creation order.
+    ids: Vec<String>,
+    /// Seqs of the events whose content holds each plaintext marker.
+    content: BTreeMap<String, Vec<u64>>,
+    /// Each question this adapter merged and the question it named (R21:
+    /// no new ledger accessor is needed for the cycle rule).
+    merges: BTreeMap<String, String>,
     _dir: TempDir,
+}
+
+impl std::fmt::Debug for CoreSut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CoreSut")
+            .field("objects", &self.ids.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl CoreSut {
@@ -74,21 +96,169 @@ impl CoreSut {
             keys,
         )
         .unwrap_or_else(|e| panic!("cannot open the store: {e:?}"));
+        let ledger =
+            Ledger::open(store).unwrap_or_else(|e| panic!("cannot open the ledger: {e:?}"));
         CoreSut {
-            store,
-            mirror: ModelState::default(),
-            content_seq: BTreeMap::new(),
+            ledger,
+            ids: Vec::new(),
+            content: BTreeMap::new(),
+            merges: BTreeMap::new(),
             _dir: dir,
         }
     }
 
-    fn event(e: &Event) -> NewEvent {
-        NewEvent {
-            kind: "harness.event".into(),
-            actor: json!({"type": "system", "id": "phrone-harness"}),
-            provenance: "engine".into(),
-            occurred_at: None,
-            body: json!({"event": format!("{e:?}")}),
+    /// The ledger, for scenario steps that write and read it directly.
+    pub fn ledger(&self) -> &Ledger {
+        &self.ledger
+    }
+
+    /// The ledger, for scenario steps that write to it directly.
+    pub fn ledger_mut(&mut self) -> &mut Ledger {
+        &mut self.ledger
+    }
+
+    fn core_id(&self, id: ObjectId) -> Result<String, String> {
+        self.ids
+            .get(id.0 as usize)
+            .cloned()
+            .ok_or_else(|| format!("no object {id:?}"))
+    }
+
+    /// Whether following the merges this adapter wrote from `start`, merge
+    /// after merge, reaches `goal` (R19).
+    fn merges_lead_to(&self, start: &str, goal: &str) -> bool {
+        let mut x = start;
+        for _ in 0..=self.ids.len() {
+            if x == goal {
+                return true;
+            }
+            match self.merges.get(x) {
+                Some(next) => x = next,
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// The partner to name (spec 8b point 3, R21, R22h), read from the core:
+    /// the most recently created *eligible* object of `kind` other than `id`.
+    /// A decision must be Active or Needs review; a question must be Open,
+    /// Answered or Merged and must not lead back to `id` through merges; a
+    /// wording must not be forgotten.
+    ///
+    /// R21 fallback: when no decision or question is eligible but another one
+    /// exists, the most recent of them is named, so the core itself refuses
+    /// the step (R16b reaches R19's refusals). With no other object of the
+    /// kind, nothing is named and nothing is written.
+    fn partner(&self, id: &str, kind: CoreKind) -> Result<String, String> {
+        let objs = self.ledger.objects();
+        let others = || objs.iter().rev().filter(|o| o.id != id && o.kind == kind);
+        let eligible = others().find(|o| match kind {
+            CoreKind::Decision => matches!(o.state, "Active" | "NeedsReview"),
+            CoreKind::Question => {
+                matches!(o.state, "Open" | "Answered" | "Merged") && !self.merges_lead_to(&o.id, id)
+            }
+            CoreKind::Wording => o.state != "Forgotten",
+            _ => true,
+        });
+        let fallback = || {
+            matches!(kind, CoreKind::Decision | CoreKind::Question)
+                .then(|| others().next())
+                .flatten()
+        };
+        eligible
+            .or_else(fallback)
+            .map(|o| o.id.clone())
+            .ok_or_else(|| format!("no other {kind:?} to name"))
+    }
+
+    /// The ledger write for one generator event, with its provenance.
+    fn translate(&self, e: &Event) -> Result<(Write, &'static str), String> {
+        let next = ObjectId(self.ids.len() as u32);
+        let text = |id: ObjectId| json!({"text": ModelState::plaintext(id)});
+        match *e {
+            Event::Create { kind, n } => {
+                let w = match (kind, n) {
+                    (ObjectKind::Decision, 1) => Write::DecisionProposed {
+                        content: text(next),
+                        origin: "harness".into(),
+                    },
+                    (ObjectKind::Question, 1) => Write::QuestionRecorded {
+                        content: text(next),
+                    },
+                    (ObjectKind::Wording, 1) => Write::WordingCaptured {
+                        content: text(next),
+                    },
+                    (ObjectKind::Fact, 1) => Write::FactRecorded {
+                        content: text(next),
+                    },
+                    (ObjectKind::Fact, 2) => {
+                        return Ok((
+                            Write::FactRecorded {
+                                content: text(next),
+                            },
+                            "human_explicit",
+                        ));
+                    }
+                    _ => return Err(format!("C3 has no creation #{n} of {kind:?}")),
+                };
+                Ok((w, "engine"))
+            }
+            Event::Link { from, to, kind } => Ok((
+                Write::LinkProposed {
+                    link_type: link_type(kind),
+                    from: self.core_id(from)?,
+                    to: self.core_id(to)?,
+                    basis_quote: Some(ModelState::plaintext(next)),
+                },
+                "engine",
+            )),
+            Event::Step { id, n } => {
+                let cid = self.core_id(id)?;
+                let kind = self
+                    .ledger
+                    .object(&cid)
+                    .ok_or_else(|| format!("the core has no object {cid}"))?
+                    .kind;
+                let w = match (kind, n) {
+                    (CoreKind::Decision, 2) => Write::DecisionConfirmed { id: cid },
+                    (CoreKind::Decision, 3) => Write::DecisionRejected { id: cid },
+                    (CoreKind::Decision, 5) => Write::DecisionReconfirmed { id: cid },
+                    (CoreKind::Decision, 6) => {
+                        let by = self.partner(&cid, CoreKind::Decision)?;
+                        Write::DecisionSuperseded { id: cid, by }
+                    }
+                    (CoreKind::Decision, 7) => Write::DecisionReversed { id: cid },
+                    (CoreKind::Decision, 8) => Write::DecisionForgotten { id: cid },
+                    (CoreKind::Question, 2) => Write::QuestionConfirmed { id: cid },
+                    (CoreKind::Question, 3) => {
+                        let into = self.partner(&cid, CoreKind::Question)?;
+                        Write::QuestionMerged { id: cid, into }
+                    }
+                    (CoreKind::Question, 4) => Write::QuestionRejected { id: cid },
+                    (CoreKind::Question, 7) => {
+                        let wording = self.partner(&cid, CoreKind::Wording)?;
+                        Write::QuestionAskedAgain { id: cid, wording }
+                    }
+                    (CoreKind::Wording, 3) => Write::WordingForgotten { id: cid },
+                    (CoreKind::Fact, 3) => Write::FactConfirmed { id: cid },
+                    (CoreKind::Fact, 4) => Write::FactRejected { id: cid },
+                    (CoreKind::Fact, 5) => Write::FactRevised {
+                        id: cid,
+                        content: text(id),
+                    },
+                    (CoreKind::Fact, 8) => Write::FactRemoved { id: cid },
+                    (CoreKind::Fact, 9) => Write::FactWithdrawn { id: cid },
+                    (CoreKind::Link, 2) => Write::LinkConfirmed { id: cid },
+                    (CoreKind::Link, 3) => Write::LinkRejected { id: cid },
+                    _ => return Err(format!("{kind:?} #{n} has no event (decision 043)")),
+                };
+                let prov = match objects::actor(kind, n) {
+                    Some(Actor::You | Actor::YouDelete) => "human_explicit",
+                    _ => "engine",
+                };
+                Ok((w, prov))
+            }
         }
     }
 }
@@ -99,75 +269,93 @@ impl Default for CoreSut {
     }
 }
 
-fn has_content(kind: ObjectKind) -> bool {
-    matches!(
-        kind,
-        ObjectKind::Wording | ObjectKind::Link | ObjectKind::Decision
-    )
+fn link_type(k: LinkKind) -> LinkType {
+    match k {
+        LinkKind::SameAs => LinkType::SameAs,
+        LinkKind::PartOf => LinkType::PartOf,
+        LinkKind::Answers => LinkType::Answers,
+        LinkKind::Raises => LinkType::Raises,
+        LinkKind::Assumes => LinkType::Assumes,
+        LinkKind::Supersedes => LinkType::Supersedes,
+        LinkKind::Reverses => LinkType::Reverses,
+        LinkKind::Follows => LinkType::Follows,
+    }
+}
+
+fn model_kind(k: CoreKind) -> ObjectKind {
+    match k {
+        CoreKind::Decision => ObjectKind::Decision,
+        CoreKind::Question => ObjectKind::Question,
+        CoreKind::Wording => ObjectKind::Wording,
+        CoreKind::Fact => ObjectKind::Fact,
+        CoreKind::Link => ObjectKind::Link,
+    }
+}
+
+/// The plaintext marker a translated write stores, if any.
+fn marker(w: &Write) -> Option<String> {
+    let text = |v: &Value| v["text"].as_str().map(str::to_string);
+    match w {
+        Write::DecisionProposed { content, .. }
+        | Write::QuestionRecorded { content }
+        | Write::WordingCaptured { content }
+        | Write::FactRecorded { content }
+        | Write::FactRevised { content, .. } => text(content),
+        Write::LinkProposed { basis_quote, .. } => basis_quote.clone(),
+        _ => None,
+    }
 }
 
 impl SystemUnderTest for CoreSut {
     fn apply(&mut self, e: &Event) -> Result<(), String> {
-        let before = self.mirror.objects().len();
-        self.mirror.apply(e)?;
-        let err = |x| format!("{x:?}");
-        let created = self.mirror.objects().get(before).copied();
-        match created {
-            Some(id) if self.mirror.get(id).is_some_and(|o| has_content(o.kind)) => {
-                let a = self
-                    .store
-                    .append_content(
-                        Self::event(e),
-                        &format!("obj-{}", id.0),
-                        &json!({"text": ModelState::plaintext(id)}),
-                    )
-                    .map_err(err)?;
-                self.content_seq.insert(id.0, a.seq);
-            }
-            _ => {
-                self.store.append(Self::event(e)).map_err(err)?;
-            }
+        let (w, prov) = self.translate(e)?;
+        let creates = matches!(e, Event::Create { .. } | Event::Link { .. });
+        let mark = marker(&w);
+        let merge = match &w {
+            Write::QuestionMerged { id, into } => Some((id.clone(), into.clone())),
+            _ => None,
+        };
+        let x = self
+            .ledger
+            .write(w, json!({"type": "system", "id": "phrone-harness"}), prov)
+            .map_err(|err| format!("{err:?}"))?;
+        if let Some(m) = mark {
+            self.content.entry(m).or_default().push(x.seq);
         }
-        if let Event::Step { id, .. } = e
-            && self
-                .mirror
-                .get(*id)
-                .is_some_and(|o| matches!(o.state, "Forgotten" | "ContentGone" | "Deleted"))
-        {
-            self.store
-                .forget(&format!("obj-{}", id.0), Self::event(e))
-                .map_err(err)?;
+        if creates {
+            self.ids.push(x.object_id);
+        }
+        if let Some((id, into)) = merge {
+            self.merges.insert(id, into);
         }
         Ok(())
     }
 
     fn state_digest(&self) -> [u8; 32] {
-        match self.store.verify() {
-            Ok(head) => head.last_hash.unwrap_or([0; 32]),
-            Err(e) => panic!("state_digest on a broken chain: {e:?}"),
-        }
+        self.ledger.state_digest()
     }
 
     fn verify_chain(&self) -> Result<(), String> {
-        self.store
+        self.ledger
+            .store()
             .verify()
             .map(|_| ())
             .map_err(|e| format!("seq {}: {}", e.seq, e.reason))
     }
 
     /// True iff `needle` is in the raw store files or in content still
-    /// readable through the store (specs/C2 R6).
+    /// readable through the store (specs/C2 R6). Every content this adapter
+    /// wrote is indexed by its marker, so only those events are decrypted.
     fn plaintext_contains(&self, needle: &str) -> bool {
-        if self
-            .store
+        let store = self.ledger.store();
+        if store
             .plaintext_in_files(needle)
             .unwrap_or_else(|e| panic!("plaintext scan: {e:?}"))
         {
             return true;
         }
-        self.content_seq.values().any(|seq| {
-            match self
-                .store
+        self.content.get(needle).into_iter().flatten().any(|seq| {
+            match store
                 .content(*seq)
                 .unwrap_or_else(|e| panic!("content({seq}): {e:?}"))
             {
@@ -181,6 +369,14 @@ impl SystemUnderTest for CoreSut {
 
     fn flags(&self) -> BTreeSet<ObjectId> {
         panic!("pending(C4 propagator): flags is not implemented yet")
+    }
+
+    fn objects(&self) -> Vec<(ObjectKind, String)> {
+        self.ledger
+            .objects()
+            .into_iter()
+            .map(|o| (model_kind(o.kind), o.state.to_string()))
+            .collect()
     }
 }
 

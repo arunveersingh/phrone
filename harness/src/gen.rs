@@ -2,9 +2,14 @@
 //!
 //! `ModelState` folds events through the reference machines in
 //! `tests/models/`. `apply` validates first and changes nothing on error.
+//! Since C3 (requirements R14, [Y22.1]) the steps that decision 043 derives
+//! are consequences: `apply` refuses them fired directly and derives them
+//! after each event (requirements §5). Flags are recorded at the change,
+//! before that derivation (spec 8b point 1).
 //! `events` is a proptest strategy: it draws raw choices and turns each one
 //! into an event that is legal in the state reached so far, so every
-//! generated sequence applies cleanly.
+//! generated sequence applies cleanly. `events_c3` is the C3 switch: no C4
+//! step and no object kind outside C3 (spec 8b point 4).
 //!
 //! `gen` is a reserved keyword in edition 2024, so the module is `r#gen`.
 
@@ -99,9 +104,43 @@ pub struct Object {
 pub struct ModelState {
     objects: Vec<Object>,
     clock: u64,
-    /// Objects superseded, revised, withdrawn or deleted (formal-model §6).
-    changed: BTreeSet<ObjectId>,
+    /// Decisions flagged so far: `Flag(x)` recorded when `x` changed
+    /// (formal-model §6; spec 8b points 1 and 11).
+    flags: BTreeSet<ObjectId>,
+    /// Each Merged question and the question it joined (requirements R21:
+    /// the model checks R19's cycle rule).
+    merges: BTreeMap<ObjectId, ObjectId>,
 }
+
+/// The C3 steps that decision 043 derives (requirements §5): never an event.
+pub const DERIVED_C3: [(ObjectKind, u8); 5] = [
+    (ObjectKind::Question, 5),
+    (ObjectKind::Question, 6),
+    (ObjectKind::Wording, 2),
+    (ObjectKind::Link, 4),
+    (ObjectKind::Link, 5),
+];
+
+/// The steps C4 adds ([Y22.2]); `events_c3` leaves them out.
+pub const C4_STEPS: [(ObjectKind, u8); 5] = [
+    (ObjectKind::Decision, 4),
+    (ObjectKind::Decision, 5),
+    (ObjectKind::Fact, 6),
+    (ObjectKind::Fact, 7),
+    (ObjectKind::Fact, 8),
+];
+
+/// The object kinds the core has a table for in C3 (links come from `Event::Link`).
+const C3_CREATABLE: [ObjectKind; 4] = [
+    ObjectKind::Decision,
+    ObjectKind::Question,
+    ObjectKind::Wording,
+    ObjectKind::Fact,
+];
+
+/// The generator draws Decision #8 from Proposed or Rejected (decision 046)
+/// one time in this many (a weight, not a rule; see `pick`).
+const RARE_FORGET: u32 = 12;
 
 /// Default and env override for the sequence length (R5).
 pub fn max_events() -> usize {
@@ -162,23 +201,40 @@ impl ModelState {
                 };
                 Self::enter(&mut o, tr.to, tr.actor, self.clock);
                 self.objects.push(o);
+                self.derive();
                 Ok(())
             }
             Event::Step { id, n } => {
                 let o = self.obj(id)?;
+                if DERIVED_C3.contains(&(o.kind, n)) {
+                    return Err(format!(
+                        "{id:?} {:?} #{n} is derived (decision 043), not an event",
+                        o.kind
+                    ));
+                }
                 let m = machine(o.kind);
                 let tr = m
                     .transition(o.state, n)
                     .ok_or_else(|| format!("{id:?} {:?}: no #{n} from {}", o.kind, o.state))?;
                 self.guard_step(id, o, tr.to)?;
-                let changes = Self::is_change(o.kind, n);
+                let named = self.guard_partner(id, o.kind, n)?;
+                let kind = o.kind;
+                let changes = Self::is_change(kind, n);
+                if (kind, n) == (ObjectKind::Question, 3)
+                    && let Some(into) = named
+                {
+                    self.merges.insert(id, into);
+                }
                 self.clock += 1;
                 let clock = self.clock;
                 let o = &mut self.objects[id.0 as usize];
                 Self::enter(o, tr.to, tr.actor, clock);
                 if changes {
-                    self.changed.insert(id);
+                    // Spec 8b point 1: over the links in place before derivation.
+                    let f = flag_bfs(self, id);
+                    self.flags.extend(f);
                 }
+                self.derive();
                 Ok(())
             }
             Event::Link { from, to, kind } => {
@@ -196,9 +252,148 @@ impl ModelState {
                 };
                 Self::enter(&mut o, tr.to, tr.actor, self.clock);
                 self.objects.push(o);
+                self.derive();
                 Ok(())
             }
         }
+    }
+
+    /// The derived steps of requirements §5, until nothing changes:
+    /// Link #4 (an end is a Superseded decision), Link #5 (an end's content
+    /// is gone: a Forgotten wording or a Deleted decision, spec 8b point 2),
+    /// Wording #2 (a confirmed `same_as`), Question #5 / #6 (an active
+    /// decision answers it, or none is left). They set no confirmation time
+    /// (spec 8b point 6). A derived Linked is caused by your confirmation of
+    /// the `same_as` link, so it counts for the human gate (I5).
+    fn derive(&mut self) {
+        loop {
+            let mut changed = false;
+            for i in 0..self.objects.len() {
+                let Some(l) = self.objects[i].link else {
+                    continue;
+                };
+                let ends = [self.get(l.from), self.get(l.to)];
+                let gone = ends.iter().flatten().any(|o| {
+                    matches!(
+                        (o.kind, o.state),
+                        (ObjectKind::Wording, "Forgotten") | (ObjectKind::Decision, "Deleted")
+                    )
+                });
+                let superseded = ends
+                    .iter()
+                    .flatten()
+                    .any(|o| o.kind == ObjectKind::Decision && o.state == "Superseded");
+                let state = self.objects[i].state;
+                let next = match state {
+                    "Confirmed" | "History" if gone => "ContentGone",
+                    "Confirmed" if superseded => "History",
+                    _ => state,
+                };
+                if next != state {
+                    self.objects[i].state = next;
+                    changed = true;
+                }
+            }
+            let mut linked = BTreeSet::new();
+            let mut answered = BTreeSet::new();
+            for (_, o, l) in self.links() {
+                if o.state != "Confirmed" {
+                    continue;
+                }
+                match l.kind {
+                    LinkKind::SameAs => {
+                        linked.insert(l.from);
+                    }
+                    LinkKind::Answers if self.get(l.from).is_some_and(is_active_decision) => {
+                        answered.insert(l.to);
+                    }
+                    _ => {}
+                }
+            }
+            for (i, o) in self.objects.iter_mut().enumerate() {
+                let id = ObjectId(i as u32);
+                let next = match (o.kind, o.state) {
+                    (ObjectKind::Wording, "Captured") if linked.contains(&id) => "Linked",
+                    (ObjectKind::Question, "Open") if answered.contains(&id) => "Answered",
+                    (ObjectKind::Question, "Answered") if !answered.contains(&id) => "Open",
+                    _ => o.state,
+                };
+                if next != o.state {
+                    if machine(o.kind).is_in_use(next) {
+                        o.human_gate = true;
+                    }
+                    o.state = next;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
+    /// Requirements R8 and R19 mirrored (spec 8b points 3 and 12, R21):
+    /// Decision #6, Question #3 and Question #7 need an eligible partner
+    /// (see `partner`). Returns the partner named, if the step names one.
+    fn guard_partner(
+        &self,
+        id: ObjectId,
+        kind: ObjectKind,
+        n: u8,
+    ) -> Result<Option<ObjectId>, String> {
+        let want = match (kind, n) {
+            (ObjectKind::Decision, 6) => ObjectKind::Decision,
+            (ObjectKind::Question, 3) => ObjectKind::Question,
+            (ObjectKind::Question, 7) => ObjectKind::Wording,
+            _ => return Ok(None),
+        };
+        match self.partner(id, want) {
+            Some(p) => Ok(Some(p)),
+            None => Err(format!("R8/R19: {kind:?} #{n} needs an eligible {want:?}")),
+        }
+    }
+
+    /// Whether following the merges from `start`, merge after merge,
+    /// reaches `goal` (R19).
+    fn merges_lead_to(&self, start: ObjectId, goal: ObjectId) -> bool {
+        let mut x = start;
+        for _ in 0..=self.objects.len() {
+            if x == goal {
+                return true;
+            }
+            match self.merges.get(&x) {
+                Some(&next) => x = next,
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// The partner the core is told about (spec 8b point 3, R21, R22h): the
+    /// most recently created *eligible* object of `kind` other than `id`. A
+    /// decision must be Active or Needs review; a question must be Open,
+    /// Answered or Merged and must not lead back to `id` through merges; a
+    /// wording must not be forgotten.
+    pub fn partner(&self, id: ObjectId, kind: ObjectKind) -> Option<ObjectId> {
+        self.objects
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(i, o)| (ObjectId(i as u32), o))
+            .find(|&(i, o)| {
+                i != id
+                    && o.kind == kind
+                    && match kind {
+                        ObjectKind::Decision => matches!(o.state, "Active" | "NeedsReview"),
+                        ObjectKind::Question => {
+                            matches!(o.state, "Open" | "Answered" | "Merged")
+                                && !self.merges_lead_to(i, id)
+                        }
+                        ObjectKind::Wording => o.state != "Forgotten",
+                        _ => true,
+                    }
+            })
+            .map(|(i, _)| i)
     }
 
     fn enter(o: &mut Object, to: &'static str, actor: Actor, clock: u64) {
@@ -419,12 +614,10 @@ impl ModelState {
 
     // ------------------------------------------------------------ helpers
 
-    /// Union of `Flag(x)` over every changed object (formal-model §6).
+    /// Union of `Flag(x)` over every changed object (formal-model §6), each
+    /// recorded at the change (spec 8b point 1). A flag stays (point 11).
     pub fn flagged(&self) -> BTreeSet<ObjectId> {
-        self.changed
-            .iter()
-            .flat_map(|&x| flag_bfs(self, x))
-            .collect()
+        self.flags.clone()
     }
 
     /// Plaintext marker of an object (what the core must shred when forgotten).
@@ -494,9 +687,14 @@ impl ModelState {
 
     /// Turn one raw draw into an event legal in this state.
     /// Returns a candidate (may be illegal) and a creation that is always legal.
-    fn pick(&self, (op, a, b, c): (u32, u32, u32, u32)) -> (Option<Event>, Event) {
+    /// With `c3`, only C3 object kinds and no C4 step (spec 8b point 4).
+    fn pick(&self, (op, a, b, c): (u32, u32, u32, u32), c3: bool) -> (Option<Event>, Event) {
         let fallback = || {
-            let kind = ObjectKind::ALL[a as usize % ObjectKind::ALL.len()];
+            let kind = if c3 {
+                C3_CREATABLE[a as usize % C3_CREATABLE.len()]
+            } else {
+                ObjectKind::ALL[a as usize % ObjectKind::ALL.len()]
+            };
             let kind = if kind == ObjectKind::Link {
                 ObjectKind::Decision
             } else {
@@ -524,6 +722,18 @@ impl ModelState {
                     .iter()
                     .filter(|t| t.from == o.state)
                     .map(|t| t.n)
+                    .filter(|n| !DERIVED_C3.contains(&(o.kind, *n)))
+                    .filter(|n| !(c3 && C4_STEPS.contains(&(o.kind, *n))))
+                    // Weight: the forget rows of decision 046 (Decision #8
+                    // from Proposed or Rejected) are drawn one time in
+                    // RARE_FORGET, so they do not drain the decisions that
+                    // the deeper states (answers, flags) are built on.
+                    .filter(|n| {
+                        !(o.kind == ObjectKind::Decision
+                            && *n == 8
+                            && matches!(o.state, "Proposed" | "Rejected")
+                            && c % RARE_FORGET != 0)
+                    })
                     .collect();
                 (!ns.is_empty()).then(|| Event::Step {
                     id,
@@ -569,12 +779,12 @@ impl ModelState {
 }
 
 /// Build a legal sequence from raw draws.
-fn build(raw: Vec<(u32, u32, u32, u32)>) -> Vec<Event> {
+fn build(raw: Vec<(u32, u32, u32, u32)>, c3: bool) -> Vec<Event> {
     let mut s = ModelState::default();
     let mut out = Vec::with_capacity(raw.len());
     for r in raw {
         // `apply` changes nothing on error, so no clone is needed to test a candidate.
-        let (candidate, fallback) = s.pick(r);
+        let (candidate, fallback) = s.pick(r, c3);
         for e in candidate.into_iter().chain([fallback]) {
             if s.apply(&e).is_ok() {
                 out.push(e);
@@ -587,7 +797,15 @@ fn build(raw: Vec<(u32, u32, u32, u32)>) -> Vec<Event> {
 
 /// Random but valid event sequences of length `0..=max_len` (R4, R5).
 pub fn events(max_len: usize) -> impl Strategy<Value = Vec<Event>> {
-    proptest::collection::vec(any::<(u32, u32, u32, u32)>(), 0..=max_len).prop_map(build)
+    proptest::collection::vec(any::<(u32, u32, u32, u32)>(), 0..=max_len)
+        .prop_map(|raw| build(raw, false))
+}
+
+/// The C3 switch (R14, spec 8b point 4): as `events`, without the C4 steps
+/// and without principles, compiled files and review flags.
+pub fn events_c3(max_len: usize) -> impl Strategy<Value = Vec<Event>> {
+    proptest::collection::vec(any::<(u32, u32, u32, u32)>(), 0..=max_len)
+        .prop_map(|raw| build(raw, true))
 }
 
 /// Flag(x) by brute-force fixed point over confirmed `assumes` links

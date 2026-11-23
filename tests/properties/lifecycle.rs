@@ -73,6 +73,9 @@ fn expected(kind: ObjectKind) -> Expected {
                 (8, "Active", "Deleted", YouDelete),
                 (8, "NeedsReview", "Deleted", YouDelete),
                 (8, "Superseded", "Deleted", YouDelete),
+                // Decision 046 / specs/C3 R18m: forget reaches every state.
+                (8, "Proposed", "Deleted", YouDelete),
+                (8, "Rejected", "Deleted", YouDelete),
             ],
         },
         ObjectKind::Question => Expected {
