@@ -8,6 +8,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::bound::{self, Budget};
+
 /// The five object kinds of C3.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ObjectKind {
@@ -567,13 +569,19 @@ impl Fold {
             .collect()
     }
 
-    /// Whether a path of live `t` links leads from `start` to `goal`.
-    fn reaches(&self, t: LinkType, start: &str, goal: &str) -> bool {
+    /// Whether a path of live `t` links leads from `start` to `goal`. At most
+    /// n + 1 steps (specs/C4d R2); a fault that would loop is an error.
+    fn reaches(&self, t: LinkType, start: &str, goal: &str) -> Result<bool, String> {
+        let mut budget = Budget::new(
+            "Fold::reaches did not end",
+            bound::search_steps(self.objs.len()),
+        );
         let mut seen: BTreeSet<&str> = BTreeSet::from([start]);
         let mut todo = vec![start];
         while let Some(x) = todo.pop() {
+            budget.spend()?;
             if x == goal {
-                return true;
+                return Ok(true);
             }
             for (o, (lt, from, to)) in self.links() {
                 if *lt == t && link_live(o) && from == x && seen.insert(to.as_str()) {
@@ -581,7 +589,7 @@ impl Fold {
                 }
             }
         }
-        false
+        Ok(false)
     }
 
     /// Check `e` against the folded state (requirements R3–R8). Changes nothing.
@@ -754,12 +762,12 @@ impl Fold {
                 if live.any(|(_, _, x)| x == to) {
                     return Err(format!("supersedes: {to} already has a successor"));
                 }
-                if self.reaches(t, to, from) {
+                if self.reaches(t, to, from)? {
                     return Err("supersedes would close a cycle".into());
                 }
             }
             LinkType::PartOf => {
-                if self.reaches(t, to, from) {
+                if self.reaches(t, to, from)? {
                     return Err("I2: part_of would close a cycle".into());
                 }
             }
@@ -835,16 +843,21 @@ impl Fold {
         if let Some(x) = changed {
             self.propagate(x, seq);
         }
-        self.derive(&had);
-        Ok(())
+        self.derive(&had)
     }
 
     /// The derived steps of requirements §5 and specs/C4 R6, R9, until
     /// nothing changes. They never set a confirmation time (spec 8b point 6)
     /// and are never a change. `had`: the facts an active decision rested on
-    /// before the event.
-    fn derive(&mut self, had: &BTreeSet<String>) {
+    /// before the event. At most 2n + 1 passes (specs/C4d R1); a fault that
+    /// would loop is an error.
+    fn derive(&mut self, had: &BTreeSet<String>) -> Result<(), String> {
+        let mut budget = Budget::new(
+            "Fold::derive did not settle",
+            bound::derive_passes(self.objs.len()),
+        );
         loop {
+            budget.spend()?;
             let mut changed = false;
             // Link #4 and #5.
             for i in 0..self.objs.len() {
@@ -912,7 +925,7 @@ impl Fold {
                 }
             }
             if !changed {
-                break;
+                return Ok(());
             }
         }
     }

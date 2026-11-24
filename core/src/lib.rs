@@ -1,6 +1,7 @@
 //! Phrone core: event store and hash chain (C1); replay and propagation follow in WP1.
 #![forbid(unsafe_code)]
 
+pub mod bound;
 pub mod fingerprint;
 pub mod jcs;
 pub mod keys;
