@@ -206,15 +206,9 @@ See `docs/decisions/` for one file per decision. Summary:
 - Tests first by a separate test author. Three review passes, findings fixed test-first.
 - Mutation run 1 took 224 min, against my estimate of 1–1.5 h: 117 missed, 33 timeouts. 40 gap tests later (no implementation bug found), runs 2–4 left every mutant caught or explained (`specs/D1/mutation.md`).
 - Owner-run tests pass on the final code. R22 p50 19.0 ms, p99 22.0 ms, up from 10/12 ms because of two registry saves per turn (low L-C).
-- Squash commit on `wp/D1-squash`, no protected path, guard clean without the owner trailer. Full CI running at checkpoint.
+- **D1 merged (a78e0cc)**, no protected path, so no owner trailer. CI on the squash: all 7 gates PASS. Guard and harness re-run on main after the rebase over the checkpoint: PASS.
+- Follow-ups added: D1c (one registry save per turn, for R22), D1b (canonicalize once; release check asserts phroned `testing` absent), D1w (Windows).
 - Lesson recorded: survivors and timeouts dominate mutation time. Run-1 "timeouts" included 21 mutants that were never caught.
 
-**Next action:** if CI on the D1 squash is green, rebase `wp/D1-squash` onto main (this checkpoint commit only touches PLAN.md, backlog and board), `--ff-only` main, remove the D1 worktree and branches, then record D1 done (backlog, board, health). Follow-ups to add:
-- L-C: one registry save per turn, for R22;
-- L-B: canonicalize caching;
-- release check also asserts phroned `testing` is absent;
-- D1w (Windows);
-- propose taking the 15 s writer concurrency test out of the mutation suite (CI keeps it).
-
-Then the next ready item: C4d (loop bound, faster mutation runs), T6c, C2c, C4b, C4c. Run nothing heavy beside a mutation run, subagents included (050).
+**Next action:** for the owner, the proposal to take the 15 s writer concurrency test out of the mutation suite (CI keeps it; decision 050 policy). Then the next ready item: D1c or C4d (loop bound, faster mutation runs), T6c, C2c, C4b, C4c. Run nothing heavy beside a mutation run, subagents included (050).
 **Blockers:** see `needs_you` in `backlog/backlog.yaml`: Y18 (before L1 and X1), Y19 (T9 inputs and readings, not blocking), Y8 (remaining Q3, Q6, Q10: before E1 and M1), Y2 (register names). The advisory copy for the deny gate is from 2026-11-11; refresh with `cargo deny fetch` before 2026-12-11. Also the owner-run keystore test from C2b: `cargo test -p phrone-core --features testing -- --ignored os_keystore`.

@@ -1,10 +1,4 @@
-now:
-  id: D1
-  title: 'phroned: single writer, socket API subset, project registry, global.db'
-  step: merge (CI on the squash commit)
-  round: 1
-  since: 2026-11-24 11:55
-  tests: 'all pass; 6 owner-run pass on the final code (2026-11-24)'
+now: null
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -40,14 +34,6 @@ items:
   - C2b
   status: ready
   note: 'Owner answered Y21 on 2026-11-22 (all recommendations A): (1) public-key sealing: the 24 words give an x25519 key pair, the machine keeps only the public half, so it writes backup files but cannot open any; new dependency x25519-dalek (BSD-3-Clause) approved; the file format is permanent; (2) a new key or a forget always succeeds on the machine when the backup folder is away; the backup is marked stale, the status is shown, and the file is rewritten when the folder is back; (3) C2c sets and checks the Time Machine exclusion on keys.db on macOS, says plainly that Windows and Linux cannot promise it, and the owner runs one check on the Mac. Also: the BIP-39 English list is a data file in the repo with source and checksum noted (not a crate); the backup carries the fingerprint secret. Note: fetching the new crate needs crates.io from the sandbox; if refused, that goes back to the owner.'
-- id: D1
-  wp: WP2
-  title: 'phroned: single writer, socket API subset, project registry, global.db'
-  spec: decisions 034, 036; spec/api-v0.md
-  depends:
-  - C3
-  note: 'Includes turn-log encryption under a key derived from the master key (decision 039 §2; moved here from C2 by the owner 2026-11-10). Only the daemon computes keyed fingerprints (decision 039 §5); adapters and hooks never hold the secret (C2d review). Build release binaries with -p alone so the testing feature (enabled by the harness) is not unified in (C2b review F5). Decision 051 (Y8 answers) adds: no owner-only operations on the socket, no TCP, human_observed cap, sequence numbers and duplicate turn ids refused, self-resolution recorded as self-asserted, peer-credential identity, store id/head check. Spec on wp/D1 (58fb8d9; decision 052, owner answers to Y25).'
-  status: in_progress
 - id: D2
   wp: WP2
   title: phrone turn shim + spool + replay; S12, S13
@@ -124,6 +110,27 @@ items:
   depends:
   - X1
   - P1
+  status: ready
+- id: D1c
+  wp: WP2
+  title: 'One projects.toml save per turn (R22 p99 rose from 12 to 22 ms; review low L-C)'
+  spec: specs/D1/design.md §12; specs/D1/requirements.md R22
+  depends: []
+  note: 'Each turn saves the registry twice (pending write before the append, head after). Keep the crash guarantee of review L2 with one fsync-ed save. Tier 1.'
+  status: ready
+- id: D1b
+  wp: WP2
+  title: 'D1 lows: canonicalize once per check (L-B); release check also asserts the phroned testing feature is absent'
+  spec: specs/D1/design.md §12
+  depends: []
+  note: 'From the final D1 review. Small. Tier 1 for L-B (registry), tier 2 for the release script.'
+  status: ready
+- id: D1w
+  wp: WP2
+  title: 'phroned on Windows (peer identity, named pipe or AF_UNIX)'
+  spec: decision 052 Q9
+  depends: []
+  note: 'D1 covers macOS and Linux only.'
   status: ready
 - id: C4d
   wp: WP1
@@ -231,6 +238,10 @@ done:
   title: 'Propagator: needs-review flags (BFS over assumes⁺); I7; S6, S7'
   commit: c379c2d
   when: 2026-11-23 18:40
+- id: D1
+  title: 'phroned: single writer, socket API subset, project registry, global.db'
+  commit: a78e0cc
+  when: 2026-11-24 13:29
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -355,9 +366,10 @@ log:
 - '2026-11-24 01:45 D1 mutation run 1 (594 mutants, 224 min): 383 caught, 61 unviable, 117 missed, 33 timeouts. Triage in specs/D1/mutation.md. Estimate was 1-1.5 h; missed mutants each ran the full suite (~190 s under -j 3).'
 - '2026-11-24 06:52 D1 mutation runs 2-4 after 40 gap tests by the test author (0ae2e36, 6a2ff37, 2e38d71; no implementation bug found): 44, 4 and 3 min; every mutant caught or explained.'
 - '2026-11-24 11:55 D1 owner-run tests pass on the final code (R1, R2, L6, R21 S13 and kill-chaos, R22 p50 19.0 ms p99 22.0 ms, up from 10/12 ms: two projects.toml saves per turn, review low L-C). Squash commit made on wp/D1-squash; no protected path, guard passes without the owner trailer; full CI running.'
+- '2026-11-24 13:29 D1 merged (a78e0cc, squash of wp/D1; rebased over the checkpoint commit, PLAN and backlog only). CI on the squash f9a6380: all 7 gates PASS (35 min); guard and harness re-run on main PASS. Follow-ups D1b, D1c, D1w added. Proposal for the owner: take the 15 s writer concurrency test out of the mutation suite (CI keeps it).'
 health:
-  tests: 'main after C4: CI log 1089 passed, 20 ignored (summed over every test run in scripts/ci.sh)'
+  tests: 'D1 squash f9a6380: all CI gates PASS; phroned + core + sys suite 555 pass (mutation baseline), 6 owner-run pass'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-11-23 18:38
+  last_run: 2026-11-24 13:29
