@@ -1,4 +1,4 @@
-now: {id: C4d, title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)', step: spec, round: 1, since: '2026-11-24 15:23', tests: '-'}
+now: {id: C4d, title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)', step: mutation, round: 1, since: '2026-11-24 15:23', tests: '8/8 new, core 453 pass'}
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
