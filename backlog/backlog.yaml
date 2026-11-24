@@ -367,6 +367,7 @@ log:
 - '2026-11-24 06:52 D1 mutation runs 2-4 after 40 gap tests by the test author (0ae2e36, 6a2ff37, 2e38d71; no implementation bug found): 44, 4 and 3 min; every mutant caught or explained.'
 - '2026-11-24 11:55 D1 owner-run tests pass on the final code (R1, R2, L6, R21 S13 and kill-chaos, R22 p50 19.0 ms p99 22.0 ms, up from 10/12 ms: two projects.toml saves per turn, review low L-C). Squash commit made on wp/D1-squash; no protected path, guard passes without the owner trailer; full CI running.'
 - '2026-11-24 13:29 D1 merged (a78e0cc, squash of wp/D1; rebased over the checkpoint commit, PLAN and backlog only). CI on the squash f9a6380: all 7 gates PASS (35 min); guard and harness re-run on main PASS. Follow-ups D1b, D1c, D1w added. Proposal for the owner: take the 15 s writer concurrency test out of the mutation suite (CI keeps it).'
+- '2026-11-24 15:22 Owner agreed: build folders target-D1, target-C4 deleted (7.1 GB). Writer concurrency test checked and skipped in .cargo/mutants.toml: all 60 writer.rs mutants without it, 9 min, 41 caught, 15 unviable, 4 missed, all 4 already explained (E); CI still runs it (specs/D1/mutation.md). Next: C4d.'
 health:
   tests: 'D1 squash f9a6380: all CI gates PASS; phroned + core + sys suite 555 pass (mutation baseline), 6 owner-run pass'
   coverage: 56/57 covered, 1 pending

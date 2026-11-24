@@ -7,4 +7,7 @@ minimum_test_timeout = 20.0
 # Each entry needs its reason in the owning item's design.
 #   r3_deep_chain_and_wide_fan_in: C4, 2,000-deep chain, 30 s of a 53 s suite
 #     (specs/C4/design.md, "Mutation runs").
-additional_cargo_test_args = ["--", "--skip", "r3_deep_chain_and_wide_fan_in"]
+#   concurrent_writes_one_order_chain_verifies: D1, 16 x 50 turns, about 15 s;
+#     catches no writer.rs mutant the other tests miss
+#     (specs/D1/mutation.md, "Writer test out of the mutation suite").
+additional_cargo_test_args = ["--", "--skip", "r3_deep_chain_and_wide_fan_in", "--skip", "concurrent_writes_one_order_chain_verifies"]

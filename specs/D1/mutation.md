@@ -114,3 +114,9 @@ Every mutant is caught or explained above (E, O, or a real infinite loop). No su
 ## Cost note
 
 Missed mutants were the largest cost: each runs the whole three-package suite (about 190 s under `-j 3`), so 117 of them took about two of the four hours, and the 33 timeouts about 45 minutes. Closing the gaps also shortens the next run.
+
+## Writer test out of the mutation suite (2026-11-24, after merge, owner's go-ahead)
+
+`concurrent_writes_one_order_chain_verifies` (`daemon/tests/writer.rs`, 16 connections × 50 turns, about 15 s) was the largest fixed cost in every daemon mutation run. Check before skipping it: all 60 `writer.rs` mutants, with the test skipped (temporary copy of `.cargo/mutants.toml` plus `--skip concurrent_writes_one_order_chain_verifies`, `-j 3`, nothing else running). Baseline checked: phroned only, 107 passed, 4 ignored (owner-run), the writer binary 1 filtered out; 12 s build + 38 s test, auto timeout 116 s.
+
+Result in 9 min: 41 caught, 15 unviable, 4 missed. The 4 missed are `writer.rs` 118 and 574 (log lines to stderr) and 219 `>`→`>=` and `!=`→`==`, all explained as E above. So the test catches no mutant the other tests miss. It is now skipped in `.cargo/mutants.toml`; CI still runs it.
