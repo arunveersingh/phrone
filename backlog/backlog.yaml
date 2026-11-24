@@ -1,4 +1,4 @@
-now: null
+now: {id: D2, title: 'phrone turn shim + spool + replay; S12, S13', step: spec, round: 1, since: '2026-11-24 17:37', tests: '-'}
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -40,7 +40,7 @@ items:
   spec: decisions 033, 034
   depends:
   - D1
-  status: ready
+  status: in_progress
   note: 'Owner (2026-11-09, decision 042): claude-mem spool reuse is allowed in principle (Apache-2.0; design and/or code with attribution and NOTICE). Before using it, stop at the spec step and re-evaluate it together with the owner (what is reused, licence, fit with decision 040 and threat T14). No reuse from RoBrain.'
 - id: D3
   wp: WP2
