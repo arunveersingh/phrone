@@ -1,4 +1,4 @@
-now: null
+now: {id: C4d, title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)', step: spec, round: 1, since: '2026-11-24 15:23', tests: '-'}
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -138,7 +138,7 @@ items:
   spec: decision 050 (Consequences); specs/C4/design.md, Results
   depends: []
   note: 'C4 full mutation run: 12 mutants loop forever and each costs a full timeout. A bound (for example passes <= objects x states) that returns an error makes them fail in milliseconds and guards a real infinite loop.'
-  status: ready
+  status: in_progress
 - id: C4b
   wp: WP1
   title: 'Flag paths stored as parent links, rebuilt on read (n^2/2 ids on a chain of depth n)'
