@@ -1,4 +1,4 @@
-now: {id: C4d, title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)', step: mutation, round: 1, since: '2026-11-24 15:23', tests: '8/8 new, core 453 pass'}
+now: null
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -132,13 +132,6 @@ items:
   depends: []
   note: 'D1 covers macOS and Linux only.'
   status: ready
-- id: C4d
-  wp: WP1
-  title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)'
-  spec: decision 050 (Consequences); specs/C4/design.md, Results
-  depends: []
-  note: 'C4 full mutation run: 12 mutants loop forever and each costs a full timeout. A bound (for example passes <= objects x states) that returns an error makes them fail in milliseconds and guards a real infinite loop.'
-  status: in_progress
 - id: C4b
   wp: WP1
   title: 'Flag paths stored as parent links, rebuilt on read (n^2/2 ids on a chain of depth n)'
@@ -242,6 +235,10 @@ done:
   title: 'phroned: single writer, socket API subset, project registry, global.db'
   commit: a78e0cc
   when: 2026-11-24 13:29
+- id: C4d
+  title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)'
+  commit: babe333
+  when: 2026-11-24 16:53
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -368,9 +365,10 @@ log:
 - '2026-11-24 11:55 D1 owner-run tests pass on the final code (R1, R2, L6, R21 S13 and kill-chaos, R22 p50 19.0 ms p99 22.0 ms, up from 10/12 ms: two projects.toml saves per turn, review low L-C). Squash commit made on wp/D1-squash; no protected path, guard passes without the owner trailer; full CI running.'
 - '2026-11-24 13:29 D1 merged (a78e0cc, squash of wp/D1; rebased over the checkpoint commit, PLAN and backlog only). CI on the squash f9a6380: all 7 gates PASS (35 min); guard and harness re-run on main PASS. Follow-ups D1b, D1c, D1w added. Proposal for the owner: take the 15 s writer concurrency test out of the mutation suite (CI keeps it).'
 - '2026-11-24 15:22 Owner agreed: build folders target-D1, target-C4 deleted (7.1 GB). Writer concurrency test checked and skipped in .cargo/mutants.toml: all 60 writer.rs mutants without it, 9 min, 41 caught, 15 unviable, 4 missed, all 4 already explained (E); CI still runs it (specs/D1/mutation.md). Next: C4d.'
+- '2026-11-24 16:53 C4d merged (babe333). Derive capped at 2n+1 passes, cycle search at n+1 steps (proofs in specs/C4d/design.md). Tests first by the test author (8). Full mutation run objects.rs + bound.rs: 285 mutants, 40 min + 4 min re-run alone: all 12 former loop mutants caught, 9 missed all explained equivalents (C3, C4), no timeout left. Review: no high or medium, 3 lows (doc). CI on wp/C4d: all 7 gates PASS (37 min).'
 health:
-  tests: 'D1 squash f9a6380: all CI gates PASS; phroned + core + sys suite 555 pass (mutation baseline), 6 owner-run pass'
+  tests: 'C4d wp/C4d: all CI gates PASS; core suite 453 pass, 1 ignored; D1: phroned + core + sys 555 pass (mutation baseline), 6 owner-run pass'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-11-24 13:29
+  last_run: 2026-11-24 16:53
