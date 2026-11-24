@@ -20,7 +20,7 @@ Status: **sketch for review**. This is the one public surface used by embedders,
 | Socket | Unix domain socket `$PHRONE_HOME/run/phrone.sock` (named pipe on Windows); loopback TCP opt-in for embedders in containers | No network exposure by default |
 | Versioning | Path prefix `/v0/`; `Phrone-Api-Version` response header; additive changes within a major only | Embedders need stability promises |
 | Streaming | Server-Sent Events at `/v0/events/stream` | Simple; works in webviews; no WebSocket dependency |
-| Errors | `application/problem+json` (RFC 9457) with stable `type` URIs | Machine-readable, standard |
+| Errors | `application/problem+json` (RFC 9457) with stable `type` URIs: relative references `/problems/<name>` (for example `/problems/owner-only`) | Machine-readable, standard |
 | Idempotency | `Idempotency-Key` header on every write; key + body hash stored 24h | Hooks retry; duplicates would corrupt evidence counts |
 | Pagination | Cursor (`after=<event_id>`); UUIDv7 ids sort by time | Append-only store, stable ordering |
 
@@ -176,6 +176,17 @@ Engine-proposed principles stay `proposed` and are never used by `decide` (or `p
 | `health()` | `GET /v0/health` | Daemon status, adapters last seen, counts, last re-derivation, latest calibration |
 | `tokens.*` | `/v0/tokens` | owner_ui only; issue, list, revoke |
 | `jobs.get(id)` | `GET /v0/jobs/{id}` | Async engine work (evaluate, rederive, export) |
+
+### 4.10 Turns (decision 052 Q6; specs/D1)
+| Op | HTTP | → events |
+|---|---|---|
+| `turns.append(turn)` | `POST /v0/turns` | `turn.captured` in `turns.db` (not a project db); the shim's target (decisions 033 §1, 034 §2) |
+
+Body, all strings: `{ "turn_id", "host", "session_id", "project", "role": "owner" \| "agent", "text" }`, optional `occurred_at` (RFC 3339). Any other field is refused; a field the core owns (`provenance`, `standing`, `actor`, `observer`, `caller`) is refused with `core-owned-field` (the daemon sets standing and caller from the connection, never the client). `host` may not contain `:` (the session's content key is `turn:<host>:<session_id>`). The text is stored only encrypted under that key.
+
+Every write carries `Phrone-Seq`: 1 for the first write on a connection, then the previous value plus 1; anything else is `409 bad-sequence` and nothing is written. A `turn_id` already stored is `409 duplicate-turn`, naming the stored `event_id` (this replaces `Idempotency-Key` for turns). Returns `201 { event_id, standing, head }` with `standing` one of `human_observed` (a verified caller's owner turn under the session cap), `unverified`, `over_cap` or `agent`. Errors are problem+json with `type` `/problems/<name>` (`/problems/bad-sequence`, `/problems/duplicate-turn`, `/problems/core-owned-field`, ...).
+
+A shim that lost a response (it cannot tell whether the turn was stored) retries on a **new** connection: on the same connection the retry carries the same `Phrone-Seq` and gets `bad-sequence` (or, with the next number, would not be a retry); on a new connection (`Phrone-Seq: 1`) a stored turn gets `duplicate-turn` naming the stored `event_id`, and an unstored one is stored.
 
 ## 5. Minimum viable embedder (answers schema §9 question 2)
 

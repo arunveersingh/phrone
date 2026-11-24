@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "harness"]
+members = ["core", "daemon", "harness", "sys"]
 
 [workspace.package]
 version = "0.0.0"

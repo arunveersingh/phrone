@@ -6,7 +6,9 @@ pub mod jcs;
 pub mod keys;
 pub mod ledger;
 pub mod objects;
+pub mod registry;
 pub mod store;
+pub mod turnlog;
 
 /// Lowercase hex.
 pub(crate) fn hex(b: &[u8]) -> String {

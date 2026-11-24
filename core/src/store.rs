@@ -165,7 +165,48 @@ impl Store {
         clock: Box<dyn Clock>,
         ids: Box<dyn IdSource>,
     ) -> Result<Store, StoreError> {
-        let mut conn = Connection::open(path)?;
+        Store::open_inner(path, clock, ids, false)
+    }
+
+    /// `existing_only`: open only a file that already holds a Phrone store
+    /// (`meta.schema_version` present); never create the file or the schema,
+    /// and refuse anything else before writing a byte (specs/D1 review M2:
+    /// a registered path may name a foreign or empty file).
+    fn open_inner(
+        path: &Path,
+        clock: Box<dyn Clock>,
+        ids: Box<dyn IdSource>,
+        existing_only: bool,
+    ) -> Result<Store, StoreError> {
+        let mut conn = if existing_only {
+            use rusqlite::OpenFlags;
+            // Re-review M2: look at the header before SQLite opens the file.
+            // A Phrone store is an SQLite file in rollback-journal mode
+            // (header bytes 18 and 19 are 1); anything else, a WAL database
+            // included (SQLite would create `-wal` and `-shm` next to it just
+            // to read it), is refused untouched.
+            let mut head = [0u8; 100];
+            let read = std::fs::File::open(path).and_then(|mut f| {
+                use std::io::Read as _;
+                f.read_exact(&mut head)
+            });
+            let rollback = read.is_ok()
+                && head.starts_with(b"SQLite format 3\0")
+                && head[18] == 1
+                && head[19] == 1;
+            if !rollback {
+                return Err(StoreError::Schema(
+                    "not a Phrone store (not an SQLite file in rollback-journal mode); left unchanged"
+                        .into(),
+                ));
+            }
+            Connection::open_with_flags(
+                path,
+                OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )?
+        } else {
+            Connection::open(path)?
+        };
         // Review F3: read the version before writing anything, so a file
         // from an unknown version is refused untouched.
         let has_meta: bool = conn.query_row(
@@ -190,6 +231,11 @@ impl Store {
                 "unknown schema_version {v:?} (this build knows {SCHEMA_VERSION})"
             )));
         }
+        if existing_only && found.is_none() {
+            return Err(StoreError::Schema(
+                "not a Phrone store (no meta.schema_version); left unchanged".into(),
+            ));
+        }
         // Schema (re-creating dropped triggers) and version in one transaction.
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(SCHEMA_SQL)?;
@@ -199,6 +245,12 @@ impl Store {
                 params![SCHEMA_VERSION.to_string()],
             )?;
         }
+        // specs/D1 R18: the id is created once, with the schema, or at the
+        // first open of a file written before D1. Never replaced.
+        tx.execute(
+            "INSERT OR IGNORE INTO meta (key, value) VALUES ('store_id', ?1)",
+            params![format!("st_{}", uuid::Uuid::now_v7())],
+        )?;
         tx.commit()?;
         Ok(Store {
             conn,
@@ -223,7 +275,23 @@ impl Store {
         ids: Box<dyn IdSource>,
         keys: KeyRing,
     ) -> Result<Store, StoreError> {
-        let mut store = Store::open_with(path, clock, ids)?;
+        Store::open_with(path, clock, ids)?.attach_keys(keys)
+    }
+
+    /// As `open_with_keys`, but only for a file that already holds a Phrone
+    /// store: never creates the file or the schema, and refuses a foreign
+    /// or empty file without writing to it (specs/D1 review M2).
+    pub fn open_existing_with_keys(
+        path: &Path,
+        clock: Box<dyn Clock>,
+        ids: Box<dyn IdSource>,
+        keys: KeyRing,
+    ) -> Result<Store, StoreError> {
+        Store::open_inner(path, clock, ids, true)?.attach_keys(keys)
+    }
+
+    fn attach_keys(self, keys: KeyRing) -> Result<Store, StoreError> {
+        let mut store = self;
         let mut keys = keys;
         for (_, bytes) in store.stored()? {
             let v: Value = serde_json::from_slice(&bytes)
@@ -539,6 +607,45 @@ impl Store {
             count: expected - 1,
             last_hash: prev,
         })
+    }
+
+    /// The store's id, `st_` + UUIDv7, kept in `meta.store_id`: created once
+    /// with the schema (or at the first open of an older file) and the same
+    /// after every reopen (specs/D1 R18).
+    pub fn store_id(&self) -> Result<String, StoreError> {
+        self.conn
+            .query_row("SELECT value FROM meta WHERE key = 'store_id'", [], |r| {
+                r.get(0)
+            })
+            .optional()?
+            .ok_or_else(|| StoreError::Schema("meta has no store_id".into()))
+    }
+
+    /// SHA-256 of the stored bytes of event `seq`; `None` when there is no
+    /// event at `seq` (specs/D1 R17). Computed from the bytes, not the
+    /// cached hash column.
+    pub fn hash_at(&self, seq: u64) -> Result<Option<[u8; 32]>, StoreError> {
+        let Ok(seq_i) = i64::try_from(seq) else {
+            return Ok(None);
+        };
+        let bytes: Option<Vec<u8>> = self
+            .conn
+            .query_row(
+                "SELECT bytes FROM events WHERE seq = ?1",
+                params![seq_i],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(bytes.map(|b| sha256(&b)))
+    }
+
+    /// The highest stored seq, 0 for an empty store (specs/D1 R17: how far
+    /// a store is ahead of its registry entry). Not a chain check.
+    pub fn last_seq(&self) -> Result<u64, StoreError> {
+        let s: Option<i64> = self
+            .conn
+            .query_row("SELECT MAX(seq) FROM events", [], |r| r.get(0))?;
+        s.map_or(Ok(0), seq_u64)
     }
 
     /// `(seq, stored bytes)` in order.

@@ -1,0 +1,49 @@
+[package]
+name = "phroned"
+description = "Phrone daemon: single writer, socket API subset, project registry (specs/D1)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "phroned"
+path = "src/main.rs"
+
+# No `testing` feature here: `cargo build --release -p phroned` must not
+# reach `keys::testing` (R20).
+[dependencies]
+phrone-core = { path = "../core" }
+# Workspace crate, the only one allowed `unsafe` (decision 052).
+phrone-sys = { path = "../sys" }
+# Decision 052 Q1: peer uid and pid (macOS LOCAL_PEERCRED / LOCAL_PEERPID,
+# Linux SO_PEERCRED). MIT. Already in the lock at 0.29.0.
+nix = { version = "0.29", default-features = false, features = ["socket", "user"] }
+# Already direct dependencies of phrone-core (MIT OR Apache-2.0):
+# `serde_json::Value` is in phrone-core's public API (turn caller, bodies),
+# and the caller's binary is hashed with SHA-256 (R9).
+serde_json = "1"
+sha2 = "0.11"
+
+[features]
+# Test seams only (re-review L2 wiring: `Writer::stop_after_next_append`).
+# Enabled by phroned's own dev-dependency below, never by
+# `cargo build --release -p phroned` (R20).
+testing = []
+
+# Already in the workspace lock (no new third-party crate).
+[dev-dependencies]
+phroned = { path = ".", features = ["testing"] }
+phrone-core = { path = "../core", features = ["testing"] }
+serde_json = "1"
+sha2 = "0.11"
+rusqlite = { version = "0.41", features = ["bundled"] }
+tempfile = "3"
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }

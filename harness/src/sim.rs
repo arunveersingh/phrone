@@ -451,6 +451,310 @@ pub fn check_conflicts(log: &RunLog, target: &dyn SimTarget) -> Result<(), Strin
     Ok(())
 }
 
+/// The real `phroned` behind the simulator (specs/D1 R21).
+///
+/// `in_process` runs the daemon in this process with `Daemon::start` (it
+/// binds its socket, Q11) and a fixed test master key. `binary` starts the
+/// `phroned` built by `cargo build -p phroned` from the target directory,
+/// kills it with SIGKILL on `KillDaemon` and starts it again on
+/// `StartDaemon`, and fails loudly when the binary is missing. The binary
+/// reads its master key from the OS keystore (D1 has no other master), so
+/// this target uses a throwaway keystore account, `sim-<home name>` under
+/// service `phrone`, and deletes it on drop: an owner-run test that touches
+/// the real OS keystore.
+///
+/// Each turn is one connection, as a hook makes: connect, `POST /v0/turns`
+/// with `Phrone-Seq: 1`, read the response. The simulator's `seq` and
+/// `at_ms` ride in the `turn_id` (`sim-<n>-<seq>-<at_ms>`) so `stored` can
+/// rebuild the `Turn`; host, session, project and the decrypted text come
+/// from `turns.db`.
+pub struct PhronedTarget {
+    home: std::path::PathBuf,
+    sock: std::path::PathBuf,
+    mode: PhronedMode,
+    sent: u64,
+}
+
+enum PhronedMode {
+    InProcess(Option<phroned::Running>),
+    Binary {
+        exe: std::path::PathBuf,
+        account: String,
+        child: Option<std::process::Child>,
+    },
+}
+
+/// The master key of the in-process target (tests only).
+const SIM_MASTER: [u8; 32] = [0x5a; 32];
+const KEYSTORE_SERVICE: &str = "phrone";
+
+impl PhronedTarget {
+    pub fn in_process(home: &std::path::Path) -> Result<PhronedTarget, String> {
+        let cfg = phroned::Config {
+            home: home.to_path_buf(),
+            master: Box::new(phrone_core::keys::testing::FixedMasterKey(SIM_MASTER)),
+            peers: Box::new(phroned::peer::OsPeerSource),
+            expected_shim: None,
+            cap: phroned::limits::DEFAULT_CAP,
+        };
+        let running = phroned::Daemon::start(cfg).map_err(|e| e.to_string())?;
+        Ok(PhronedTarget {
+            home: home.to_path_buf(),
+            sock: home.join("run").join("phrone.sock"),
+            mode: PhronedMode::InProcess(Some(running)),
+            sent: 0,
+        })
+    }
+
+    pub fn binary(home: &std::path::Path) -> Result<PhronedTarget, String> {
+        // <target>/debug/deps/<this test> -> <target>/debug/phroned
+        let me = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+        let exe = me
+            .parent()
+            .and_then(|deps| deps.parent())
+            .map(|dir| dir.join("phroned"))
+            .ok_or_else(|| format!("no target directory above {}", me.display()))?;
+        if !exe.is_file() {
+            return Err(format!(
+                "{} is missing: run `cargo build -p phroned` first",
+                exe.display()
+            ));
+        }
+        let name = home
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "home".into());
+        let mut t = PhronedTarget {
+            home: home.to_path_buf(),
+            sock: home.join("run").join("phrone.sock"),
+            mode: PhronedMode::Binary {
+                exe,
+                account: format!("sim-{name}"),
+                child: None,
+            },
+            sent: 0,
+        };
+        t.spawn()?;
+        Ok(t)
+    }
+
+    /// Start the binary (if not running) and wait until it answers.
+    fn spawn(&mut self) -> Result<(), String> {
+        let PhronedMode::Binary {
+            exe,
+            account,
+            child,
+        } = &mut self.mode
+        else {
+            return Err("not a binary target".into());
+        };
+        if child.is_some() {
+            return Ok(());
+        }
+        let mut c = std::process::Command::new(&*exe)
+            .arg("--home")
+            .arg(&self.home)
+            .arg("--keystore-account")
+            .arg(&*account)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("spawn {}: {e}", exe.display()))?;
+        let t0 = std::time::Instant::now();
+        loop {
+            if std::os::unix::net::UnixStream::connect(&self.sock).is_ok() {
+                break;
+            }
+            if let Ok(Some(status)) = c.try_wait() {
+                return Err(format!("phroned exited at start: {status}"));
+            }
+            if t0.elapsed() > std::time::Duration::from_secs(20) {
+                let _ = c.kill();
+                let _ = c.wait();
+                return Err("phroned did not answer within 20 s".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        *child = Some(c);
+        Ok(())
+    }
+
+    fn kill(&mut self) -> Result<(), String> {
+        match &mut self.mode {
+            PhronedMode::Binary { child, .. } => {
+                if let Some(mut c) = child.take() {
+                    c.kill().map_err(|e| format!("kill: {e}"))?;
+                    c.wait().map_err(|e| format!("wait: {e}"))?;
+                }
+                Ok(())
+            }
+            PhronedMode::InProcess(_) => {
+                Err("the in-process target cannot be killed; use PhronedTarget::binary".into())
+            }
+        }
+    }
+
+    fn master(&self) -> Result<Box<dyn phrone_core::keys::MasterKey>, String> {
+        match &self.mode {
+            PhronedMode::InProcess(_) => Ok(Box::new(phrone_core::keys::testing::FixedMasterKey(
+                SIM_MASTER,
+            ))),
+            PhronedMode::Binary { account, .. } => {
+                phrone_core::keys::OsKeystoreMaster::load_or_create(KEYSTORE_SERVICE, account)
+                    .map(|m| Box::new(m) as Box<dyn phrone_core::keys::MasterKey>)
+                    .map_err(|e| format!("keystore: {e:?}"))
+            }
+        }
+    }
+
+    fn turn_log(&self) -> Result<phrone_core::turnlog::TurnLog, String> {
+        let keys = phrone_core::keys::KeyRing::open(&self.home.join("keys.db"), self.master()?)
+            .map_err(|e| format!("keys.db: {e:?}"))?;
+        let store = phrone_core::store::Store::open_with_keys(
+            &self.home.join("turns.db"),
+            Box::new(phrone_core::store::SystemClock),
+            Box::new(phrone_core::store::UuidV7Ids),
+            keys,
+        )
+        .map_err(|e| format!("turns.db: {e:?}"))?;
+        phrone_core::turnlog::TurnLog::open(store).map_err(|e| format!("turns.db: {e:?}"))
+    }
+}
+
+/// Send one request on a new connection and read the response status and
+/// body (`Content-Length` framing, as phroned writes it).
+fn phroned_request(sock: &std::path::Path, body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+    use std::io::{Read, Write};
+    let mut s = std::os::unix::net::UnixStream::connect(sock)
+        .map_err(|e| format!("connect {}: {e}", sock.display()))?;
+    s.set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .map_err(|e| format!("timeout: {e}"))?;
+    let mut req = format!(
+        "POST /v0/turns HTTP/1.1\r\nHost: phrone\r\nPhrone-Seq: 1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    req.extend_from_slice(body);
+    s.write_all(&req).map_err(|e| format!("write: {e}"))?;
+    let mut raw = Vec::new();
+    let mut b = [0u8; 1];
+    while !raw.ends_with(b"\r\n\r\n") {
+        match s.read(&mut b) {
+            Ok(0) => return Err("closed before a response".into()),
+            Ok(_) => raw.push(b[0]),
+            Err(e) => return Err(format!("read: {e}")),
+        }
+    }
+    let head = String::from_utf8_lossy(&raw).into_owned();
+    let status: u16 = head
+        .split(' ')
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| format!("bad status line in {head:?}"))?;
+    let len: usize = head
+        .split("\r\n")
+        .filter_map(|l| l.split_once(':'))
+        .find(|(k, _)| k.trim().eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.trim().parse().ok())
+        .unwrap_or(0);
+    let mut out = vec![0u8; len];
+    s.read_exact(&mut out)
+        .map_err(|e| format!("read body: {e}"))?;
+    Ok((status, out))
+}
+
+impl SimTarget for PhronedTarget {
+    fn submit(&mut self, t: &Turn) -> Result<(), String> {
+        let id = format!("sim-{}-{}-{}", self.sent, t.seq, t.at_ms);
+        self.sent += 1;
+        let body = serde_json::json!({
+            "turn_id": id,
+            "host": t.host,
+            "session_id": t.session_id,
+            "project": t.project,
+            "role": "owner",
+            "text": t.text,
+        });
+        let bytes = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+        match phroned_request(&self.sock, &bytes)? {
+            (201, _) => Ok(()),
+            (status, b) => Err(format!("{status}: {}", String::from_utf8_lossy(&b))),
+        }
+    }
+
+    fn chaos(&mut self, c: &Chaos) -> Result<(), String> {
+        match c {
+            Chaos::KillDaemon => self.kill(),
+            Chaos::StartDaemon => match self.mode {
+                PhronedMode::Binary { .. } => self.spawn(),
+                PhronedMode::InProcess(_) => Err("the in-process target is always up".into()),
+            },
+            other => Err(format!("{other:?} is not supported by PhronedTarget (D1)")),
+        }
+    }
+
+    fn stored(&self) -> Vec<Turn> {
+        let tl = self
+            .turn_log()
+            .unwrap_or_else(|e| panic!("PhronedTarget::stored: {e}"));
+        let turns = tl
+            .turns()
+            .unwrap_or_else(|e| panic!("PhronedTarget::stored: {e:?}"));
+        turns
+            .into_iter()
+            .map(|st| {
+                let mut parts = st.turn_id.rsplitn(3, '-');
+                let at_ms = parts.next().and_then(|v| v.parse().ok());
+                let seq = parts.next().and_then(|v| v.parse().ok());
+                let (Some(at_ms), Some(seq)) = (at_ms, seq) else {
+                    panic!("turn id {:?} is not one the simulator sent", st.turn_id);
+                };
+                Turn {
+                    host: st.host,
+                    session_id: st.session_id,
+                    project: st.project,
+                    seq,
+                    at_ms,
+                    text: st.text,
+                }
+            })
+            .collect()
+    }
+
+    fn owner_questions(&self) -> Vec<OwnerQuestion> {
+        // D1 asks the owner nothing (decision points come later, R14).
+        Vec::new()
+    }
+
+    fn verify_chain(&self) -> Result<(), String> {
+        let store = phrone_core::store::Store::open(&self.home.join("turns.db"))
+            .map_err(|e| format!("turns.db: {e:?}"))?;
+        store
+            .verify()
+            .map(|_| ())
+            .map_err(|e| format!("turns.db event {}: {}", e.seq, e.reason))
+    }
+}
+
+impl Drop for PhronedTarget {
+    fn drop(&mut self) {
+        match &mut self.mode {
+            PhronedMode::InProcess(r) => {
+                if let Some(r) = r.take() {
+                    r.stop();
+                }
+            }
+            PhronedMode::Binary { account, child, .. } => {
+                if let Some(mut c) = child.take() {
+                    let _ = c.kill();
+                    let _ = c.wait();
+                }
+                let _ = phrone_core::keys::OsKeystoreMaster::delete(KEYSTORE_SERVICE, account);
+            }
+        }
+    }
+}
+
 /// Review regressions (T7 independent review).
 #[cfg(test)]
 mod review_tests {
