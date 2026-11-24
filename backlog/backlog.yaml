@@ -1,4 +1,4 @@
-now: {id: D2, title: 'phrone turn shim + spool + replay; S12, S13', step: spec, round: 1, since: '2026-11-24 17:37', tests: '-'}
+now: {id: D2, title: 'phrone turn shim + spool + replay; S12, S13', step: implement, round: 1, since: '2026-11-24 17:37', tests: 'failing tests written: 85 (5 files)'}
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
