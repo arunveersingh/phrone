@@ -1,4 +1,4 @@
-now: {id: D2, title: 'phrone turn shim + spool + replay; S12, S13', step: implement, round: 1, since: '2026-11-24 17:37', tests: 'failing tests written: 85 (5 files)'}
+now: null
 needs_you:
 - id: Y18
   title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
@@ -34,14 +34,14 @@ items:
   - C2b
   status: ready
   note: 'Owner answered Y21 on 2026-11-22 (all recommendations A): (1) public-key sealing: the 24 words give an x25519 key pair, the machine keeps only the public half, so it writes backup files but cannot open any; new dependency x25519-dalek (BSD-3-Clause) approved; the file format is permanent; (2) a new key or a forget always succeeds on the machine when the backup folder is away; the backup is marked stale, the status is shown, and the file is rewritten when the folder is back; (3) C2c sets and checks the Time Machine exclusion on keys.db on macOS, says plainly that Windows and Linux cannot promise it, and the owner runs one check on the Mac. Also: the BIP-39 English list is a data file in the repo with source and checksum noted (not a crate); the backup carries the fingerprint secret. Note: fetching the new crate needs crates.io from the sandbox; if refused, that goes back to the owner.'
-- id: D2
+- id: D2b
   wp: WP2
-  title: phrone turn shim + spool + replay; S12, S13
-  spec: decisions 033, 034
+  title: 'Hook benches: bodies for r5_hook_p99_with_daemon_down / _up (release mode, spawn the phrone binary); measure the cold first-turn hash in release'
+  spec: 'bench/budgets.rs R5; decision 037; specs/D2 design §8 (cold hash 17-31 ms in debug)'
   depends:
-  - D1
-  status: in_progress
-  note: 'Owner (2026-11-09, decision 042): claude-mem spool reuse is allowed in principle (Apache-2.0; design and/or code with attribution and NOTICE). Before using it, stop at the spec step and re-evaluate it together with the owner (what is reused, licence, fit with decision 040 and threat T14). No reuse from RoBrain.'
+  - D2
+  status: ready
+  note: 'Owner (2026-11-25): split out of D2. Both benches are protected (bench/**) and stay #[ignore]; the daemon-up one needs a bound socket (owner-run). The harness package cannot get the phrone binary path from Cargo: find a release build and say how to run them.'
 - id: D3
   wp: WP2
   title: Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15
@@ -239,6 +239,10 @@ done:
   title: 'Bound Fold::derive passes and the cycle search, so a looping fault fails at once (tier 1)'
   commit: babe333
   when: 2026-11-24 16:53
+- id: D2
+  title: 'phrone turn shim + spool + replay; S12, S13 (tier 1)'
+  commit: 044e4e7
+  when: 2026-11-25 08:35
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -366,9 +370,13 @@ log:
 - '2026-11-24 13:29 D1 merged (a78e0cc, squash of wp/D1; rebased over the checkpoint commit, PLAN and backlog only). CI on the squash f9a6380: all 7 gates PASS (35 min); guard and harness re-run on main PASS. Follow-ups D1b, D1c, D1w added. Proposal for the owner: take the 15 s writer concurrency test out of the mutation suite (CI keeps it).'
 - '2026-11-24 15:22 Owner agreed: build folders target-D1, target-C4 deleted (7.1 GB). Writer concurrency test checked and skipped in .cargo/mutants.toml: all 60 writer.rs mutants without it, 9 min, 41 caught, 15 unviable, 4 missed, all 4 already explained (E); CI still runs it (specs/D1/mutation.md). Next: C4d.'
 - '2026-11-24 16:53 C4d merged (babe333). Derive capped at 2n+1 passes, cycle search at n+1 steps (proofs in specs/C4d/design.md). Tests first by the test author (8). Full mutation run objects.rs + bound.rs: 285 mutants, 40 min + 4 min re-run alone: all 12 former loop mutants caught, 9 missed all explained equivalents (C3, C4), no timeout left. Review: no high or medium, 3 lows (doc). CI on wp/C4d: all 7 gates PASS (37 min).'
+- '2026-11-24 19:54 D2 full mutation run (core spool, cli, daemon spool; 239 mutants, 84 min): 155 caught, 15 unviable, 4 timeouts, 65 missed. Triage: 32 real gaps (limits the implementer set but the design did not state; now design §6), 33 explained.'
+- '2026-11-25 07:21 D2 gaps closed: 26 tests by the test author (no implementation bug; one spec slip, 200 characters vs bytes, corrected). Re-runs: 31 of 32 gaps caught, the last after 2 more tests; 4 timeouts confirmed alone; daemon changed lines 9 mutants, shutdown equivalent except for a race.'
+- '2026-11-25 07:21 D2 review: no high. M2 (FIFO swapped in between check and open hangs replay or health) confirmed 5/5 by stress tests, fixed (open O_NOFOLLOW|O_NONBLOCK, check the opened file). M1 and L1 to the owner: decision 054 (2 s start grace for .tmp-; 1 s stdin bound), fixed with tests first (proved on the pre-fix commit). L2 fixed; L3-L7 recorded. Mutation on the fix lines: 29, 5 missed, all equivalent.'
+- '2026-11-25 08:35 D2 merged (044e4e7). CI on wp/D2 7/7 PASS (26 min). Owner approved S12, S13 active and the hook benches re-labelled to D2b (new item). Owner-run: r10_s13 pass; binary_owner first failed (first turn of a fresh debug daemon spooled: cold exe hash 17-31 ms + write > 35 ms deadline; no loss, design §2), restated with a warm-up turn: 3 pass.'
 health:
-  tests: 'C4d wp/C4d: all CI gates PASS; core suite 453 pass, 1 ignored; D1: phroned + core + sys 555 pass (mutation baseline), 6 owner-run pass'
+  tests: 'D2 wp/D2: all 7 CI gates PASS (summed result lines 1389 pass, 0 fail, 19 ignored, incl. fixed- and random-seed passes); S12, S13 active and passing; owner-run binary_owner 3 + r10_s13 pass'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-11-24 16:53
+  last_run: 2026-11-25 08:35

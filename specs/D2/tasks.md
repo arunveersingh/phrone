@@ -7,4 +7,4 @@
 - [x] Mutation testing: new files full run, no unexplained surviving mutant (`specs/D2/mutation.md`)
 - [x] Owner-run: shim binary against a bound `phroned` (`cli/tests/binary_owner.rs`, 3 passed); `r10_s13_three_hosts_busy_against_phroned` (passed), 2026-11-25
 - [x] Independent review; findings fixed with regression tests (design §7; decision 054 for M1 and L1)
-- [ ] Backlog, board and PLAN.md Status updated (decision log rows 053, 054; new item D2b)
+- [x] Backlog, board and PLAN.md Status updated (decision log rows 053, 054; new item D2b)
