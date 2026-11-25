@@ -122,3 +122,65 @@ fn c4_r21_s6_s7_then_steps_are_bound_and_check() {
         }
     }
 }
+
+// ---------------------------------------------------------------- D2 R13, R14
+
+/// specs/D2 R13: S12 runs on the real shim library and the real daemon
+/// (`start_unbound`) and passes. Its `Status:` line stays pending until the
+/// owner's unlock, so it is read as active here.
+#[test]
+fn d2_r13_s12_passes_on_the_shim_and_daemon() {
+    let s12 = as_active("S12-daemon-down-whole-session.scenario");
+    assert_eq!(s12.steps.len(), 7, "S12 has seven steps");
+    match phrone_harness::steps::registry().run(&s12) {
+        Outcome::Pass => {}
+        other => panic!("S12: {other:?}"),
+    }
+}
+
+/// specs/D2 R14: S13 runs three host threads through the shim's delivery
+/// code over socket pairs served by one in-process daemon, and passes.
+#[test]
+fn d2_r14_s13_passes_on_the_shim_and_daemon() {
+    let s13 = as_active("S13-three-hosts-busy.scenario");
+    assert_eq!(s13.steps.len(), 4, "S13 has four steps");
+    match phrone_harness::steps::registry().run(&s13) {
+        Outcome::Pass => {}
+        other => panic!("S13: {other:?}"),
+    }
+}
+
+/// specs/D2 R13, R14: every S12 and S13 step is bound, and each Then step
+/// (and the And steps after it) fails with nothing set up.
+#[test]
+fn d2_s12_s13_then_steps_are_bound_and_check() {
+    for name in [
+        "S12-daemon-down-whole-session.scenario",
+        "S13-three-hosts-busy.scenario",
+    ] {
+        let s = as_active(name);
+        let registry = phrone_harness::steps::registry();
+        let first_then = s
+            .steps
+            .iter()
+            .position(|st| st.keyword == phrone_harness::scenario::Keyword::Then)
+            .unwrap_or_else(|| panic!("{name} has no Then"));
+        for (i, step) in s.steps.iter().enumerate() {
+            let probe = format!(
+                "Scenario: S{} probe\nServes: D2\nStatus: active\nWhen {t}\nThen {t}\n",
+                s.id,
+                t = step.text
+            );
+            let one = parse(name, &probe).unwrap_or_else(|e| panic!("probe: {}", e.message));
+            match registry.run(&one) {
+                Outcome::Fail(m) if m.contains("no step definition") => {
+                    panic!("{name}: step {:?} is not bound: {m}", step.text)
+                }
+                Outcome::Pass if i >= first_then => {
+                    panic!("{name}: step {:?} passes with nothing set up", step.text)
+                }
+                _ => {}
+            }
+        }
+    }
+}

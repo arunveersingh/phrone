@@ -1,6 +1,6 @@
 Scenario: S12 Daemon is down for a whole session
 Serves: decision 033 (capture through host hooks), decision 034 (one daemon)
-Status: pending(D2 turn shim and spool)
+Status: active
 
 Given the daemon is down
 When a whole session of turns runs

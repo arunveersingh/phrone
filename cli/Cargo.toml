@@ -1,0 +1,37 @@
+[package]
+name = "phrone"
+description = "Phrone hook shim: `phrone turn`, its spool (specs/D2)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "phrone_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "phrone"
+path = "src/main.rs"
+
+# specs/D2 design §6: no new crate in the lock.
+[dependencies]
+phrone-core = { path = "../core" }
+serde_json = "1"
+# Effective uid for `spool::ensure_dir` (design §6). MIT. Already in the
+# lock at 0.29 (a direct dependency of phroned).
+nix = { version = "0.29", default-features = false, features = ["user"] }
+
+# Already in the workspace lock (no new third-party crate).
+[dev-dependencies]
+# The real daemon behind socket pairs (`Running::serve_stream`).
+phroned = { path = "../daemon", features = ["testing"] }
+phrone-core = { path = "../core", features = ["testing"] }
+# `bench::budget("hook")` (decision 037), the one place budgets live.
+phrone-harness = { path = "../harness" }
+serde_json = "1"
+tempfile = "3"

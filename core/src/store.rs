@@ -769,7 +769,7 @@ fn sha256(b: &[u8]) -> [u8; 32] {
 }
 
 /// `YYYY-MM-DDTHH:MM:SS.mmmZ` for a Unix time (civil-from-days, H. Hinnant).
-fn rfc3339_millis(secs: u64, millis: u32) -> String {
+pub(crate) fn rfc3339_millis(secs: u64, millis: u32) -> String {
     let days = i64::try_from(secs / 86_400).unwrap_or(i64::MAX);
     let rem = secs % 86_400;
     let z = days + 719_468;

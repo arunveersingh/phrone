@@ -13,6 +13,7 @@ pub mod health;
 pub mod http;
 pub mod limits;
 pub mod peer;
+mod spool;
 pub mod writer;
 
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsE
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -31,7 +32,7 @@ use phrone_core::turnlog::{NewTurn, Role, Standing};
 use serde_json::{Map, Value, json};
 
 pub use caller::{Caller, same_caller};
-pub use health::{Health, StoreHealth, TurnCounts};
+pub use health::{Health, SpoolHealth, StoreHealth, TurnCounts};
 pub use peer::{Peer, PeerSource};
 
 use api::Group;
@@ -112,7 +113,17 @@ struct Shared {
     open_conns: AtomicUsize,
     refused: Mutex<BTreeMap<String, u64>>,
     started_at: String,
+    /// `$PHRONE_HOME`: the spool is `<home>/spool` (specs/D2).
+    home: PathBuf,
+    /// One spool scan at a time (start, timer, `replay_now`).
+    replay_lock: Mutex<()>,
+    /// The spool part of health: replayed since start, and the last scan's
+    /// waiting count and folder problem (R12).
+    spool: Mutex<SpoolHealth>,
 }
+
+/// How often the running daemon scans the spool (R9).
+const REPLAY_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The bound socket and its accept thread.
 struct Listening {
@@ -126,6 +137,8 @@ pub struct Running {
     shared: Arc<Shared>,
     writer: Option<JoinHandle<()>>,
     listening: Option<Listening>,
+    /// The `phroned-spool` timer thread and its stop channel (R9).
+    replayer: Option<(Sender<()>, JoinHandle<()>)>,
     /// Held until the writer has finished (R1).
     lock: Option<File>,
 }
@@ -237,13 +250,31 @@ impl Daemon {
             open_conns: AtomicUsize::new(0),
             refused: Mutex::new(BTreeMap::new()),
             started_at: phrone_core::store::SystemClock.now(),
+            home,
+            replay_lock: Mutex::new(()),
+            spool: Mutex::new(SpoolHealth::default()),
         });
-        Ok(Running {
+        let mut running = Running {
             shared,
             writer: Some(writer_thread),
             listening: None,
+            replayer: None,
             lock: Some(lock),
-        })
+        };
+        // R9: once now, before any connection is served, then every 5 s.
+        replay_spool(&running.shared, true);
+        let (stop_tx, stop_rx) = mpsc::channel::<()>();
+        let sh = Arc::clone(&running.shared);
+        let replayer = std::thread::Builder::new()
+            .name("phroned-spool".into())
+            .spawn(move || {
+                while let Err(RecvTimeoutError::Timeout) = stop_rx.recv_timeout(REPLAY_EVERY) {
+                    replay_spool(&sh, false);
+                }
+            })
+            .map_err(|e| StartError::Io(format!("spool thread: {e}")))?;
+        running.replayer = Some((stop_tx, replayer));
+        Ok(running)
     }
 }
 
@@ -283,6 +314,11 @@ impl Running {
         health_of(&self.shared)
     }
 
+    /// specs/D2 design §1.3: one spool scan now (as the 5 s timer does).
+    pub fn replay_now(&self) {
+        replay_spool(&self.shared, false);
+    }
+
     /// Stop: no new connections, finish the writer, release the lock.
     pub fn stop(mut self) {
         self.shutdown();
@@ -318,6 +354,12 @@ impl Running {
             if woke {
                 let _ = std::fs::remove_file(&l.path);
             }
+        }
+        // The timer stops before the writer, so no scan waits on a writer
+        // that is gone.
+        if let Some((stop, t)) = self.replayer.take() {
+            let _ = stop.send(());
+            let _ = t.join();
         }
         if let Some(w) = self.writer.take() {
             let _ = self.shared.jobs.send(Job::Stop);
@@ -574,6 +616,9 @@ fn health_of(sh: &Shared) -> Health {
         sessions_at_cap: Vec::new(),
         refused,
         lost_turns: 0,
+        lost_by_reason: BTreeMap::new(),
+        last_loss_at: None,
+        spool: sh.spool.lock().map(|s| s.clone()).unwrap_or_default(),
         unregistered_project_turns: 0,
         registry_error: Some("the writer is not running".into()),
     };
@@ -584,7 +629,31 @@ fn health_of(sh: &Shared) -> Health {
         h.unregistered_project_turns = w.unregistered_project_turns;
         h.registry_error = w.registry_error;
     }
+    // R12: every file in damaged/ and lost/, read only from a safe spool.
+    let dir = sh.home.join("spool");
+    if spool::spool_is_safe(&dir, sh.own_uid) == Ok(true) {
+        let l = phrone_core::spool::losses(&dir);
+        h.lost_turns = l.total;
+        h.lost_by_reason = l.by_reason;
+        h.last_loss_at = l.newest;
+    }
     h
+}
+
+/// One spool scan, its stats folded into health (R9–R12).
+fn replay_spool(sh: &Shared, at_start: bool) {
+    let Ok(_one) = sh.replay_lock.lock() else {
+        return;
+    };
+    let st = spool::replay(&sh.home, &sh.jobs, sh.own_uid, at_start);
+    if let Some(e) = &st.unsafe_spool {
+        eprintln!("phroned: {e}");
+    }
+    if let Ok(mut h) = sh.spool.lock() {
+        h.replayed += st.replayed;
+        h.waiting = st.waiting;
+        h.unsafe_spool = st.unsafe_spool;
+    }
 }
 
 /// Fields a turn body may carry (design §4); `occurred_at` is optional.
@@ -755,7 +824,7 @@ fn short(e: &str) -> String {
 }
 
 /// `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)` with fields in range.
-fn is_rfc3339(s: &str) -> bool {
+pub(crate) fn is_rfc3339(s: &str) -> bool {
     let b = s.as_bytes();
     let num = |r: std::ops::Range<usize>, max: u32| {
         b.get(r.clone())
@@ -837,6 +906,13 @@ fn health_json(h: &Health) -> Value {
             .collect::<Vec<_>>(),
         "refused": h.refused,
         "lost_turns": h.lost_turns,
+        "lost_by_reason": h.lost_by_reason,
+        "last_loss_at": h.last_loss_at,
+        "spool": {
+            "waiting": h.spool.waiting,
+            "replayed": h.spool.replayed,
+            "unsafe_spool": h.spool.unsafe_spool.as_deref().map(short),
+        },
         "unregistered_project_turns": h.unregistered_project_turns,
         "registry_error": h.registry_error.as_deref().map(short),
     })

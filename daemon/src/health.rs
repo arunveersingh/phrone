@@ -21,12 +21,31 @@ pub struct Health {
     pub sessions_at_cap: Vec<(String, String)>,
     /// Refused requests by error type (`owner-only`, `bad-sequence`, ...).
     pub refused: BTreeMap<String, u64>,
-    /// Always 0 in D1; the field exists for D2.
+    /// specs/D2 R12: files in `spool/damaged/` plus `spool/lost/`.
     pub lost_turns: u64,
+    /// specs/D2 R12: losses by reason (`damaged`, `incomplete`, each
+    /// loss-mark reason).
+    pub lost_by_reason: BTreeMap<String, u64>,
+    /// specs/D2 R12: the newest loss, RFC 3339 ("capture failed at …").
+    pub last_loss_at: Option<String>,
+    /// specs/D2 R12: the spool.
+    pub spool: SpoolHealth,
     /// Turns naming a project that is not registered (Q8 A).
     pub unregistered_project_turns: u64,
     /// `registry-unreadable` and its reason, when `projects.toml` is damaged.
     pub registry_error: Option<String>,
+}
+
+/// specs/D2 R12: the spool in the report.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpoolHealth {
+    /// Entries left in the spool after the last scan.
+    pub waiting: u64,
+    /// Entries stored by replay since the daemon started.
+    pub replayed: u64,
+    /// `unsafe-spool` and why, when the last scan could not use the spool
+    /// folder or its `damaged/` folder (R9, design §1.2).
+    pub unsafe_spool: Option<String>,
 }
 
 /// One store in the report.

@@ -309,6 +309,8 @@ pub struct World {
     pub core: Option<crate::core_sut::CoreSut>,
     /// Object ids by the names the steps give them ("candidate", "question").
     pub names: std::collections::BTreeMap<String, String>,
+    /// The shim, the spool and the real daemon (specs/D2 R13, R14).
+    pub hooks: Option<crate::steps::Hooks>,
 }
 
 pub type StepFn = fn(&mut World, &str) -> Result<(), String>;

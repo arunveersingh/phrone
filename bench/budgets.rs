@@ -663,10 +663,10 @@ fn r5_recall_p95_over_10000_decisions() {
 
 /// hook p99 ≤ 50 ms with the daemon up, including process start and fsync (F25).
 #[test]
-#[ignore = "pending(D2 spool)"]
+#[ignore = "pending(D2b hook benches)"]
 fn r5_hook_p99_with_daemon_up() {
     pending(
-        "D2 spool",
+        "D2b hook benches",
         "spawn the hook shim per call (process start + fsync), check(budget(\"hook\"))",
     )
 }
@@ -674,10 +674,10 @@ fn r5_hook_p99_with_daemon_up() {
 /// S12: hook p99 ≤ 50 ms with the daemon down (spool path), including process start
 /// and fsync (F25).
 #[test]
-#[ignore = "pending(D2 spool)"]
+#[ignore = "pending(D2b hook benches)"]
 fn r5_hook_p99_with_daemon_down() {
     pending(
-        "D2 spool",
+        "D2b hook benches",
         "daemon down (S12): spawn the hook shim per call into the spool, check(budget(\"hook\"))",
     )
 }

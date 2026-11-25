@@ -1,14 +1,23 @@
 //! Scenario step definitions (specs/T3; the first ones come with C3).
 //!
-//! Every step works on the real core through `World::core`. A scenario whose
+//! Every step works on the real core through `World::core`, or (S12, S13)
+//! on the real shim and daemon through `World::hooks`. A scenario whose
 //! work package has not landed stays `pending(...)` and binds no steps.
+
+use std::collections::BTreeMap;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use phrone_core::ledger::Write;
 use phrone_core::objects::LinkType;
+use phrone_core::turnlog::{Role, Standing, StoredTurn};
 use serde_json::{Value, json};
 
 use crate::core_sut::CoreSut;
 use crate::scenario::{Registry, World};
+use crate::sim;
 
 /// Every step definition known so far.
 pub fn registry() -> Registry {
@@ -25,6 +34,28 @@ pub fn registry() -> Registry {
     r.register("decision", c4_decision);
     r.register("no other decision is flagged", c4_no_other_flagged);
     r.register("question", c4_question_answered_by);
+    // S12 (specs/D2 R13)
+    r.register("the daemon is down", s12_daemon_down);
+    r.register("a whole session of turns runs", s12_session_runs);
+    r.register(
+        "every hook returned in 50 ms or less",
+        s12_every_hook_in_budget,
+    );
+    r.register("every turn is spooled", s12_every_turn_spooled);
+    r.register("the daemon starts again", s12_daemon_starts);
+    r.register("the spooled turns are replayed", s12_replayed);
+    r.register("no turn is lost", s12_none_lost);
+    // S13 (specs/D2 R14)
+    r.register(
+        "Claude Code, Kiro and Antigravity sessions are open at the same time",
+        s13_three_hosts_open,
+    );
+    r.register("all three send turns at once", s13_send_at_once);
+    r.register("the chain is valid", s13_chain_valid);
+    r.register(
+        "every turn has the right host and session",
+        s13_right_host_and_session,
+    );
     r
 }
 
@@ -439,4 +470,446 @@ fn c4_question_answered_by(w: &mut World, text: &str) -> Result<(), String> {
         Some(x) => Err(format!("question {qname} is answered by {x}, not {dname}")),
         None => Err(format!("question {qname} has no active answer")),
     }
+}
+
+// ---------------------------------------------------------------- S12, S13
+// specs/D2 R13, R14: the shim's own library (`phrone_cli`, in process) and
+// the real daemon (`Daemon::start_unbound`, no bound socket), in a fresh
+// `$PHRONE_HOME` under the temp dir. A sim turn with an odd `seq` is the
+// owner's (`--in`), an even one the agent's reply (`--out`).
+
+/// The in-process daemon's master key (scenario runs only).
+const HOOKS_MASTER: [u8; 32] = [0x5c; 32];
+
+/// What the S12 and S13 steps share: a home, the daemon when it is up, and
+/// every turn sent with what the shim did and how long it took.
+pub struct Hooks {
+    home: PathBuf,
+    uid: u32,
+    daemon: Option<Arc<phroned::Running>>,
+    sent: Vec<(sim::Turn, phrone_cli::Outcome, Duration)>,
+}
+
+impl std::fmt::Debug for Hooks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Hooks")
+            .field("home", &self.home)
+            .field("daemon_up", &self.daemon.is_some())
+            .field("sent", &self.sent.len())
+            .finish()
+    }
+}
+
+impl Hooks {
+    fn new(tag: &str) -> Result<Hooks, String> {
+        use std::os::unix::fs::MetadataExt;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos())
+            .unwrap_or(0);
+        // Short: `<home>/run/phrone.sock` must fit a socket path.
+        let home = std::env::temp_dir().join(format!(
+            "phh-{tag}-{}-{nanos}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
+        let uid = std::fs::metadata(&home)
+            .map_err(|e| format!("{}: {e}", home.display()))?
+            .uid();
+        Ok(Hooks {
+            home,
+            uid,
+            daemon: None,
+            sent: Vec::new(),
+        })
+    }
+
+    fn start(&mut self) -> Result<(), String> {
+        if self.daemon.is_some() {
+            return Err("the daemon is already up".into());
+        }
+        let cfg = phroned::Config {
+            home: self.home.clone(),
+            master: Box::new(phrone_core::keys::testing::FixedMasterKey(HOOKS_MASTER)),
+            peers: Box::new(ThisUser(self.uid)),
+            expected_shim: None,
+            cap: phroned::limits::DEFAULT_CAP,
+        };
+        let r = phroned::Daemon::start_unbound(cfg).map_err(|e| format!("start_unbound: {e}"))?;
+        self.daemon = Some(Arc::new(r));
+        Ok(())
+    }
+
+    fn running(&self) -> Result<&Arc<phroned::Running>, String> {
+        self.daemon
+            .as_ref()
+            .ok_or_else(|| "the daemon is not up".into())
+    }
+
+    /// Stop the daemon if it is up (every connection must be done).
+    fn stop(&mut self) -> Result<(), String> {
+        if let Some(r) = self.daemon.take() {
+            Arc::try_unwrap(r)
+                .map_err(|_| "a connection still holds the daemon".to_string())?
+                .stop();
+        }
+        Ok(())
+    }
+
+    fn args(&self, t: &sim::Turn) -> phrone_cli::TurnArgs {
+        phrone_cli::TurnArgs {
+            role: role_of(t),
+            host: t.host.clone(),
+            session_id: t.session_id.clone(),
+            project: t.project.clone(),
+            home: self.home.clone(),
+        }
+    }
+
+    /// Final entries waiting in `<home>/spool`.
+    fn entries(&self) -> Result<Vec<PathBuf>, String> {
+        let s = self.home.join("spool");
+        if !s.exists() {
+            return Ok(Vec::new());
+        }
+        phrone_core::spool::scan(&s)
+            .map(|sc| sc.entries)
+            .map_err(|e| format!("{}: {e}", s.display()))
+    }
+
+    /// Every stored turn (the daemon is stopped first).
+    fn stored(&mut self) -> Result<Vec<StoredTurn>, String> {
+        self.stop()?;
+        let keys = phrone_core::keys::KeyRing::open(
+            &self.home.join("keys.db"),
+            Box::new(phrone_core::keys::testing::FixedMasterKey(HOOKS_MASTER)),
+        )
+        .map_err(|e| format!("keys.db: {e:?}"))?;
+        let store = phrone_core::store::Store::open_with_keys(
+            &self.home.join("turns.db"),
+            Box::new(phrone_core::store::SystemClock),
+            Box::new(phrone_core::store::UuidV7Ids),
+            keys,
+        )
+        .map_err(|e| format!("turns.db: {e:?}"))?;
+        phrone_core::turnlog::TurnLog::open(store)
+            .and_then(|tl| tl.turns())
+            .map_err(|e| format!("turns.db: {e:?}"))
+    }
+
+    /// I1 on `turns.db` (the daemon is stopped first).
+    fn verify(&mut self) -> Result<(), String> {
+        self.stop()?;
+        let store = phrone_core::store::Store::open(&self.home.join("turns.db"))
+            .map_err(|e| format!("turns.db: {e:?}"))?;
+        store
+            .verify()
+            .map(|_| ())
+            .map_err(|e| format!("I1: turns.db event {}: {}", e.seq, e.reason))
+    }
+}
+
+impl Drop for Hooks {
+    fn drop(&mut self) {
+        let _ = self.stop();
+        let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+/// A peer source for socket pairs: this user, a fixed pid, no executable.
+struct ThisUser(u32);
+
+impl phroned::PeerSource for ThisUser {
+    fn peer(&self, _s: &UnixStream) -> std::io::Result<phroned::Peer> {
+        Ok(phroned::Peer {
+            uid: self.0,
+            pid: 4242,
+        })
+    }
+    fn exe(&self, _pid: u32) -> std::io::Result<PathBuf> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "scenario: no exe",
+        ))
+    }
+}
+
+fn role_of(t: &sim::Turn) -> Role {
+    if t.seq.is_multiple_of(2) {
+        Role::Agent
+    } else {
+        Role::Owner
+    }
+}
+
+fn hooks(w: &mut World) -> Result<&mut Hooks, String> {
+    w.hooks
+        .as_mut()
+        .ok_or_else(|| "no hooks: a Given step must come first".into())
+}
+
+/// Every turn sent is stored exactly once with its host, session, project,
+/// role and text; nothing else is stored. Returns them in `sent` order.
+fn match_stored<'a>(
+    sent: &[(sim::Turn, phrone_cli::Outcome, Duration)],
+    stored: &'a [StoredTurn],
+) -> Result<Vec<&'a StoredTurn>, String> {
+    if stored.len() != sent.len() {
+        return Err(format!(
+            "stored {} turns, sent {}",
+            stored.len(),
+            sent.len()
+        ));
+    }
+    let mut out = Vec::with_capacity(sent.len());
+    for (t, _, _) in sent {
+        let hits: Vec<&StoredTurn> = stored.iter().filter(|s| s.text == t.text).collect();
+        let [s] = hits.as_slice() else {
+            return Err(format!("{:?} stored {} times", t.text, hits.len()));
+        };
+        if s.host != t.host || s.session_id != t.session_id {
+            return Err(format!(
+                "{:?} stored as {}/{}, sent by {}/{}",
+                t.text, s.host, s.session_id, t.host, t.session_id
+            ));
+        }
+        if s.project != t.project || s.role != role_of(t) {
+            return Err(format!(
+                "{:?} stored with project {:?} role {:?}, sent {:?} {:?}",
+                t.text,
+                s.project,
+                s.role,
+                t.project,
+                role_of(t)
+            ));
+        }
+        out.push(*s);
+    }
+    Ok(out)
+}
+
+/// S12: Given the daemon is down.
+fn s12_daemon_down(w: &mut World, _text: &str) -> Result<(), String> {
+    w.hooks = Some(Hooks::new("s12")?);
+    Ok(())
+}
+
+/// S12: When a whole session of turns runs (three hosts, no daemon).
+fn s12_session_runs(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    if h.daemon.is_some() {
+        return Err("the daemon is up".into());
+    }
+    let cfg = sim::SimConfig::default();
+    if cfg.hosts.len() != 3 {
+        return Err(format!("S12 runs three hosts, not {}", cfg.hosts.len()));
+    }
+    for t in sim::turns(12, &cfg) {
+        let a = h.args(&t);
+        let t0 = Instant::now();
+        let o = phrone_cli::capture(&a, t.text.as_bytes(), None);
+        let took = t0.elapsed();
+        h.sent.push((t, o, took));
+    }
+    Ok(())
+}
+
+/// S12: Then every hook returned in 50 ms or less (the `hook` budget).
+fn s12_every_hook_in_budget(w: &mut World, _text: &str) -> Result<(), String> {
+    let limit = crate::bench::budget("hook")?.limit;
+    let h = hooks(w)?;
+    if h.sent.is_empty() {
+        return Err("no hook ran".into());
+    }
+    let slow: Vec<String> = h
+        .sent
+        .iter()
+        .filter(|(_, _, d)| *d > limit)
+        .map(|(t, _, d)| format!("{:?} took {d:?}", t.text))
+        .collect();
+    if slow.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("over {limit:?}: {}", slow.join("; ")))
+    }
+}
+
+/// S12: And every turn is spooled (one entry each, nothing printed).
+fn s12_every_turn_spooled(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    if h.sent.is_empty() {
+        return Err("no turn was sent".into());
+    }
+    for (t, o, _) in &h.sent {
+        match o {
+            phrone_cli::Outcome::Spooled(p) if p.is_file() => {}
+            other => return Err(format!("{:?}: {other:?}", t.text)),
+        }
+        if let Some(line) = phrone_cli::report_line(o) {
+            return Err(format!("{:?}: printed {line:?}", t.text));
+        }
+    }
+    let n = h.entries()?.len();
+    if n != h.sent.len() {
+        return Err(format!("{n} entries for {} turns", h.sent.len()));
+    }
+    Ok(())
+}
+
+/// S12: When the daemon starts again (start-up replay).
+fn s12_daemon_starts(w: &mut World, _text: &str) -> Result<(), String> {
+    hooks(w)?.start()
+}
+
+/// S12: Then the spooled turns are replayed (the spool is empty).
+fn s12_replayed(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    let health = h.running()?.health();
+    if health.spool.replayed != h.sent.len() as u64 || h.sent.is_empty() {
+        return Err(format!(
+            "replayed {} of {} turns",
+            health.spool.replayed,
+            h.sent.len()
+        ));
+    }
+    if health.spool.waiting != 0 || !h.entries()?.is_empty() {
+        return Err(format!("{} entries still wait", health.spool.waiting));
+    }
+    Ok(())
+}
+
+/// S12: And no turn is lost: none counted lost, every turn stored once
+/// with its host, session, project, role and text, as an unverified caller
+/// (`unverified` or `agent`, never `human_observed`), and the chain verifies.
+fn s12_none_lost(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    let health = h.running()?.health();
+    if health.lost_turns != 0 {
+        return Err(format!(
+            "{} turns lost: {:?}",
+            health.lost_turns, health.lost_by_reason
+        ));
+    }
+    let stored = h.stored()?;
+    let matched = match_stored(&h.sent, &stored)?;
+    for s in matched {
+        let want = match s.role {
+            Role::Owner => Standing::Unverified,
+            Role::Agent => Standing::Agent,
+        };
+        if s.standing != want {
+            return Err(format!("{:?} stored as {:?}", s.text, s.standing));
+        }
+        if s.caller["via"] != json!("spool") {
+            return Err(format!(
+                "{:?} not stored from the spool: {}",
+                s.text, s.caller
+            ));
+        }
+    }
+    h.verify()
+}
+
+/// S13: Given Claude Code, Kiro and Antigravity sessions are open at the
+/// same time (`cc`, `kiro`, `ag`; one daemon up).
+fn s13_three_hosts_open(w: &mut World, _text: &str) -> Result<(), String> {
+    let mut h = Hooks::new("s13")?;
+    h.start()?;
+    w.hooks = Some(h);
+    Ok(())
+}
+
+/// S13: When all three send turns at once: one thread per host, each
+/// through `phrone_cli::capture` over socket pairs served by the daemon.
+/// A turn whose answer is late is spooled (R5) and then replayed.
+fn s13_send_at_once(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    let running = Arc::clone(h.running()?);
+    let cfg = sim::SimConfig::default();
+    let turns = sim::turns(13, &cfg);
+    let mut per_host: BTreeMap<String, Vec<sim::Turn>> = BTreeMap::new();
+    for t in turns {
+        per_host.entry(t.host.clone()).or_default().push(t);
+    }
+    if per_host.len() != 3 {
+        return Err(format!("{} hosts, not three", per_host.len()));
+    }
+    let start = Arc::new(std::sync::Barrier::new(per_host.len()));
+    let mut threads = Vec::new();
+    for (_, ts) in per_host {
+        let args: Vec<phrone_cli::TurnArgs> = ts.iter().map(|t| h.args(t)).collect();
+        let r = Arc::clone(&running);
+        let go = Arc::clone(&start);
+        threads.push(std::thread::spawn(move || {
+            go.wait();
+            let mut serves = Vec::new();
+            let mut out = Vec::new();
+            for (t, a) in ts.into_iter().zip(args) {
+                let mut connect = || -> std::io::Result<UnixStream> {
+                    let (client, server) = UnixStream::pair()?;
+                    let r = Arc::clone(&r);
+                    serves.push(std::thread::spawn(move || r.serve_stream(server)));
+                    Ok(client)
+                };
+                let t0 = Instant::now();
+                let o = phrone_cli::capture(&a, t.text.as_bytes(), Some(&mut connect));
+                out.push((t, o, t0.elapsed()));
+            }
+            for s in serves {
+                let _ = s.join();
+            }
+            out
+        }));
+    }
+    drop(running);
+    for th in threads {
+        let sent = th.join().map_err(|_| "a host thread panicked")?;
+        h.sent.extend(sent);
+    }
+    if let Some((t, o, _)) = h
+        .sent
+        .iter()
+        .find(|(_, o, _)| matches!(o, phrone_cli::Outcome::Lost { .. }))
+    {
+        return Err(format!("{:?}: {o:?}", t.text));
+    }
+    // S13 is about delivery through the daemon: replay alone must not make
+    // it pass (review L2). Under load a late answer may be spooled, so at
+    // least one turn, not all, must have been stored live.
+    if !h
+        .sent
+        .iter()
+        .any(|(_, o, _)| matches!(o, phrone_cli::Outcome::Stored))
+    {
+        return Err("no turn was stored live; all went through the spool".into());
+    }
+    // Late answers were spooled: replayed now, stored once.
+    h.running()?.replay_now();
+    let left = h.entries()?.len();
+    if left != 0 {
+        return Err(format!("{left} spooled turns were not replayed"));
+    }
+    Ok(())
+}
+
+/// S13: Then the chain is valid (I1 on turns.db).
+fn s13_chain_valid(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    if h.sent.is_empty() {
+        return Err("no turn was sent".into());
+    }
+    h.verify()
+}
+
+/// S13: And every turn has the right host and session (each stored once).
+fn s13_right_host_and_session(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    if h.sent.is_empty() {
+        return Err("no turn was sent".into());
+    }
+    let stored = h.stored()?;
+    match_stored(&h.sent, &stored).map(|_| ())
 }

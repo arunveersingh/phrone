@@ -8,6 +8,7 @@ pub mod keys;
 pub mod ledger;
 pub mod objects;
 pub mod registry;
+pub mod spool;
 pub mod store;
 pub mod turnlog;
 
