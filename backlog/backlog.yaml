@@ -1,21 +1,8 @@
 now: null
 needs_you:
-- id: Y18
-  title: 'Three open points between the formal model and approved text (found while building T9); needed before L1 and X1'
-  ask: '(1) Principle proposals (formal model section 9, scenario S16). The rule: propose a principle when the 5th percentile of Beta(k+1, m+1) is above tau, "for example tau = 0.8", and the text says 12 of 13 agreeing decisions are enough. Computed exactly, 12 agreeing and 1 against gives a 5th percentile of 0.703, so at 0.8 nothing is proposed and S16 (protected) would fail. (A, recommended) set tau = 0.7: S16 holds as written (12 of 13 passes at 0.703, 3 of 3 fails at 0.473) and no protected file changes. (B) keep tau = 0.8 and change the S16 numbers to ones that pass (20 of 21, or 13 of 13); needs the unlock. (2) Learning from auto-confirmed decisions. Decision 032 section 3 and the record spec say an auto-confirmed decision counts as evidence after a random audit OR after you saw it in the weekly digest without objecting. Invariant I9 and harness section 6 say no learning input is an "unaudited" auto-confirm, which leaves the digest out. (A, recommended) follow decision 032 as written and reword I9 and harness section 6 to match; (B) audits only, which amends 032. T9 has no digest (it comes with X1), so its check is the same under both. (3) After a revoke, what happens to decisions that were auto-confirmed in that window and not yet audited? Invariant I5 says an active decision needs an auto-confirm "inside an unrevoked autonomy.earned window"; decision 032 says only that the category goes back to asking you. (A, recommended) they are no longer active and go back to your review queue, as I5 reads literally: the precision that justified them has failed. (B) they stay active (each can still be undone and shows in the digest), and I5 is reworded to "earned at the time". T9 models B and marks it as a reading (found by the T9 reviewer); X1 builds the real rule. For your information, no choice needed: the L5 unlock rule (5th percentile >= 0.95 and at least 50 reviews) is never met at 50 reviews; it needs 58 unedited accepts with no edit or reject, 91 accepts with 1 edit or reject, 121 with 2. One failed audit right after unlocking at 58 drops the bound to 0.923 and revokes the category.'
-  blocks:
-  - L1
-- id: Y19
-  title: 'T9 (simulated owner): inputs and readings I should not settle alone; the affected checks stay pending'
-  ask: '(1) Review time. The simulated owner needs seconds per action to check "review <= 10 min per week, falling" (decision 037); no number is decided. (A, recommended) you give starting values, for example accept 15 s, edit 60 s, reject 10 s, skip 3 s (my proposal, not measured), replaced by measured medians once dogfooding starts; (B) leave that check pending until dogfooding gives measured values. (2) Harness section 6 says "skip when the item value is low", but golden labels carry no value. T9 reads it as: skip wins over accept, edit and reject, and only synthetic sessions mark an item low value. Two more readings T9 makes, because harness section 6 is silent: a skip means "not now" (a skipped item may be shown again); and the owner dismisses "already decided" when the recorded decision is an auto-confirm that the gold labels call wrong, so that re-ask counts as a wrong recall and as a missed repeat, not a caught one. Say if you read any of these differently. (3) Paraphrase set G4 (re-asks in new wordings, written by a different model than the extractor, 20% checked by you) has no backlog item; G5 comes with D3. (A, recommended) add an item T6d for G4 after T6c; it needs a second model, so it comes back to you for the spend cap. (4) The random-seed pass in scripts/ci.sh lists its tests by name, and that file is protected. T9 does not touch it, so its seeded test runs on the fixed seeds only. (A, recommended) I add the T9 test to that pass in a follow-up commit with your trailer; (B) leave it. (5) Harness section 1 names evals/owner-sim/ for the L5 policies; T9 has its tests in tests/owner/, where the guard protects assertions (its rules R2 to R4 cover tests/** only). (A, recommended) keep tests/owner/ and correct the layout line in harness section 1; (B) move them to evals/owner-sim/ and extend the guard to that folder (protected file, your trailer).'
-  blocks: []
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
-  blocks: []
-- id: Y8
-  title: 'Threat model open questions (docs/security/threat-model.md §7): Q5, Q7, Q12 decided (039, 041); the rest before D1/E1/M1'
-  ask: 'Remaining: Q3 defences against poisoned content (before E1); Q6 compile personal principles to user level only (before M1); Q10 trusted signers for inbound ledgers/bundles (not yet scheduled). Decided: Q5 (041), Q7, Q12 (039); Q1, Q2, Q4, Q8, Q9, Q11 (051, owner 2026-11-23).'
   blocks: []
 items:
 - id: T6c
@@ -26,6 +13,27 @@ items:
   - T6
   status: ready
   note: 'Owner answered Y17 on 2026-11-22 (all recommendations A): (1) merge precision per group, as Exp Q1 counted it (an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question); (2) assumes precision: a link with both ends paired is correct only when the golden set has the same direct link; chain-only links count wrong and are listed; links with an unpaired end are listed, never scored; (3) G3 holds the 9 part_of trees; the runner reports part_of precision without a bar; (4) G3 holds everything in the raw Exp Q1 file (93 question rows, 21 multi-wording questions) and the harness spec line is corrected to the real counts. Still for owner review before merge (not choices): quotes taken from G1/G2 or written from the transcript; Q59, Q60, Q62, Q63 need quotes from S2-41; the 5 assumes links to E1, E2, E2b become fact items (decision 031); the 17 doubts in section 6 of the raw file are the owner''s to settle label by label.'
+- id: T6d
+  wp: WP-T
+  title: 'Golden set G4: re-asks in new wordings, written by a model other than the extractor, 20% checked by the owner'
+  spec: spec/test-harness-v0.md §5, §6; decision 056 §3
+  depends:
+  - T6c
+  status: ready
+  note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
+- id: T9b
+  wp: WP-T
+  title: T9 seeded test joins the random-seed pass of scripts/ci.sh
+  spec: decision 056 §4
+  depends: []
+  status: ready
+  note: 'scripts/ci.sh is protected: needs .phrone-dev/owner-approval and the owner trailer on the commit.'
+- id: T9c
+  wp: WP-T
+  title: 'Simulated owner: review-time check with starting values (accept 15 s, edit 60 s, reject 10 s, skip 3 s); activate the pending(owner Y19) tests'
+  spec: decision 056 §1, §2; decision 037
+  depends: []
+  status: ready
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -57,6 +65,7 @@ items:
   - D2
   - T6
   status: ready
+  note: 'Decision 057 §1: E1 evals include an injection test corpus; mined rules from files the owner did not write carry their author and stay proposals.'
 - id: R1
   wp: WP4
   title: Review queue (CLI + minimal UI), one queue for all clients; S14
@@ -64,6 +73,7 @@ items:
   depends:
   - E1
   status: ready
+  note: 'Decision 057 §1: a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in P1, whichever builds accept first).'
 - id: P1
   wp: WP5
   title: Scopes, promote, suggest, related recall, overrides; S4, S21, S22
@@ -87,6 +97,7 @@ items:
   - R1
   - T9
   status: ready
+  note: 'Decision 055: tau = 0.7 (S16 as written); I9 inputs include digest-seen auto-confirms. Adding tau to evals/thresholds.toml needs the owner trailer.'
 - id: M1
   wp: WP8
   title: 'Compiler: CLAUDE.md, AGENTS.md, Kiro steering; drift; S17'
@@ -95,6 +106,7 @@ items:
   - L1
   - C4
   status: ready
+  note: 'Decision 057 §2: personal principles compile to user-level locations only; a repo-level target for a personal principal is refused, with a test.'
 - id: X1
   wp: WP10
   title: Metrics screen + weekly digest (decision 037); L5 earned autonomy; S18
@@ -103,6 +115,7 @@ items:
   - K1
   - M1
   status: ready
+  note: 'Decision 055: define the event for an auto-confirm seen in the digest without objection (I9 must be checkable from the ledger); on revoke, unaudited and not digest-seen auto-confirms leave active and return to review (I5); T9 model follows.'
 - id: X2
   wp: WP10
   title: Dogfood 2–3 weeks; v1 pass check against 037 targets
@@ -374,6 +387,7 @@ log:
 - '2026-11-25 07:21 D2 gaps closed: 26 tests by the test author (no implementation bug; one spec slip, 200 characters vs bytes, corrected). Re-runs: 31 of 32 gaps caught, the last after 2 more tests; 4 timeouts confirmed alone; daemon changed lines 9 mutants, shutdown equivalent except for a race.'
 - '2026-11-25 07:21 D2 review: no high. M2 (FIFO swapped in between check and open hangs replay or health) confirmed 5/5 by stress tests, fixed (open O_NOFOLLOW|O_NONBLOCK, check the opened file). M1 and L1 to the owner: decision 054 (2 s start grace for .tmp-; 1 s stdin bound), fixed with tests first (proved on the pre-fix commit). L2 fixed; L3-L7 recorded. Mutation on the fix lines: 29, 5 missed, all equivalent.'
 - '2026-11-25 08:35 D2 merged (044e4e7). CI on wp/D2 7/7 PASS (26 min). Owner approved S12, S13 active and the hook benches re-labelled to D2b (new item). Owner-run: r10_s13 pass; binary_owner first failed (first turn of a fresh debug daemon spooled: cold exe hash 17-31 ms + write > 35 ms deadline; no loss, design §2), restated with a warm-up turn: 3 pass.'
+- '2026-11-28 19:50 Owner answers (session 7, all recommendations): Y18 -> decision 055 (tau = 0.7; digest-seen auto-confirms are learning evidence; a revoke sends unaudited auto-confirms back to review); Y19 -> decision 056 (review times 15/60/10/3 s; three readings confirmed; T6d, T9b, T9c added; tests stay in tests/owner/); Y8 Q3, Q6, Q10 -> decision 057 (poisoned-content defences; user-level compile only; imported history capped at backfill). Formal model, harness spec and threat model updated. Owner-run C2b keystore test: os_keystore_load_or_create_returns_same_key passes (1.32 s).'
 health:
   tests: 'D2 wp/D2: all 7 CI gates PASS (summed result lines 1389 pass, 0 fail, 19 ignored, incl. fixed- and random-seed passes); S12, S13 active and passing; owner-run binary_owner 3 + r10_s13 pass'
   coverage: 56/57 covered, 1 pending

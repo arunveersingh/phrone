@@ -146,7 +146,7 @@ A principle with $k$ supporting and $m$ contradicting confirmed decisions has ac
 
 $$\theta \sim \mathrm{Beta}(k + 1,\ m + 1)$$
 
-- Phrone **proposes** it only when the 5th percentile of $\theta$ is above $\tau$, for example $\tau = 0.8$. Three agreeing decisions are therefore not enough, but 12 of 13 are.
+- Phrone **proposes** it only when the 5th percentile of $\theta$ is above $\tau = 0.7$ (decision 055). Three agreeing decisions are therefore not enough (0.473), but 12 of 13 are (0.703).
 - Evidence weights from decision 017 (hypothetical decisions count 0.5) enter as fractional counts.
 
 ## 10. Metrics as formulas
@@ -170,13 +170,15 @@ $$\theta \sim \mathrm{Beta}(k + 1,\ m + 1)$$
 | I6 | Forgotten means gone | no plaintext of a forgotten item in any index (§3) |
 | I7 | Flags come only from confirmed `assumes` links | recompute $\mathrm{Flag}$ and compare (§6) |
 | I8 | Replay determinism | fold twice, compare state digests (§1) |
-| I9 | No self-training | inputs of every `learning.updated` are owner-reviewed events (§12) |
+| I9 | No self-training | inputs of every `learning.updated` are owner-reviewed events: `human_explicit` events, audited auto-confirms, and auto-confirms the owner saw in a weekly digest without objecting (§12, decision 055) |
 
 ## 12. Learning without self-reference (decision 032)
 
 Let $R$ be the set of owner-reviewed events. Every learning loop $L_1 \dots L_4$ is a function of $R$ only:
 
-$$\theta_{t+1} = \mathrm{update}(\theta_t,\ R_{\le t}), \qquad \text{inputs} \cap \{\text{unaudited engine\_auto\_confirmed}\} = \emptyset$$
+$$\theta_{t+1} = \mathrm{update}(\theta_t,\ R_{\le t}), \qquad \text{inputs} \cap \{\text{engine\_auto\_confirmed, neither audited nor seen in a digest}\} = \emptyset$$
+
+- An auto-confirm counts once audited, or once the owner saw it in the weekly digest without objecting (decision 032 §3, decision 055).
 
 - This blocks the feedback loop in which Phrone's errors become its own training data.
 - `learning.updated` records the Merkle root of its inputs, so a verifier can check that the rule held.
@@ -191,7 +193,7 @@ $$\pi_c \sim \mathrm{Beta}(a + 1,\ r + 1)$$
 |---|---|
 | **Unlock** | $Q_{0.05}(\pi_c) \ge 0.95$ and $a + r \ge 50$ |
 | **Audit** | each auto-confirmed item is sent to the owner with probability $\rho = 0.05$; audited outcomes update $a$ and $r$ |
-| **Revoke** | as soon as $Q_{0.05}(\pi_c) < 0.95$ |
+| **Revoke** | as soon as $Q_{0.05}(\pi_c) < 0.95$; the category's auto-confirmed decisions not yet audited or digest-seen stop being active and return to the review queue (I5, decision 055) |
 
 - The audits keep the estimate unbiased: the audited sample is uniformly random.
 - **Expected review load:** with $N_c$ candidates per week in category $c$, the owner sees

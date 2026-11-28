@@ -23,11 +23,11 @@ tests/
   adapters/          L2  contract tests per host mapping
     fixtures/<host>/ L2  recorded hook payloads (from Exp K1)
   sim/               L3  fake-host driver, chaos scenarios
+  owner/             L5  simulated owner policies and checks (decision 056)
   scenarios/         L6  *.scenario files (plain language, owner-approved)
 evals/
   golden/            L4  labelled sets (owner-approved)
   cassettes/         L4  recorded LLM responses for CI
-  owner-sim/         L5  simulated owner policies
   thresholds.toml        pass bars (owner-approved)
 bench/                   budgets
 ```
@@ -114,7 +114,7 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
   - Review minutes per week trend down (L1–L3 learning).
   - The re-litigation rate is measured, and recall catches repeats above threshold.
   - L5 unlocks only when the Beta rule holds, revokes when audits fail, and the audit rate is about 5%.
-  - Invariant I9 holds: no learning input is an unaudited auto-confirm.
+  - Invariant I9 holds: no learning input is an auto-confirm that was neither audited nor seen in a digest (decision 055).
 
 ## 7. L6 Scenarios (every commit) — **approved by the owner 2026-11-09** ("OK")
 
