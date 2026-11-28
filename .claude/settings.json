@@ -15,9 +15,33 @@
     ]
   },
   "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
     "deny": [
       "Bash(touch .phrone-dev/owner-approval)",
       "Bash(touch ./.phrone-dev/owner-approval)"
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": ["~"],
+      "allowRead": [
+        ".",
+        "~/.cargo",
+        "~/.gitconfig"
+      ],
+      "allowWrite": ["~/.cargo/registry", "~/.cargo/git"]
+    },
+    "network": {
+      "allowedDomains": [
+        "crates.io",
+        "index.crates.io",
+        "static.crates.io",
+        "static.rust-lang.org"
+      ]
+    }
   }
 }
