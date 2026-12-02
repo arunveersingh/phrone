@@ -435,6 +435,11 @@ fn refused_client_can_finish_writing_its_body() {
 /// G `lib.rs:418, 425, 428` (part 2): the linger is bounded by bytes too: a
 /// client that keeps writing far past 2 × MAX_BODY is cut off (a broken
 /// pipe), and only after the daemon has read at least 2 × MAX_BODY.
+///
+/// D1f (owner OK 2026-12-02): on macOS the cut-off write sometimes fails
+/// with ENOTCONN instead of EPIPE, depending on whether it lands between the
+/// daemon's `shutdown(Write)` and its close (7 of 20 runs alone). Both mean
+/// the daemon cut the client off; the byte bound below is the real check.
 #[test]
 fn refused_client_writing_without_end_is_cut_off() {
     let fx = Fx::new();
@@ -462,9 +467,11 @@ fn refused_client_writing_without_end_is_cut_off() {
             assert!(
                 matches!(
                     e.kind(),
-                    io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                    io::ErrorKind::BrokenPipe
+                        | io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::NotConnected
                 ),
-                "expected a broken pipe after the bound, got {e:?} after {sent} bytes"
+                "expected a cut-off error after the bound, got {e:?} after {sent} bytes"
             );
             assert!(
                 sent >= 2 * MAX_BODY - 64 * 1024,
