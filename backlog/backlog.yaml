@@ -129,7 +129,7 @@ items:
   title: 'D1 lows: canonicalize once per check (L-B); release check also asserts the phroned testing feature is absent'
   spec: specs/D1/design.md §12
   depends: []
-  note: 'From the final D1 review. Small. Tier 1 for L-B (registry), tier 2 for the release script.'
+  note: 'From the final D1 review. Small. Tier 1 for L-B (registry), tier 2 for the release script. Also (2026-12-02, C2b R6 follow-up): an owner-run check on a signed release phroned that another program reading its Keychain item gets a macOS prompt (threat T11).'
   status: ready
 - id: D1w
   wp: WP2
