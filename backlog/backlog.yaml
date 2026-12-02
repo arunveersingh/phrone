@@ -21,13 +21,6 @@ items:
   - T6c
   status: ready
   note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
-- id: T9b
-  wp: WP-T
-  title: T9 seeded test joins the random-seed pass of scripts/ci.sh
-  spec: decision 056 §4
-  depends: []
-  status: ready
-  note: 'scripts/ci.sh is protected: needs .phrone-dev/owner-approval and the owner trailer on the commit.'
 - id: T9c
   wp: WP-T
   title: 'Simulated owner: review-time check with starting values (accept 15 s, edit 60 s, reject 10 s, skip 3 s); activate the pending(owner Y19) tests'
@@ -256,6 +249,14 @@ done:
   title: 'phrone turn shim + spool + replay; S12, S13 (tier 1)'
   commit: 044e4e7
   when: 2026-11-25 08:35
+- id: D1f
+  title: 'Cut-off test accepts ENOTCONN as well as EPIPE (macOS timing; was flaky 7 of 20)'
+  commit: f649082
+  when: 2026-12-02 08:30
+- id: T9b
+  title: T9 simulated-owner tests join the random-seed pass (decision 056 §4)
+  commit: 5b4d0b0
+  when: 2026-12-02 08:30
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -388,9 +389,10 @@ log:
 - '2026-11-25 07:21 D2 review: no high. M2 (FIFO swapped in between check and open hangs replay or health) confirmed 5/5 by stress tests, fixed (open O_NOFOLLOW|O_NONBLOCK, check the opened file). M1 and L1 to the owner: decision 054 (2 s start grace for .tmp-; 1 s stdin bound), fixed with tests first (proved on the pre-fix commit). L2 fixed; L3-L7 recorded. Mutation on the fix lines: 29, 5 missed, all equivalent.'
 - '2026-11-25 08:35 D2 merged (044e4e7). CI on wp/D2 7/7 PASS (26 min). Owner approved S12, S13 active and the hook benches re-labelled to D2b (new item). Owner-run: r10_s13 pass; binary_owner first failed (first turn of a fresh debug daemon spooled: cold exe hash 17-31 ms + write > 35 ms deadline; no loss, design §2), restated with a warm-up turn: 3 pass.'
 - '2026-11-28 19:50 Owner answers (session 7, all recommendations): Y18 -> decision 055 (tau = 0.7; digest-seen auto-confirms are learning evidence; a revoke sends unaudited auto-confirms back to review); Y19 -> decision 056 (review times 15/60/10/3 s; three readings confirmed; T6d, T9b, T9c added; tests stay in tests/owner/); Y8 Q3, Q6, Q10 -> decision 057 (poisoned-content defences; user-level compile only; imported history capped at backfill). Formal model, harness spec and threat model updated. Owner-run C2b keystore test: os_keystore_load_or_create_returns_same_key passes (1.32 s).'
+- '2026-12-02 08:30 D1f and T9b merged (f649082, 5b4d0b0). First T9b CI (2026-11-28) failed test and harness on a flaky daemon test, refused_client_writing_without_end_is_cut_off (ENOTCONN instead of EPIPE, 7 of 20 runs alone; daemon cut off at exactly 2 MiB every time). Owner chose A: accept NotConnected, byte bound unchanged; 20 of 20 pass. CI on D1f + T9b: all 7 gates PASS (1676 pass, 0 fail, 22 ignored over all result lines); random-seed pass now includes owner_policy, owner_plan, owner_run. Commits from now on as the owner email arunveersingh9@gmail.com (repo-local config).'
 health:
   tests: 'D2 wp/D2: all 7 CI gates PASS (summed result lines 1389 pass, 0 fail, 19 ignored, incl. fixed- and random-seed passes); S12, S13 active and passing; owner-run binary_owner 3 + r10_s13 pass'
   coverage: 56/57 covered, 1 pending
   mutants_caught: 'D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-11-25 08:35
+  last_run: 2026-12-02 08:30
