@@ -55,7 +55,9 @@ gate_test()   {
     echo "SKIP property tests, random seed (nested run)"
   elif [ -f tests/properties/generator.rs ]; then
     echo "property tests, random seed:"
-    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos --test invariants -- --show-output
+    # Decision 056 §4 (T9b): the T9 simulated-owner tests read the same seed.
+    PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos --test invariants \
+      --test owner_policy --test owner_plan --test owner_run -- --show-output
   fi
 }
 # Y20 C (owner OK 2026-11-22): deny runs offline against the local copy of the
