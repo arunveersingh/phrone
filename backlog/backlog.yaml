@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D3
+  title: Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15
+  step: spec
+  round: 1
+  since: 2026-12-04 17:32
+  tests: '-'
 needs_you:
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
@@ -49,7 +55,7 @@ items:
   spec: decision 033
   depends:
   - D2
-  status: ready
+  status: in_progress
 - id: E1
   wp: WP3
   title: Extractor + linker, LLM modes none/local/cloud; L4 thresholds; S8, S9, S19
@@ -390,6 +396,7 @@ log:
 - '2026-11-25 08:35 D2 merged (044e4e7). CI on wp/D2 7/7 PASS (26 min). Owner approved S12, S13 active and the hook benches re-labelled to D2b (new item). Owner-run: r10_s13 pass; binary_owner first failed (first turn of a fresh debug daemon spooled: cold exe hash 17-31 ms + write > 35 ms deadline; no loss, design §2), restated with a warm-up turn: 3 pass.'
 - '2026-11-28 19:50 Owner answers (session 7, all recommendations): Y18 -> decision 055 (tau = 0.7; digest-seen auto-confirms are learning evidence; a revoke sends unaudited auto-confirms back to review); Y19 -> decision 056 (review times 15/60/10/3 s; three readings confirmed; T6d, T9b, T9c added; tests stay in tests/owner/); Y8 Q3, Q6, Q10 -> decision 057 (poisoned-content defences; user-level compile only; imported history capped at backfill). Formal model, harness spec and threat model updated. Owner-run C2b keystore test: os_keystore_load_or_create_returns_same_key passes (1.32 s).'
 - '2026-12-02 08:30 D1f and T9b merged (f649082, 5b4d0b0). First T9b CI (2026-11-28) failed test and harness on a flaky daemon test, refused_client_writing_without_end_is_cut_off (ENOTCONN instead of EPIPE, 7 of 20 runs alone; daemon cut off at exactly 2 MiB every time). Owner chose A: accept NotConnected, byte bound unchanged; 20 of 20 pass. CI on D1f + T9b: all 7 gates PASS (1676 pass, 0 fail, 22 ignored over all result lines); random-seed pass now includes owner_policy, owner_plan, owner_run. Commits from now on as the owner email arunveersingh9@gmail.com (repo-local config).'
+- '2026-12-04 17:32 D3 started (spec), owner OK; host hook formats researched from vendor docs.'
 health:
   tests: 'D2 wp/D2: all 7 CI gates PASS (summed result lines 1389 pass, 0 fail, 19 ignored, incl. fixed- and random-seed passes); S12, S13 active and passing; owner-run binary_owner 3 + r10_s13 pass'
   coverage: 56/57 covered, 1 pending
