@@ -1,10 +1,4 @@
-now:
-  id: D3
-  title: Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15
-  step: final CI after mutation gap tests (23 tests; specs/D3/mutation.md)
-  round: 1
-  since: 2026-12-04 17:32
-  tests: all D3 tests pass locally (core 48, cli 45, daemon 10, adapters 5); S15 passes run as active
+now: null
 needs_you:
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
@@ -55,13 +49,6 @@ items:
   - D2
   status: ready
   note: 'Owner (2026-11-25): split out of D2. Both benches are protected (bench/**) and stay #[ignore]; the daemon-up one needs a bound socket (owner-run). The harness package cannot get the phrone binary path from Cargo: find a release build and say how to run them.'
-- id: D3
-  wp: WP2
-  title: Host adapters (Claude Code, Kiro, Antigravity) as mapping files + --record-fixtures; S15
-  spec: decision 033
-  depends:
-  - D2
-  status: in_progress
 - id: D3c
   wp: WP2
   title: 'Transcript cross-check: a spooled owner turn becomes human_observed when the host transcript the hook passed holds it'
@@ -301,6 +288,10 @@ done:
   title: T9 simulated-owner tests join the random-seed pass (decision 056 §4)
   commit: 5b4d0b0
   when: 2026-12-02 08:30
+- id: D3
+  title: 'Host adapters as mapping files (Claude Code; Kiro D3k, Antigravity D3g follow), phrone hook, fixtures, hooks install/check; S15 (tier 1)'
+  commit: 3176f43
+  when: 2026-12-07 01:00
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -439,9 +430,10 @@ log:
 - '2026-12-04 18:43 D3 failing tests committed (test author, spec only): core 47 (compile), cli 45 (runtime), daemon 10, adapters 5 (compile); 9 spec questions settled in the spec, 4 tests added for them. Implementing.'
 - '2026-12-04 18:53 D3 implemented (9f90e04, 2e3eedc, 03d7f6b): every D3 test passes; S15 steps pass run as active (Status line waits for the owner unlock). Found while implementing: the test build of phrone has phrone-core testing on, so phrone hook uses adapter::shipped (files in adapters/ only). CI and independent review running.'
 - '2026-12-04 23:23 D3: review (no high; M1 start check could hang on a FIFO, M2 symlinked settings replaced) fixed test-first with L5-L8; decision 059 (owner: write through symlink, PHRONE_HOME as --home, D3d). CI runs 1-3 failed on test races only (S15 stop, D2 guarded() Arc, macOS pipe inherited by a concurrent spawn in turn_limits); each fixed without changing an assertion. S15 active (owner trailer, 1bbaa7e). CI run 4: 7/7 PASS, 1795 pass, 0 fail, 22 ignored. Mutation run started.'
+- '2026-12-07 01:00 D3 merged (3176f43, owner trailer for S15). Mutation: 259 mutants in-diff (167 caught, 52 unviable, 2 loop timeouts, 38 missed); 11 caught by other packages (re-run on the workspace; first re-run misled: core-only baseline, load flakes), 23 real gaps closed by 23 tests from a separate test author, 4 equivalent (specs/D3/mutation.md). CI run 5 failed test+harness on S13 (no turn stored live; 10/10 alone); owner chose isolate: harness steps tests run one at a time, no assertion changed; T9d added. CI run 6: all 7 gates PASS (1818 pass, 0 fail, 22 ignored).'
 health:
-  tests: 'D2 wp/D2: all 7 CI gates PASS (summed result lines 1389 pass, 0 fail, 19 ignored, incl. fixed- and random-seed passes); S12, S13 active and passing; owner-run binary_owner 3 + r10_s13 pass'
+  tests: 'D3 wp/D3: all 7 CI gates PASS (summed result lines 1818 pass, 0 fail, 22 ignored, incl. fixed- and random-seed passes); S15 active and passing'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-02 08:30
+  last_run: 2026-12-07 00:54
