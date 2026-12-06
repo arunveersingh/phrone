@@ -73,6 +73,8 @@ pub struct WriterHealth {
     pub sessions_at_cap: Vec<(String, String)>,
     pub unregistered_project_turns: u64,
     pub registry_error: Option<String>,
+    /// specs/D3 R16: every host with a stored turn.
+    pub hosts: Vec<String>,
 }
 
 pub enum Job {
@@ -537,6 +539,11 @@ impl Writer {
             stores,
             turns,
             sessions_at_cap,
+            hosts: self
+                .turns
+                .as_ref()
+                .map(|tl| tl.hosts().map(str::to_string).collect())
+                .unwrap_or_default(),
             unregistered_project_turns: self.unregistered,
             registry_error: match (&self.registry_problem, &self.save_error) {
                 (Some(p), Some(s)) => Some(format!("{p}; {s}")),

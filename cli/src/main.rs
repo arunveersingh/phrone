@@ -9,8 +9,12 @@ use std::io::{Read, Write};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Instant;
 
+use phrone_cli::fixtures::{self, Report};
+use phrone_cli::hook::{self, HOOK_USAGE};
+use phrone_cli::hooks::{self, InstallArgs};
 use phrone_cli::{
-    Outcome, STDIN_LIMIT, USAGE, capture_default, lost_before_text, parse_args, report_line,
+    Outcome, STDIN_LIMIT, TurnArgs, USAGE, capture_default, find_home, lost_before_text,
+    parse_args, report_line,
 };
 use phrone_core::spool::MAX_BODY;
 
@@ -19,16 +23,16 @@ fn say(line: &str) {
     let _ = writeln!(std::io::stderr(), "{line}");
 }
 
-/// Up to MAX_BODY + 1 bytes of stdin (more is `too-large` without reading
+/// Up to `limit` + 1 bytes of stdin (more is `too-large` without reading
 /// on), ended within `STDIN_LIMIT` of `started` (decision 054 §2). The read
 /// runs on a helper thread; if it has not ended in time, the process exits
 /// with that thread still blocked.
-fn read_stdin(started: Instant) -> Result<Vec<u8>, StdinFail> {
-    let read = || {
+fn read_stdin(started: Instant, limit: usize) -> Result<Vec<u8>, StdinFail> {
+    let read = move || {
         let mut text = Vec::new();
         std::io::stdin()
             .lock()
-            .take(MAX_BODY as u64 + 1)
+            .take(limit as u64 + 1)
             .read_to_end(&mut text)
             .map(|_| text)
     };
@@ -70,6 +74,22 @@ fn run(started: Instant) {
     }
     let phrone_home = std::env::var("PHRONE_HOME").ok();
     let home = std::env::var("HOME").ok();
+    match args.first().map(String::as_str) {
+        Some("hook") => {
+            return run_hook(started, &args[1..], phrone_home.as_deref(), home.as_deref());
+        }
+        Some("fixtures") | Some("hooks") => {
+            let r = admin(&args, phrone_home.as_deref(), home.as_deref());
+            for l in &r.out {
+                println!("{l}");
+            }
+            for l in &r.err {
+                say(l);
+            }
+            std::process::exit(r.code);
+        }
+        _ => {}
+    }
     let a = match parse_args(&args, phrone_home.as_deref(), home.as_deref()) {
         Ok(a) => a,
         Err(e) => {
@@ -78,7 +98,7 @@ fn run(started: Instant) {
             return;
         }
     };
-    let text = match read_stdin(started) {
+    let text = match read_stdin(started, MAX_BODY) {
         Ok(t) => t,
         Err(fail) => {
             let o = match fail {
@@ -98,6 +118,180 @@ fn run(started: Instant) {
     let o = capture_default(&a, &text);
     if let Some(l) = report_line(&o) {
         say(&l);
+    }
+}
+
+fn clean(e: &str) -> String {
+    e.chars().filter(|c| !c.is_control()).collect()
+}
+
+/// specs/D3 R5–R11: `phrone hook`. Exit 0 and nothing on stdout, always.
+fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: Option<&str>) {
+    let a = match hook::parse_hook_args(args, phrone_home, home) {
+        Ok(a) => a,
+        Err(e) => {
+            say(&format!("phrone: usage: {}; {HOOK_USAGE}", clean(&e)));
+            return;
+        }
+    };
+    // Design §2: no mapping is not a loss (there is no turn).
+    let Some(m) = phrone_core::adapter::shipped(&a.host) else {
+        say(&format!("phrone: no mapping for host {:?}", clean(&a.host)));
+        return;
+    };
+    let env = |n: &str| std::env::var(n).ok();
+    let payload = match read_stdin(started, hook::MAX_PAYLOAD) {
+        Ok(p) => p,
+        Err(fail) => {
+            let base: TurnArgs = hook::turn_args(&a, m, phrone_core::turnlog::Role::Owner, "", "");
+            let o = match fail {
+                StdinFail::Unreadable(e) => Outcome::Lost {
+                    reason: format!("stdin-unreadable:{:?}", e.kind()),
+                },
+                StdinFail::Timeout => lost_before_text(&base, "stdin-timeout"),
+            };
+            if let Some(l) = report_line(&o) {
+                say(&l);
+            }
+            return;
+        }
+    };
+    if a.record
+        && let Err(line) = fixtures::record(&a.home, m, &payload, &env)
+    {
+        say(&line);
+    }
+    let o = hook::hook_turn_default(&a, m, &payload, &env);
+    if let Some(l) = report_line(&o) {
+        say(&l);
+    }
+}
+
+const ADMIN_USAGE: &str = "phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+
+/// Flags of the admin commands: values by name, and the switches seen.
+fn flags(
+    args: &[String],
+    valued: &[&str],
+    switches: &[&str],
+) -> Result<(std::collections::BTreeMap<String, String>, Vec<String>), String> {
+    let mut vals = std::collections::BTreeMap::new();
+    let mut seen = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if switches.contains(&a.as_str()) {
+            if seen.contains(a) {
+                return Err(format!("{a} given twice"));
+            }
+            seen.push(a.clone());
+        } else if valued.contains(&a.as_str()) {
+            let v = it.next().ok_or_else(|| format!("{a} needs a value"))?;
+            if vals.insert(a.clone(), v.clone()).is_some() {
+                return Err(format!("{a} given twice"));
+            }
+        } else {
+            return Err(format!("unexpected {a:?}"));
+        }
+    }
+    Ok((vals, seen))
+}
+
+fn absolute(p: &str) -> Result<std::path::PathBuf, String> {
+    std::path::absolute(p).map_err(|e| format!("{p:?}: {e}"))
+}
+
+/// specs/D3 R12–R14: `phrone fixtures redact`, `phrone hooks install|check`.
+fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Report {
+    let usage = |e: String| Report {
+        code: 2,
+        out: Vec::new(),
+        err: vec![format!("phrone: usage: {}; {ADMIN_USAGE}", clean(&e))],
+    };
+    let sub = (
+        args.first().map(String::as_str),
+        args.get(1).map(String::as_str),
+    );
+    let rest = args.get(2..).unwrap_or(&[]);
+    match sub {
+        (Some("hooks"), Some("install")) => {
+            let (v, sw) = match flags(
+                rest,
+                &["--host", "--settings", "--home"],
+                &["--record-fixtures"],
+            ) {
+                Ok(x) => x,
+                Err(e) => return usage(e),
+            };
+            let Some(host) = v.get("--host") else {
+                return usage("--host is required".into());
+            };
+            // Decision 059 §2: a home from PHRONE_HOME goes into the hook
+            // command too; only the default home is left out.
+            let given = v
+                .get("--home")
+                .map(String::as_str)
+                .or(phrone_home.filter(|p| !p.is_empty()));
+            let home_flag = match given.map(absolute).transpose() {
+                Ok(h) => h,
+                Err(e) => return usage(e),
+            };
+            let home_dir = match find_home(
+                home_flag.as_ref().map(|p| p.to_string_lossy().into_owned()),
+                phrone_home,
+                home,
+            ) {
+                Ok(h) => h,
+                Err(e) => return usage(e),
+            };
+            let settings = match v.get("--settings") {
+                Some(s) => absolute(s),
+                None => match home {
+                    Some(h) if !h.is_empty() => Ok(std::path::Path::new(h)
+                        .join(".claude")
+                        .join("settings.json")),
+                    _ => Err("no --settings and no HOME".into()),
+                },
+            };
+            let settings = match settings {
+                Ok(s) => s,
+                Err(e) => return usage(e),
+            };
+            hooks::install(&InstallArgs {
+                host: host.clone(),
+                settings,
+                home: home_dir,
+                home_flag,
+                record: !sw.is_empty(),
+            })
+        }
+        (Some("hooks"), Some("check")) => {
+            let (v, _) = match flags(rest, &["--home"], &[]) {
+                Ok(x) => x,
+                Err(e) => return usage(e),
+            };
+            match find_home(v.get("--home").cloned(), phrone_home, home) {
+                Ok(h) => hooks::check(&h),
+                Err(e) => usage(e),
+            }
+        }
+        (Some("fixtures"), Some("redact")) => {
+            let (v, _) = match flags(rest, &["--host", "--to", "--home"], &[]) {
+                Ok(x) => x,
+                Err(e) => return usage(e),
+            };
+            let (Some(host), Some(to)) = (v.get("--host"), v.get("--to")) else {
+                return usage("--host and --to are required".into());
+            };
+            let m = match hooks::mapping_of(host) {
+                Ok(m) => m,
+                Err(e) => return usage(e),
+            };
+            match find_home(v.get("--home").cloned(), phrone_home, home) {
+                Ok(h) => fixtures::redact(&h, m, std::path::Path::new(to)),
+                Err(e) => usage(e),
+            }
+        }
+        _ => usage("unknown command".into()),
     }
 }
 

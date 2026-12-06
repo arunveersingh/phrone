@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "host": "claude-code",
+  "recorded_at": "2026-12-04T00:00:00.000Z",
+  "stdin": "{\"cwd\":\"redacted-1\",\"hook_event_name\":\"UserPromptSubmit\",\"permission_mode\":\"redacted-2\",\"prompt\":\"redacted-3\",\"session_id\":\"redacted-4\",\"transcript_path\":\"redacted-5\"}",
+  "env": {}
+}

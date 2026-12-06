@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "host": "claude-code",
+  "event": "/hook_event_name",
+  "session": ["/session_id"],
+  "project": ["env:CLAUDE_PROJECT_DIR", "/cwd"],
+  "events": {
+    "UserPromptSubmit": { "role": "owner", "text": ["/prompt"] },
+    "Stop":             { "role": "agent", "text": ["/last_assistant_message"] }
+  }
+}

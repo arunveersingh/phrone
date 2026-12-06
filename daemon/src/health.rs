@@ -34,6 +34,19 @@ pub struct Health {
     pub unregistered_project_turns: u64,
     /// `registry-unreadable` and its reason, when `projects.toml` is damaged.
     pub registry_error: Option<String>,
+    /// specs/D3 R15: the hook check made at start.
+    pub hooks: Vec<HookEntry>,
+    /// specs/D3 R16: each host with turns → `full` / `owner_only` / `unknown`.
+    pub capture: BTreeMap<String, &'static str>,
+}
+
+/// One install record and event, as checked at start (specs/D3 R15).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HookEntry {
+    pub host: String,
+    pub settings: PathBuf,
+    pub event: String,
+    pub state: &'static str,
 }
 
 /// specs/D2 R12: the spool in the report.

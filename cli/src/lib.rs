@@ -8,6 +8,10 @@
 //! R7, and then never silently: one stderr line and a loss mark.
 #![forbid(unsafe_code)]
 
+pub mod fixtures;
+pub mod hook;
+pub mod hooks;
+
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
@@ -78,12 +82,7 @@ pub fn parse_args(
     let host = host.ok_or("--host is required")?;
     let session_id = session.ok_or("--session is required")?;
     let project = project.ok_or("--project is required")?;
-    let home = match (home_flag, phrone_home, home) {
-        (Some(h), _, _) => PathBuf::from(h),
-        (None, Some(p), _) if !p.is_empty() => PathBuf::from(p),
-        (None, _, Some(h)) if !h.is_empty() => Path::new(h).join(".phrone"),
-        _ => return Err("no home: give --home, or set PHRONE_HOME or HOME".into()),
-    };
+    let home = find_home(home_flag, phrone_home, home)?;
     Ok(TurnArgs {
         role,
         host,
@@ -91,6 +90,20 @@ pub fn parse_args(
         project,
         home,
     })
+}
+
+/// D2 R1: home from `--home`, else `PHRONE_HOME`, else `HOME/.phrone`.
+pub fn find_home(
+    flag: Option<String>,
+    phrone_home: Option<&str>,
+    home: Option<&str>,
+) -> Result<PathBuf, String> {
+    match (flag, phrone_home, home) {
+        (Some(h), _, _) => Ok(PathBuf::from(h)),
+        (None, Some(p), _) if !p.is_empty() => Ok(PathBuf::from(p)),
+        (None, _, Some(h)) if !h.is_empty() => Ok(Path::new(h).join(".phrone")),
+        _ => Err("no home: give --home, or set PHRONE_HOME or HOME".into()),
+    }
 }
 
 #[derive(Debug)]
@@ -259,7 +272,7 @@ pub enum Outcome {
     Lost { reason: String },
 }
 
-fn own_uid() -> u32 {
+pub(crate) fn own_uid() -> u32 {
     nix::unistd::geteuid().as_raw()
 }
 
@@ -342,7 +355,7 @@ pub const STDIN_LIMIT: Duration = Duration::from_secs(1);
 
 /// Design §1.2 "Missing home": created 0700 when absent; an existing home
 /// is neither checked nor changed.
-fn ensure_home(home: &Path) -> io::Result<()> {
+pub(crate) fn ensure_home(home: &Path) -> io::Result<()> {
     match std::fs::symlink_metadata(home) {
         Ok(_) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => {

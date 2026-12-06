@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "host": "claude-code",
+  "recorded_at": "2026-12-04T00:00:00.000Z",
+  "stdin": "redacted-0",
+  "stdin_json": false,
+  "env": {
+    "CLAUDE_PROJECT_DIR": "redacted-1"
+  }
+}

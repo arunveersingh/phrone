@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "host": "claude-code",
+  "recorded_at": "2026-12-04T00:00:00.000Z",
+  "stdin": "{\"cwd\":\"redacted-1\",\"hook_event_name\":\"Stop\",\"permission_mode\":\"redacted-2\",\"session_id\":\"redacted-3\",\"stop_hook_active\":false,\"transcript_path\":\"redacted-4\"}",
+  "env": {
+    "CLAUDE_PROJECT_DIR": "redacted-5"
+  }
+}

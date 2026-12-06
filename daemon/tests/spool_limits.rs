@@ -397,6 +397,10 @@ fn guarded(
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         call(&r);
+        // Release the daemon before saying "done": the caller may take it
+        // back (`Arc::try_unwrap`) as soon as the message arrives. Sending
+        // first raced that under load (D3 CI, harness gate).
+        drop(r);
         let _ = tx.send(());
     });
     rx.recv_timeout(GUARD)

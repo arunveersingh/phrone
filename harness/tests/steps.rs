@@ -7,8 +7,19 @@ use std::path::Path;
 
 use phrone_harness::scenario::{Outcome, parse};
 
+/// The tests of this file run one at a time (owner choice, 2026-12-06,
+/// specs/D3/mutation.md "Load flakes"): S12 and S13 assert that a turn is
+/// stored live within the shim's 35 ms deadline, and the other tests here
+/// start daemons of their own; side by side, the deadline was missed in CI.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[test]
 fn s10_every_step_has_a_definition() {
+    let _serial = one_at_a_time();
     let name = "S10-rejected-candidate-never-evidence.scenario";
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../tests/scenarios")
@@ -67,6 +78,7 @@ fn as_active(name: &str) -> phrone_harness::scenario::Scenario {
 /// and passes (fact revised: D1 and D2 flagged, D3 by `follows` only not).
 #[test]
 fn c4_r21_s6_passes_on_the_core() {
+    let _serial = one_at_a_time();
     let s6 = as_active("S06-fact-revised-flags-dependents.scenario");
     assert_eq!(s6.steps.len(), 8, "S6 has eight steps");
     match phrone_harness::steps::registry().run(&s6) {
@@ -79,6 +91,7 @@ fn c4_r21_s6_passes_on_the_core() {
 /// D1 kept as history, D2 flagged, Q answered by D3).
 #[test]
 fn c4_r21_s7_passes_on_the_core() {
+    let _serial = one_at_a_time();
     let s7 = as_active("S07-decision-superseded.scenario");
     assert_eq!(s7.steps.len(), 6, "S7 has six steps");
     match phrone_harness::steps::registry().run(&s7) {
@@ -93,6 +106,7 @@ fn c4_r21_s7_passes_on_the_core() {
 /// "no step definition".
 #[test]
 fn c4_r21_s6_s7_then_steps_are_bound_and_check() {
+    let _serial = one_at_a_time();
     for name in [
         "S06-fact-revised-flags-dependents.scenario",
         "S07-decision-superseded.scenario",
@@ -130,6 +144,7 @@ fn c4_r21_s6_s7_then_steps_are_bound_and_check() {
 /// owner's unlock, so it is read as active here.
 #[test]
 fn d2_r13_s12_passes_on_the_shim_and_daemon() {
+    let _serial = one_at_a_time();
     let s12 = as_active("S12-daemon-down-whole-session.scenario");
     assert_eq!(s12.steps.len(), 7, "S12 has seven steps");
     match phrone_harness::steps::registry().run(&s12) {
@@ -142,6 +157,7 @@ fn d2_r13_s12_passes_on_the_shim_and_daemon() {
 /// code over socket pairs served by one in-process daemon, and passes.
 #[test]
 fn d2_r14_s13_passes_on_the_shim_and_daemon() {
+    let _serial = one_at_a_time();
     let s13 = as_active("S13-three-hosts-busy.scenario");
     assert_eq!(s13.steps.len(), 4, "S13 has four steps");
     match phrone_harness::steps::registry().run(&s13) {
@@ -154,6 +170,7 @@ fn d2_r14_s13_passes_on_the_shim_and_daemon() {
 /// (and the And steps after it) fails with nothing set up.
 #[test]
 fn d2_s12_s13_then_steps_are_bound_and_check() {
+    let _serial = one_at_a_time();
     for name in [
         "S12-daemon-down-whole-session.scenario",
         "S13-three-hosts-busy.scenario",

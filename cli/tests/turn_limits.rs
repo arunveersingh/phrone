@@ -501,7 +501,15 @@ struct StdinRun {
 
 /// Run `phrone turn --in` with no daemon under `home`, write `STDIN_TEXT`,
 /// then close stdin at once (`hold` None) or hold it open for `hold`.
+/// One `run_stdin` at a time. On macOS a pipe is made close-on-exec only
+/// after it is created, so a child spawned by one test at that moment can
+/// inherit another test's stdin pipe and hold it open (up to the 1 s bound
+/// of the held-open test), delaying that test's end of stdin. Seen once in
+/// D3's CI: the control run took 1.017 s.
+static SPAWN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn run_stdin(home: &Path, hold: Option<Duration>) -> StdinRun {
+    let _one = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
     let mut args = sv(&BASE);
     args.extend(["--home".to_string(), home.to_string_lossy().into_owned()]);
     let started = Instant::now();

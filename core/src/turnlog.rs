@@ -7,7 +7,7 @@
 //! Provenance is `human_observed` for standing `HumanObserved` only, else
 //! `platform` (design §4).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 
@@ -134,6 +134,8 @@ pub struct TurnLog {
     owner: BTreeMap<(String, String), u64>,
     /// Stored turns by standing, indexed by `Standing::index`.
     by_standing: [u64; 4],
+    /// Every host with at least one stored turn (specs/D3 R16).
+    hosts: BTreeSet<String>,
 }
 
 /// The content-key subject of a session (R15).
@@ -156,6 +158,7 @@ impl TurnLog {
             ids: HashMap::new(),
             owner: BTreeMap::new(),
             by_standing: [0; 4],
+            hosts: BTreeSet::new(),
         };
         for (seq, bytes) in tl.store.stored()? {
             let v: Value = serde_json::from_slice(&bytes)
@@ -257,6 +260,11 @@ impl TurnLog {
             .map(|((h, s), n)| (h.as_str(), s.as_str(), *n))
     }
 
+    /// Every host with at least one stored turn, in order (specs/D3 R16).
+    pub fn hosts(&self) -> impl Iterator<Item = &str> {
+        self.hosts.iter().map(String::as_str)
+    }
+
     /// Stored turns of one standing (health, R19).
     pub fn count_of(&self, standing: Standing) -> u64 {
         self.by_standing[standing.index()]
@@ -305,6 +313,9 @@ impl TurnLog {
 
     fn count(&mut self, host: &str, session: &str, role: Role, standing: Standing) {
         self.by_standing[standing.index()] += 1;
+        if !self.hosts.contains(host) {
+            self.hosts.insert(host.to_string());
+        }
         if role == Role::Owner && standing == Standing::HumanObserved {
             *self
                 .owner

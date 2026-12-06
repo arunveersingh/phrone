@@ -32,7 +32,7 @@ use phrone_core::turnlog::{NewTurn, Role, Standing};
 use serde_json::{Map, Value, json};
 
 pub use caller::{Caller, same_caller};
-pub use health::{Health, SpoolHealth, StoreHealth, TurnCounts};
+pub use health::{Health, HookEntry, SpoolHealth, StoreHealth, TurnCounts};
 pub use peer::{Peer, PeerSource};
 
 use api::Group;
@@ -120,6 +120,8 @@ struct Shared {
     /// The spool part of health: replayed since start, and the last scan's
     /// waiting count and folder problem (R12).
     spool: Mutex<SpoolHealth>,
+    /// specs/D3 R15: the hook check, run once at start (051 §5: warn only).
+    hooks: Vec<HookEntry>,
 }
 
 /// How often the running daemon scans the spool (R9).
@@ -250,6 +252,15 @@ impl Daemon {
             open_conns: AtomicUsize::new(0),
             refused: Mutex::new(BTreeMap::new()),
             started_at: phrone_core::store::SystemClock.now(),
+            hooks: phrone_core::hookcfg::check_all(&home, cfg.expected_shim)
+                .into_iter()
+                .map(|(r, event, state)| HookEntry {
+                    host: r.host,
+                    settings: r.settings,
+                    event,
+                    state: state.as_str(),
+                })
+                .collect(),
             home,
             replay_lock: Mutex::new(()),
             spool: Mutex::new(SpoolHealth::default()),
@@ -621,6 +632,8 @@ fn health_of(sh: &Shared) -> Health {
         spool: sh.spool.lock().map(|s| s.clone()).unwrap_or_default(),
         unregistered_project_turns: 0,
         registry_error: Some("the writer is not running".into()),
+        hooks: sh.hooks.clone(),
+        capture: BTreeMap::new(),
     };
     if let Some(w) = w {
         h.stores = w.stores;
@@ -628,6 +641,15 @@ fn health_of(sh: &Shared) -> Health {
         h.sessions_at_cap = w.sessions_at_cap;
         h.unregistered_project_turns = w.unregistered_project_turns;
         h.registry_error = w.registry_error;
+        // specs/D3 R16, decision 049: computed from the hosts, never stored.
+        h.capture = w
+            .hosts
+            .into_iter()
+            .map(|host| {
+                let mode = phrone_core::adapter::capture_mode_of(&host).as_str();
+                (host, mode)
+            })
+            .collect();
     }
     // R12: every file in damaged/ and lost/, read only from a safe spool.
     let dir = sh.home.join("spool");
@@ -915,6 +937,13 @@ fn health_json(h: &Health) -> Value {
         },
         "unregistered_project_turns": h.unregistered_project_turns,
         "registry_error": h.registry_error.as_deref().map(short),
+        "hooks": h.hooks.iter().map(|e| json!({
+            "host": e.host,
+            "settings": e.settings.to_string_lossy(),
+            "event": e.event,
+            "state": e.state,
+        })).collect::<Vec<_>>(),
+        "capture": h.capture,
     })
 }
 

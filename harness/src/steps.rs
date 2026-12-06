@@ -56,6 +56,20 @@ pub fn registry() -> Registry {
         "every turn has the right host and session",
         s13_right_host_and_session,
     );
+    // S15 (specs/D3 R18)
+    r.register(
+        "a host whose hooks do not pass the agent's reply",
+        s15_owner_only_host,
+    );
+    r.register(
+        "you work in a session on that host and approve a proposal",
+        s15_work_and_approve,
+    );
+    r.register(
+        "the session is labelled owner_only",
+        s15_labelled_owner_only,
+    );
+    r.register("your approval is still captured", s15_approval_captured);
     r
 }
 
@@ -912,4 +926,119 @@ fn s13_right_host_and_session(w: &mut World, _text: &str) -> Result<(), String> 
     }
     let stored = h.stored()?;
     match_stored(&h.sent, &stored).map(|_| ())
+}
+
+// ---------------------------------------------------------------- S15
+// specs/D3 R18: the test-only mapping `test-owner-only` (no agent event,
+// `phrone-core/testing`), the hook's own path (`phrone_cli::hook::hook_turn`:
+// `adapter::read`, then D2's `capture`) and the real daemon
+// (`start_unbound`, socket pairs).
+
+const S15_HOST: &str = "test-owner-only";
+const S15_SESSION: &str = "s15-session";
+const S15_PROJECT: &str = "/work/s15";
+/// The owner's turns of the session; the last is the approval.
+const S15_TURNS: [&str; 3] = [
+    "Should the API use HTTP and JSON or gRPC?",
+    "Explain the trade-off for browser clients.",
+    "Approved: use HTTP and JSON for the public API.",
+];
+
+/// S15: Given a host whose hooks do not pass the agent's reply.
+fn s15_owner_only_host(w: &mut World, _text: &str) -> Result<(), String> {
+    let m = phrone_core::adapter::builtin(S15_HOST)
+        .ok_or("no test-owner-only mapping (phrone-core `testing`)")?;
+    if m.capture_mode() != phrone_core::adapter::CaptureMode::OwnerOnly {
+        return Err(format!("{S15_HOST} has an agent event"));
+    }
+    let mut h = Hooks::new("s15")?;
+    h.start()?;
+    w.hooks = Some(h);
+    Ok(())
+}
+
+/// S15: When you work in a session on that host and approve a proposal:
+/// each owner turn goes through the hook's path as the host's payload.
+fn s15_work_and_approve(w: &mut World, _text: &str) -> Result<(), String> {
+    let m = phrone_core::adapter::builtin(S15_HOST).ok_or("no test-owner-only mapping")?;
+    let h = hooks(w)?;
+    let running = Arc::clone(h.running()?);
+    let args = phrone_cli::hook::HookArgs {
+        host: S15_HOST.into(),
+        home: h.home.clone(),
+        record: false,
+    };
+    let no_env = |_: &str| None;
+    for (i, text) in S15_TURNS.iter().enumerate() {
+        // The payload as the mapping reads it (event, session, project, text).
+        let payload = serde_json::json!({
+            "event": "Prompt",
+            "session_id": S15_SESSION,
+            "project": S15_PROJECT,
+            "prompt": text,
+            "unrelated": {"ignored": true},
+        })
+        .to_string();
+        let mut serve = None;
+        let mut connect = || -> std::io::Result<UnixStream> {
+            let (client, server) = UnixStream::pair()?;
+            let r = Arc::clone(&running);
+            serve = Some(std::thread::spawn(move || r.serve_stream(server)));
+            Ok(client)
+        };
+        let t0 = Instant::now();
+        let o =
+            phrone_cli::hook::hook_turn(&args, m, payload.as_bytes(), &no_env, Some(&mut connect));
+        let took = t0.elapsed();
+        if let Some(s) = serve {
+            let _ = s.join();
+        }
+        if !matches!(o, phrone_cli::Outcome::Stored) {
+            return Err(format!("{text:?}: {o:?}"));
+        }
+        let turn = sim::Turn {
+            host: S15_HOST.into(),
+            session_id: S15_SESSION.into(),
+            project: S15_PROJECT.into(),
+            // Odd: the owner's (role_of).
+            seq: 2 * i as u32 + 1,
+            at_ms: 0,
+            text: (*text).into(),
+        };
+        h.sent.push((turn, o, took));
+    }
+    Ok(())
+}
+
+/// S15: Then the session is labelled owner_only (computed: decision 049).
+fn s15_labelled_owner_only(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    let capture = h.running()?.health().capture;
+    match capture.get(S15_HOST) {
+        Some(&"owner_only") => Ok(()),
+        other => Err(format!("{S15_HOST} capture is {other:?}, not owner_only")),
+    }
+}
+
+/// S15: And your approval is still captured: every owner turn, the approval
+/// among them, is stored once with its text; the chain verifies (I1).
+fn s15_approval_captured(w: &mut World, _text: &str) -> Result<(), String> {
+    let h = hooks(w)?;
+    if h.sent.len() != S15_TURNS.len() {
+        return Err(format!(
+            "sent {} turns, not {}",
+            h.sent.len(),
+            S15_TURNS.len()
+        ));
+    }
+    let stored = h.stored()?;
+    let matched = match_stored(&h.sent, &stored)?;
+    let approval = S15_TURNS[S15_TURNS.len() - 1];
+    if !matched
+        .iter()
+        .any(|s| s.text == approval && s.role == Role::Owner)
+    {
+        return Err("the approval was not stored as the owner's".into());
+    }
+    h.verify()
 }

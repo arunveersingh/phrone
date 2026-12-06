@@ -72,3 +72,13 @@ path = "../tests/owner/run.rs"
 [[test]]
 name = "owner_pending"
 path = "../tests/owner/pending.rs"
+
+# specs/D3 R17: L2 adapter contracts (fixtures in tests/adapters/fixtures/).
+[[test]]
+name = "adapters"
+path = "../tests/adapters/claude_code.rs"
+
+# specs/D3 R18 (S15) through the library APIs, until the S15 steps exist.
+[[test]]
+name = "adapters_owner_only"
+path = "../tests/adapters/owner_only.rs"
