@@ -244,6 +244,7 @@ fn a_fifo_named_like_an_entry_is_set_aside_and_start_does_not_block() {
     let mut fx = Fx::bare();
     let s = make_spool(&fx);
     let n = name(1, "fifo");
+    let _spawn = common::spawn_guard();
     let st = std::process::Command::new("mkfifo")
         .arg(s.join(&n))
         .status()
@@ -366,6 +367,7 @@ fn swapper(
                 let batch: Vec<PathBuf> = (0..FIFO_BATCH)
                     .map(|i| src.join(format!("{tag}-{n}-{i}.fifo")))
                     .collect();
+                let _spawn = common::spawn_guard();
                 let st = std::process::Command::new("mkfifo")
                     .args(&batch)
                     .status()

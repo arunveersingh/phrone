@@ -143,7 +143,11 @@ fn start_errors_display_their_names() {
     fx.stop();
     let mut cfg = fx.config();
     cfg.master = Box::new(phrone_core::keys::testing::FixedMasterKey([MASTER ^ 1; 32]));
-    match Daemon::start_unbound(cfg) {
+    let started = {
+        let _spawn = common::spawn_guard();
+        Daemon::start_unbound(cfg)
+    };
+    match started {
         Err(e @ StartError::WrongMaster) => {
             assert!(e.to_string().contains("wrong-master"), "{e}");
         }
@@ -642,6 +646,7 @@ fn health_errors_are_cut_short_but_present() {
 
 fn phroned(args: &[&str]) -> std::process::Output {
     let tmp = tempfile::tempdir().expect("temp dir");
+    let _spawn = common::spawn_guard();
     Command::new(env!("CARGO_BIN_EXE_phroned"))
         .args(args)
         .env("PHRONE_HOME", tmp.path().join("never-used"))

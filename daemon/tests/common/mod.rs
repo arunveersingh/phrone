@@ -11,9 +11,25 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
+
+/// Held by every child-process spawn in these tests until the child has
+/// exited, and by every daemon start on a home that had a daemon before
+/// (`Fx::try_start`, `Fx::start`, and direct restarts). A spawn that forks
+/// gives the child a copy of every open file, the daemon's lock included,
+/// until the child execs; a daemon restarted in that window finds its home
+/// still locked (`AlreadyRunning` right after a clean stop: once in CI-in-CI,
+/// 2026-12-07; then 4 of 5 runs when only `Fx::start` held this guard, which
+/// lined the forks up right after each start). A first start on a fresh
+/// home needs no guard: no earlier lock file is open there. The lock tests
+/// still see `AlreadyRunning`: their first daemon really holds the lock.
+static SPAWN: Mutex<()> = Mutex::new(());
+
+pub fn spawn_guard() -> MutexGuard<'static, ()> {
+    SPAWN.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 use phrone_core::keys::KeyRing;
 use phrone_core::keys::testing::FixedMasterKey;
@@ -402,6 +418,7 @@ impl Fx {
     }
 
     pub fn try_start(&self) -> Result<Running, StartError> {
+        let _spawn = spawn_guard();
         Daemon::start_unbound(self.config())
     }
 

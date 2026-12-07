@@ -36,6 +36,7 @@ fn bounded<T: Send + 'static>(
 }
 
 fn mkfifo(p: &Path) {
+    let _spawn = common::spawn_guard();
     let st = std::process::Command::new("mkfifo")
         .arg(p)
         .status()

@@ -242,6 +242,7 @@ fn registered_fifo_does_not_block_start() {
     let fx = Fx::bare();
     let db = project_db(&fx, "pf", 1);
     std::fs::remove_file(&db).expect("remove db");
+    let _spawn = common::spawn_guard();
     let st = std::process::Command::new("mkfifo")
         .arg(&db)
         .status()
