@@ -232,7 +232,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
   <div class="card" style="margin-top:16px;border-left:4px solid var(--teal)"><b>How v1 is built</b> (context, containers, components, runtime flows, data model, storage, trust, budgets, learning loops, build order): <a href="ARCHITECTURE-v1.html">ARCHITECTURE-v1.html</a>. This page is the long-term map.</div>
   <div class="card" style="margin-top:8px;border-left:4px solid var(--accent)"><b>v1 scope (decision 028): the judgment ledger.</b> Capture your decisions from conversations and decision docs → you confirm → principles → AGENTS.md / CLAUDE.md. Experiments showed permission prompts carry almost no judgment, while conversations carry a lot. The act/ask engine, SDKs, embedders, training and extra compilers below are the <b>long-term direction</b>, deferred, not cancelled.</div>
   <div class="stat-row">
-    <div class="stat"><b>Phase 1</b><span>judgment ledger: 16 of 32 work items merged (<a href="#status">where we are</a>)</span></div>
+    <div class="stat"><b>Phase 1</b><span>judgment ledger: 27 of 54 work items merged (<a href="#status">where we are</a>)</span></div>
     <div class="stat"><b>4</b><span>contracts hold it together</span></div>
     <div class="stat"><b>16</b><span>event kinds in schema v0</span></div>
     <div class="stat"><b>150 ms</b><span>budget to say act or ask</span></div>
@@ -241,214 +241,182 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
 
 <!-- 00 STATUS (rewritten by hand at each checkpoint; the live item list is BOARD.html) -->
 <section id="status">
-  <div class="kicker">00 · Where we are · 22 Nov 2026, 22:15</div>
-  <h2>16 of 32 work items are merged; T9 and C3 are built and wait for your answers to merge.</h2>
-  <p class="lead">C3, the critical-path item, was built today after your Y22 answer: decisions, questions, facts, wordings and links on top of the event store, with replay. Your Y23 answer (decision 046: forget from every decision state, live partners) is built on top, test-first, with 650 tests passing. It cannot merge until Y24 and Y20 are answered. There is still nothing you can run and try yet.</p>
+  <div class="kicker">00 · Where we are · 8 Dec 2026, 17:30</div>
+  <h2>27 of 54 work items are merged. Your sessions are captured live, and the first extractor is in.</h2>
+  <p class="lead">Since 22 Nov: the ledger core is complete (C3 objects and replay, C4 review flags), the daemon <span class="mono">phroned</span> runs, and Claude Code hooks store every turn (you installed them on 7 Dec). Today E1a merged: when an assistant proposes something in a session, Phrone records it as a candidate decision, with whether you approved it and how sure that is. You cannot accept those candidates yet: that is R1, the review queue, which is next. Daily use (★) needs R1, E1b and K1. At about 3 hours a day that is around 28 Dec to 3 Jan; the full v1 around 20–25 Jan.</p>
 
   <div class="stat-row">
-    <div class="stat st-done"><b>16</b><span>merged on main</span></div>
-    <div class="stat st-built"><b>2</b><span>built and reviewed, wait for your OK to merge (T9, C3)</span></div>
-    <div class="stat st-wait"><b>2</b><span>stopped at the spec, wait for your answers (C2c, T6c)</span></div>
-    <div class="stat st-todo"><b>12</b><span>not started, all behind C3</span></div>
+    <div class="stat st-done"><b>27</b><span>merged on main</span></div>
+    <div class="stat st-built"><b>3</b><span>left for daily use: R1, E1b, K1</span></div>
+    <div class="stat st-wait"><b>0</b><span>wait on you (only Y2, the names, any time)</span></div>
+    <div class="stat st-todo"><b>24</b><span>others: follow-ups and the rest of v1</span></div>
   </div>
 
   <div class="lc-legend" style="margin-top:22px">
     <span><i class="sw box-green-sw"></i>merged</span>
-    <span><i class="sw box-teal-sw"></i>built, not merged</span>
-    <span><i class="sw box-amber-sw"></i>waits on you</span>
+    <span><i class="sw box-accent-sw"></i>next</span>
     <span><i class="sw box-2-sw"></i>not started</span>
     <span class="sep"></span>
-    <span>An arrow means "needs this first".</span>
+    <span>★ needed for daily use. An arrow means "needs this first".</span>
   </div>
   <figure class="card"><div class="fig-scroll">
-  <svg class="diagram" viewBox="0 0 980 392" role="img" aria-label="All 32 work items of version 1 in three rows. Test harness: 11 of 13 merged, T6c waits on question Y17, T9 is built and waits on Y20. Security and ledger core: 5 of 8 merged, C2c waits on Y21, C3 is built and waits on Y24 and Y20, C4 comes after C3. The 11 items for capture, extraction, review and use have not started and all need C3 first.">
+  <svg class="diagram" viewBox="0 0 980 500" role="img" aria-label="All 54 work items of version 1 in four rows. Test harness: 13 of 17 merged. Ledger core and security: 8 of 12 merged. Daemon and capture: 5 of 13 merged, live since 7 December. Extract, review and use: E1a merged; R1, the review queue, is next; then recall, the LLM extractors, learning loops, scopes, the compiler, metrics and dogfood.">
+    <!-- Row A: test harness -->
     <text x="20" y="20" font-weight="600" font-size="12.5">Test harness · tests are written before code</text>
-    <text x="956" y="20" text-anchor="end" class="t-muted" font-size="11.5">11 of 13 merged</text>
-    <rect x="20" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="54" y="52" text-anchor="middle" font-weight="700" font-size="12">T1 ✓</text>
-    <text x="54" y="67" text-anchor="middle" font-size="10" class="t-muted">CI gates</text>
-    <rect x="92" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="126" y="52" text-anchor="middle" font-weight="700" font-size="12">T2 ✓</text>
-    <text x="126" y="67" text-anchor="middle" font-size="10" class="t-muted">test guard</text>
-    <rect x="165" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="199" y="52" text-anchor="middle" font-weight="700" font-size="12">T3 ✓</text>
-    <text x="199" y="67" text-anchor="middle" font-size="10" class="t-muted">scenarios</text>
-    <rect x="237" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="271" y="52" text-anchor="middle" font-weight="700" font-size="12">T4 ✓</text>
-    <text x="271" y="67" text-anchor="middle" font-size="10" class="t-muted">properties</text>
-    <rect x="309" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="343" y="52" text-anchor="middle" font-weight="700" font-size="12">T4b ✓</text>
-    <text x="343" y="67" text-anchor="middle" font-size="10" class="t-muted">lifecycles</text>
-    <rect x="382" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="416" y="52" text-anchor="middle" font-weight="700" font-size="12">T5 ✓</text>
-    <text x="416" y="67" text-anchor="middle" font-size="10" class="t-muted">coverage</text>
-    <rect x="454" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="488" y="52" text-anchor="middle" font-weight="700" font-size="12">T7 ✓</text>
-    <text x="488" y="67" text-anchor="middle" font-size="10" class="t-muted">simulator</text>
-    <rect x="526" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="560" y="52" text-anchor="middle" font-weight="700" font-size="12">T8 ✓</text>
-    <text x="560" y="67" text-anchor="middle" font-size="10" class="t-muted">budgets</text>
-    <rect x="598" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="632" y="52" text-anchor="middle" font-weight="700" font-size="12">T8b ✓</text>
-    <text x="632" y="67" text-anchor="middle" font-size="10" class="t-muted">locks</text>
-    <rect x="671" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="705" y="52" text-anchor="middle" font-weight="700" font-size="12">T6 ✓</text>
-    <text x="705" y="67" text-anchor="middle" font-size="10" class="t-muted">eval + G1</text>
-    <rect x="743" y="30" width="68" height="50" rx="8" class="box-green"/>
-    <text x="777" y="52" text-anchor="middle" font-weight="700" font-size="12">T6b ✓</text>
-    <text x="777" y="67" text-anchor="middle" font-size="10" class="t-muted">set G2</text>
-    <rect x="815" y="30" width="68" height="50" rx="8" class="box-amber"/>
-    <text x="849" y="46" text-anchor="middle" font-weight="700" font-size="12">T6c</text>
-    <text x="849" y="59" text-anchor="middle" font-size="10">set G3</text>
-    <text x="849" y="72" text-anchor="middle" font-size="9.5" font-weight="700" class="t-amber">waits Y17</text>
-    <rect x="888" y="30" width="68" height="50" rx="8" class="box-teal"/>
-    <text x="922" y="46" text-anchor="middle" font-weight="700" font-size="12">T9</text>
-    <text x="922" y="59" text-anchor="middle" font-size="10">sim. owner</text>
-    <text x="922" y="72" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y20</text>
-    <text x="20" y="108" font-weight="600" font-size="12.5">Security and ledger core</text>
-    <text x="956" y="108" text-anchor="end" class="t-muted" font-size="11.5">5 of 8 merged</text>
-    <text x="730" y="110" text-anchor="middle" class="t-accent" font-size="11" font-weight="700">THE ROUTE WAITS HERE</text>
-    <rect x="20" y="118" width="100" height="50" rx="8" class="box-green"/>
-    <text x="70" y="140" text-anchor="middle" font-weight="700" font-size="12">S0 ✓</text>
-    <text x="70" y="155" text-anchor="middle" font-size="10" class="t-muted">threat model</text>
-    <rect x="130" y="118" width="100" height="50" rx="8" class="box-green"/>
-    <text x="180" y="140" text-anchor="middle" font-weight="700" font-size="12">C1 ✓</text>
-    <text x="180" y="155" text-anchor="middle" font-size="10" class="t-muted">event store</text>
-    <rect x="240" y="118" width="100" height="50" rx="8" class="box-green"/>
-    <text x="290" y="140" text-anchor="middle" font-weight="700" font-size="12">C2 ✓</text>
-    <text x="290" y="155" text-anchor="middle" font-size="10" class="t-muted">keys + forget</text>
-    <rect x="350" y="118" width="100" height="50" rx="8" class="box-green"/>
-    <text x="400" y="140" text-anchor="middle" font-weight="700" font-size="12">C2d ✓</text>
-    <text x="400" y="155" text-anchor="middle" font-size="10" class="t-muted">fingerprints</text>
-    <rect x="460" y="118" width="100" height="50" rx="8" class="box-green"/>
-    <text x="510" y="140" text-anchor="middle" font-weight="700" font-size="12">C2b ✓</text>
-    <text x="510" y="155" text-anchor="middle" font-size="10" class="t-muted">OS keystore</text>
-    <rect x="570" y="118" width="100" height="50" rx="8" class="box-amber"/>
-    <text x="620" y="134" text-anchor="middle" font-weight="700" font-size="12">C2c</text>
-    <text x="620" y="147" text-anchor="middle" font-size="10">key backup</text>
-    <text x="620" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-amber">waits Y21</text>
-    <rect x="680" y="118" width="100" height="50" rx="8" class="box-teal" stroke-width="2.6"/>
-    <text x="730" y="134" text-anchor="middle" font-weight="700" font-size="12">C3</text>
-    <text x="730" y="147" text-anchor="middle" font-size="10">objects + replay</text>
-    <text x="730" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-teal">merge: Y24</text>
-    <rect x="810" y="118" width="100" height="50" rx="8" class="box-2"/>
-    <text x="860" y="134" text-anchor="middle" font-weight="700" font-size="12">C4</text>
-    <text x="860" y="147" text-anchor="middle" font-size="10">review flags</text>
-    <text x="860" y="160" text-anchor="middle" font-size="9.5" font-weight="700" class="t-muted">after C3</text>
-    <line x1="780" y1="143" x2="808" y2="143" class="line-amber" marker-end="url(#aY)"/>
-    <text x="20" y="232" font-weight="600" font-size="12.5">Capture → extract → review → use</text>
-    <text x="956" y="232" text-anchor="end" class="t-muted" font-size="11.5">0 of 11 started</text>
-    <rect x="20" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="70" y="309" text-anchor="middle" font-weight="700" font-size="12">D1</text>
-    <text x="70" y="324" text-anchor="middle" font-size="10" class="t-muted">daemon</text>
-    <rect x="140" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="190" y="309" text-anchor="middle" font-weight="700" font-size="12">D2</text>
-    <text x="190" y="324" text-anchor="middle" font-size="10" class="t-muted">turn capture</text>
-    <rect x="260" y="242" width="100" height="40" rx="8" class="box-2"/>
-    <text x="310" y="259" text-anchor="middle" font-weight="700" font-size="12">D3</text>
-    <text x="310" y="274" text-anchor="middle" font-size="10" class="t-muted">host adapters</text>
-    <rect x="260" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="310" y="309" text-anchor="middle" font-weight="700" font-size="12">E1</text>
-    <text x="310" y="324" text-anchor="middle" font-size="10" class="t-muted">extractor</text>
-    <rect x="380" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="430" y="309" text-anchor="middle" font-weight="700" font-size="12">R1</text>
-    <text x="430" y="324" text-anchor="middle" font-size="10" class="t-muted">review queue</text>
-    <rect x="500" y="242" width="100" height="40" rx="8" class="box-2"/>
-    <text x="550" y="259" text-anchor="middle" font-weight="700" font-size="12">L1</text>
-    <text x="550" y="274" text-anchor="middle" font-size="10" class="t-muted">learning loops</text>
-    <rect x="500" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="550" y="309" text-anchor="middle" font-weight="700" font-size="12">K1</text>
-    <text x="550" y="324" text-anchor="middle" font-size="10" class="t-muted">recall</text>
-    <rect x="500" y="342" width="100" height="40" rx="8" class="box-2"/>
-    <text x="550" y="359" text-anchor="middle" font-weight="700" font-size="12">P1</text>
-    <text x="550" y="374" text-anchor="middle" font-size="10" class="t-muted">scopes</text>
-    <rect x="620" y="242" width="100" height="40" rx="8" class="box-2"/>
-    <text x="670" y="259" text-anchor="middle" font-weight="700" font-size="12">M1</text>
-    <text x="670" y="274" text-anchor="middle" font-size="10" class="t-muted">compiler</text>
-    <rect x="740" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="790" y="309" text-anchor="middle" font-weight="700" font-size="12">X1</text>
-    <text x="790" y="324" text-anchor="middle" font-size="10" class="t-muted">metrics + digest</text>
-    <rect x="860" y="292" width="100" height="40" rx="8" class="box-2"/>
-    <text x="910" y="309" text-anchor="middle" font-weight="700" font-size="12">X2</text>
-    <text x="910" y="324" text-anchor="middle" font-size="10" class="t-muted">dogfood</text>
-    <path d="M730,168 V206 H8 V312 H18" class="line-amber" marker-end="url(#aY)"/>
-    <path d="M860,168 V214 H700 V240" class="line" marker-end="url(#aM)"/>
-    <line x1="120" y1="312" x2="138" y2="312" class="line" marker-end="url(#aM)"/>
-    <line x1="240" y1="312" x2="258" y2="312" class="line" marker-end="url(#aM)"/>
-    <path d="M190,292 V262 H258" class="line" marker-end="url(#aM)"/>
-    <line x1="360" y1="312" x2="378" y2="312" class="line" marker-end="url(#aM)"/>
-    <line x1="480" y1="312" x2="498" y2="312" class="line" marker-end="url(#aM)"/>
-    <path d="M490,312 V262 H498" class="line" marker-end="url(#aM)"/>
-    <path d="M490,312 V362 H498" class="line" marker-end="url(#aM)"/>
-    <line x1="600" y1="262" x2="618" y2="262" class="line" marker-end="url(#aM)"/>
-    <path d="M720,262 H790 V290" class="line" marker-end="url(#aM)"/>
-    <line x1="600" y1="312" x2="738" y2="312" class="line" marker-end="url(#aM)"/>
-    <line x1="840" y1="312" x2="858" y2="312" class="line" marker-end="url(#aM)"/>
-    <path d="M600,362 H910 V334" class="line" marker-end="url(#aM)"/>
+    <text x="956" y="20" text-anchor="end" class="t-muted" font-size="11.5">13 of 17 merged</text>
+    <rect x="20" y="30" width="300" height="50" rx="8" class="box-green"/>
+    <text x="170" y="51" text-anchor="middle" font-weight="700" font-size="12">13 merged ✓</text>
+    <text x="170" y="67" text-anchor="middle" font-size="10" class="t-muted">T1–T8b · evals T6, T6b · simulated owner T9, T9b</text>
+    <rect x="340" y="30" width="96" height="50" rx="8" class="box-2"/>
+    <text x="388" y="52" text-anchor="middle" font-weight="700" font-size="12">T6c</text>
+    <text x="388" y="67" text-anchor="middle" font-size="10" class="t-muted">set G3</text>
+    <rect x="446" y="30" width="96" height="50" rx="8" class="box-2"/>
+    <text x="494" y="52" text-anchor="middle" font-weight="700" font-size="12">T6d</text>
+    <text x="494" y="67" text-anchor="middle" font-size="10" class="t-muted">set G4 · spend cap</text>
+    <rect x="552" y="30" width="96" height="50" rx="8" class="box-2"/>
+    <text x="600" y="52" text-anchor="middle" font-weight="700" font-size="12">T9c</text>
+    <text x="600" y="67" text-anchor="middle" font-size="10" class="t-muted">review time</text>
+    <rect x="658" y="30" width="96" height="50" rx="8" class="box-2"/>
+    <text x="706" y="52" text-anchor="middle" font-weight="700" font-size="12">T9d</text>
+    <text x="706" y="67" text-anchor="middle" font-size="10" class="t-muted">load flakes</text>
+    <line x1="436" y1="55" x2="444" y2="55" class="line" marker-end="url(#aM)"/>
+
+    <!-- Row B: ledger core and security -->
+    <text x="20" y="108" font-weight="600" font-size="12.5">Ledger core and security</text>
+    <text x="956" y="108" text-anchor="end" class="t-muted" font-size="11.5">8 of 12 merged</text>
+    <rect x="20" y="118" width="300" height="50" rx="8" class="box-green"/>
+    <text x="170" y="139" text-anchor="middle" font-weight="700" font-size="12">8 merged ✓</text>
+    <text x="170" y="155" text-anchor="middle" font-size="10" class="t-muted">S0 · C1 · C2 · C2b · C2d · C3 · C4 · C4d</text>
+    <rect x="340" y="118" width="96" height="50" rx="8" class="box-2"/>
+    <text x="388" y="140" text-anchor="middle" font-weight="700" font-size="12">C2c</text>
+    <text x="388" y="155" text-anchor="middle" font-size="10" class="t-muted">key backup</text>
+    <rect x="446" y="118" width="96" height="50" rx="8" class="box-2"/>
+    <text x="494" y="140" text-anchor="middle" font-weight="700" font-size="12">C4b</text>
+    <text x="494" y="155" text-anchor="middle" font-size="10" class="t-muted">flag paths</text>
+    <rect x="552" y="118" width="96" height="50" rx="8" class="box-2"/>
+    <text x="600" y="140" text-anchor="middle" font-weight="700" font-size="12">C4c</text>
+    <text x="600" y="155" text-anchor="middle" font-size="10" class="t-muted">model fix</text>
+    <rect x="658" y="118" width="96" height="50" rx="8" class="box-2"/>
+    <text x="706" y="140" text-anchor="middle" font-weight="700" font-size="12">D2a</text>
+    <text x="706" y="155" text-anchor="middle" font-size="10" class="t-muted">anchoring</text>
+
+    <!-- Row C: daemon and capture -->
+    <text x="20" y="196" font-weight="600" font-size="12.5">Daemon and capture · live since 7 Dec</text>
+    <text x="956" y="196" text-anchor="end" class="t-muted" font-size="11.5">5 of 13 merged</text>
+    <rect x="20" y="206" width="300" height="50" rx="8" class="box-green"/>
+    <text x="170" y="227" text-anchor="middle" font-weight="700" font-size="12">5 merged ✓</text>
+    <text x="170" y="243" text-anchor="middle" font-size="10" class="t-muted">D1 daemon · D2 spool · D3 Claude Code · D1f · DEP1</text>
+    <rect x="340" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="375" y="228" text-anchor="middle" font-weight="700" font-size="12">D3k</text>
+    <text x="375" y="243" text-anchor="middle" font-size="10" class="t-muted">Kiro</text>
+    <rect x="416" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="451" y="228" text-anchor="middle" font-weight="700" font-size="12">D3g</text>
+    <text x="451" y="243" text-anchor="middle" font-size="10" class="t-muted">Antigravity</text>
+    <rect x="492" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="527" y="228" text-anchor="middle" font-weight="700" font-size="12">D3c</text>
+    <text x="527" y="243" text-anchor="middle" font-size="10" class="t-muted">cross-check</text>
+    <rect x="568" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="603" y="228" text-anchor="middle" font-weight="700" font-size="12">D3d</text>
+    <text x="603" y="243" text-anchor="middle" font-size="10" class="t-muted">hooks off?</text>
+    <rect x="644" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="679" y="228" text-anchor="middle" font-weight="700" font-size="12">D2b</text>
+    <text x="679" y="243" text-anchor="middle" font-size="10" class="t-muted">benches</text>
+    <rect x="720" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="755" y="228" text-anchor="middle" font-weight="700" font-size="12">D1b</text>
+    <text x="755" y="243" text-anchor="middle" font-size="10" class="t-muted">lows</text>
+    <rect x="796" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="831" y="228" text-anchor="middle" font-weight="700" font-size="12">D1c</text>
+    <text x="831" y="243" text-anchor="middle" font-size="10" class="t-muted">1 save/turn</text>
+    <rect x="872" y="206" width="70" height="50" rx="8" class="box-2"/>
+    <text x="907" y="228" text-anchor="middle" font-weight="700" font-size="12">D1w</text>
+    <text x="907" y="243" text-anchor="middle" font-size="10" class="t-muted">Windows</text>
+
+    <!-- Row D: extract, review, use -->
+    <text x="20" y="290" font-weight="600" font-size="12.5">Extract → review → use</text>
+    <text x="956" y="290" text-anchor="end" class="t-muted" font-size="11.5">1 of 12 merged</text>
+    <rect x="20" y="350" width="100" height="40" rx="8" class="box-green"/>
+    <text x="70" y="367" text-anchor="middle" font-weight="700" font-size="12">E1a ✓ ★</text>
+    <text x="70" y="382" text-anchor="middle" font-size="10" class="t-muted">rules extractor</text>
+    <rect x="150" y="300" width="100" height="40" rx="8" class="box-2"/>
+    <text x="200" y="317" text-anchor="middle" font-weight="700" font-size="12">E1b ★</text>
+    <text x="200" y="332" text-anchor="middle" font-size="10" class="t-muted">local LLM</text>
+    <rect x="150" y="350" width="100" height="40" rx="8" class="box-accent" stroke-width="2.6"/>
+    <text x="200" y="367" text-anchor="middle" font-weight="700" font-size="12" class="t-accent">R1 ★ · next</text>
+    <text x="200" y="382" text-anchor="middle" font-size="10" class="t-muted">review queue</text>
+    <rect x="150" y="400" width="100" height="40" rx="8" class="box-2"/>
+    <text x="200" y="417" text-anchor="middle" font-weight="700" font-size="12">E1c</text>
+    <text x="200" y="432" text-anchor="middle" font-size="10" class="t-muted">cloud LLM</text>
+    <rect x="290" y="300" width="100" height="40" rx="8" class="box-2"/>
+    <text x="340" y="317" text-anchor="middle" font-weight="700" font-size="12">L1</text>
+    <text x="340" y="332" text-anchor="middle" font-size="10" class="t-muted">learning loops</text>
+    <rect x="290" y="350" width="100" height="40" rx="8" class="box-2"/>
+    <text x="340" y="367" text-anchor="middle" font-weight="700" font-size="12">K1 ★</text>
+    <text x="340" y="382" text-anchor="middle" font-size="10" class="t-muted">recall</text>
+    <rect x="290" y="400" width="100" height="40" rx="8" class="box-2"/>
+    <text x="340" y="417" text-anchor="middle" font-weight="700" font-size="12">P1</text>
+    <text x="340" y="432" text-anchor="middle" font-size="10" class="t-muted">scopes</text>
+    <rect x="290" y="450" width="100" height="40" rx="8" class="box-2"/>
+    <text x="340" y="467" text-anchor="middle" font-weight="700" font-size="12">E1e</text>
+    <text x="340" y="482" text-anchor="middle" font-size="10" class="t-muted">rules-file miner</text>
+    <rect x="430" y="300" width="100" height="40" rx="8" class="box-2"/>
+    <text x="480" y="317" text-anchor="middle" font-weight="700" font-size="12">M1</text>
+    <text x="480" y="332" text-anchor="middle" font-size="10" class="t-muted">compiler</text>
+    <rect x="430" y="450" width="100" height="40" rx="8" class="box-2"/>
+    <text x="480" y="467" text-anchor="middle" font-weight="700" font-size="12">E1d</text>
+    <text x="480" y="482" text-anchor="middle" font-size="10" class="t-muted">linker</text>
+    <rect x="570" y="350" width="100" height="40" rx="8" class="box-2"/>
+    <text x="620" y="367" text-anchor="middle" font-weight="700" font-size="12">X1</text>
+    <text x="620" y="382" text-anchor="middle" font-size="10" class="t-muted">metrics + digest</text>
+    <rect x="710" y="350" width="100" height="40" rx="8" class="box-2"/>
+    <text x="760" y="367" text-anchor="middle" font-weight="700" font-size="12">X2</text>
+    <text x="760" y="382" text-anchor="middle" font-size="10" class="t-muted">dogfood</text>
+    <line x1="120" y1="370" x2="148" y2="370" class="line" marker-end="url(#aM)"/>
+    <path d="M134,370 V320 H148" class="line" marker-end="url(#aM)"/>
+    <path d="M134,370 V420 H148" class="line" marker-end="url(#aM)"/>
+    <line x1="250" y1="370" x2="288" y2="370" class="line" marker-end="url(#aM)"/>
+    <path d="M270,370 V320 H288" class="line" marker-end="url(#aM)"/>
+    <path d="M270,370 V420 H288" class="line" marker-end="url(#aM)"/>
+    <path d="M270,370 V470 H288" class="line" marker-end="url(#aM)"/>
+    <line x1="390" y1="320" x2="428" y2="320" class="line" marker-end="url(#aM)"/>
+    <path d="M530,320 H620 V348" class="line" marker-end="url(#aM)"/>
+    <line x1="390" y1="370" x2="568" y2="370" class="line" marker-end="url(#aM)"/>
+    <line x1="670" y1="370" x2="708" y2="370" class="line" marker-end="url(#aM)"/>
+    <path d="M390,420 H760 V392" class="line" marker-end="url(#aM)"/>
+    <text x="830" y="367" font-size="11" class="t-muted">daily use ★:</text>
+    <text x="830" y="382" font-size="11" class="t-muted">E1a, R1, E1b, K1</text>
   </svg></div>
-  <figcaption><b>The whole v1 backlog in one picture.</b> C3 turns stored events into decisions, questions and links, and every item in the bottom row needs it. T6c, T9 and C2c are side branches: they hold up nothing else today. Two needs are not drawn: L1 also needs T9, and needs that are already met (for example E1 needs T6).</figcaption>
+  <figcaption><b>The whole v1 backlog in one picture.</b> The bottom row is the path to using Phrone: E1a finds the decisions, R1 lets you accept or reject them, K1 gives them back to the agent when it is about to ask. The three rows above it are done except for follow-ups that hold nothing up. Needs not drawn: E1d also needs E1b and set G3 (T6c); L1 also needs T9; M1 also needs C4; K1 also needs T8.</figcaption>
   </figure>
 
   <div class="card" style="margin-bottom:14px">
-    <h3>What you are asked, in the order that helps most</h3>
-    <p class="small muted" style="margin:0 0 8px">Each row is one entry on <a href="BOARD.html">BOARD.html</a>, where the full text and every option are. A "Y" id is a question for you.</p>
-    <div class="ask-scroll">
-    <table class="ask-table">
-      <thead><tr><th>Order</th><th>The question</th><th>What I recommend</th><th>What it unblocks</th></tr></thead>
-      <tbody>
-        <tr><td><span class="pill amber">1 · Y20</span></td>
-          <td><b>Let T9 merge.</b> Three parts: approve the test changes the test author made after the review; choose how the dependency security check runs, because the sandbox cannot reach github.com; allow one test that asserts too much to be corrected.</td>
-          <td>Approve the changes. Run the gates yourself for T9, then let that check run offline. Correct the test.</td>
-          <td>T9 now, and every later merge (the second part).</td></tr>
-        <tr><td><span class="pill amber">2 · Y24</span></td>
-          <td><b>One point from the review of your Y23 answer.</b> A decision can be replaced by one that is only proposed, which you can then reject; the same for a question merged into a proposed one.</td>
-          <td>The replacement or merge target must already be confirmed, so it can never be rejected afterwards.</td>
-          <td>The C3 merge, then the 12 items behind it. This is the critical path.</td></tr>
-        <tr><td><span class="pill">3 · Y17</span></td>
-          <td><b>How golden set G3 is scored.</b> Four choices: merges, <span class="mono">assumes</span> links, <span class="mono">part_of</span> trees, and which counts the set holds.</td>
-          <td>Score merges per group. Count direct links only. Report <span class="mono">part_of</span> without a bar. Hold everything in the raw file.</td>
-          <td>T6c.</td></tr>
-        <tr><td><span class="pill">4 · Y21</span></td>
-          <td><b>Key backup.</b> How the backup file is sealed, what happens when the backup folder is away, and what "kept out of system backups" promises.</td>
-          <td>Public-key sealing (one new dependency). Never block: mark the backup stale. Time Machine exclusion on macOS, a plain statement elsewhere.</td>
-          <td>C2c.</td></tr>
-        <tr><td><span class="pill">5 · Y18</span></td>
-          <td><b>Three places where the formal model and approved text disagree:</b> the bar for proposing a principle against scenario S16; the weekly digest in invariant I9; what happens to auto-confirmed decisions after a revoke.</td>
-          <td>Set the bar to 0.7. Follow decision 032 for the digest. After a revoke, send them back to your review queue.</td>
-          <td>L1 and X1, later.</td></tr>
-        <tr><td><span class="pill">6 · Y19</span></td>
-          <td><b>Inputs for the simulated owner:</b> seconds per review action, three readings of the harness spec, a backlog item for paraphrase set G4, the random-seed pass, the test folder.</td>
-          <td>On the board, point by point.</td>
-          <td>Nothing today. Some T9 checks stay pending until answered.</td></tr>
-        <tr><td><span class="pill">7 · Y8</span></td>
-          <td><b>Open threat-model questions</b> Q1 to Q4, Q6, Q8 to Q11 (<span class="mono">docs/security/threat-model.md</span> §7).</td>
-          <td>No recommendation written yet.</td>
-          <td>Needed before D1, E1 and M1.</td></tr>
-        <tr><td><span class="pill">8 · Y2</span></td>
-          <td><b>Register the names:</b> <span class="mono">phrone</span> on crates.io, PyPI and npm; confirm reasonfrom.com.</td>
-          <td>Your action, any time.</td>
-          <td>Nothing.</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="small muted" style="margin:10px 0 0">One test only you can run, because it needs your real OS keystore: <span class="mono">cargo test -p phrone-core --features testing -- --ignored os_keystore</span>. After you answer, the loop starts again with <span class="mono">/loop /run-backlog</span>.</p>
+    <h3>What you are asked</h3>
+    <p class="small" style="margin:0 0 6px"><b>No question waits on you.</b> Every recommendation so far was accepted; the last ones are decisions 062 to 064, today.</p>
+    <ul class="plain-list">
+      <li><span class="pill">Y2</span> Register the names: <span class="mono">phrone</span> on crates.io, PyPI and npm; confirm reasonfrom.com. Any time, blocks nothing.</li>
+      <li><span class="pill">before 28 Dec</span> Refresh the advisory copy for the dependency check (the sandbox can only reach crates.io).</li>
+      <li><span class="pill">when you use them</span> Keep recording hook fixtures in Kiro and Antigravity: D3k and D3g are built from them.</li>
+    </ul>
+    <p class="small muted" style="margin:10px 0 0">The full list, with every option, is on <a href="BOARD.html">BOARD.html</a>. A "Y" id is a question for you.</p>
   </div>
 
   <div class="grid g2">
     <div class="card" style="border-left:4px solid var(--green)">
       <h3>What exists today (merged)</h3>
       <ul class="plain-list">
-        <li><b>Test harness, 11 items.</b> CI gates; a guard that protects approved tests; the scenario runner with scenarios S1 to S22 written and pending until their features exist; property tests with reference lifecycle models; a coverage map; a multi-host simulator; latency budgets; the eval runner with golden sets G1 and G2.</li>
-        <li><b>Threat model.</b> 18 threats; its open questions are Y8.</li>
-        <li><b>Ledger core, 4 items.</b> An append-only event store with a hash chain; one key per decision, and forget; the OS keystore with a passphrase mode; keyed fingerprints.</li>
+        <li><b>Test harness, 13 items.</b> CI gates; a guard that protects approved tests; the scenario runner (S6, S7, S8, S9, S10, S12, S13 and S15 active); property tests; a coverage map; a multi-host simulator; latency budgets; the eval runner with golden sets G1 and G2; the simulated owner.</li>
+        <li><b>Ledger core, 8 items.</b> An append-only event store with a hash chain; one key per decision and forget; the OS keystore with a passphrase mode; keyed fingerprints; decisions, questions, facts, wordings and links with replay; needs-review flags.</li>
+        <li><b>Daemon and capture, 5 items.</b> <span class="mono">phroned</span>, one per home; the <span class="mono">phrone turn</span> hook that never blocks a session and spools when the daemon is down; the Claude Code adapter, <span class="mono">phrone hooks install</span> and <span class="mono">check</span>.</li>
+        <li><b>Extraction (E1a).</b> <span class="mono">phrone extract</span>: proposals and your replies become candidate decisions, in mode none (no model, no network).</li>
+        <li><b>1932 tests pass</b> on main, all 7 CI gates.</li>
       </ul>
     </div>
     <div class="card" style="border-left:4px solid var(--border)">
       <h3>What does not exist yet</h3>
       <ul class="plain-list">
-        <li><b>Built, not merged:</b> the simulated owner (T9), on branch <span class="mono">wp/T9</span>.</li>
-        <li><b>Built, not merged:</b> decisions, questions, facts and links on top of the store, with replay (C3), on branch <span class="mono">wp/C3</span>: 617 tests pass, scenario S10 active.</li>
-        <li><b>Not started:</b> the daemon, capture from Claude Code, Kiro and Antigravity, extraction, the review queue, recall, the learning loops, the compiler to CLAUDE.md and AGENTS.md, and any screen.</li>
+        <li><b>Next, R1:</b> the review queue, where you accept, edit or reject candidates. Until then they wait in the store.</li>
+        <li><b>Then for daily use:</b> extraction with a local model (E1b) and recall (K1), which hands past decisions to the agent before it asks you.</li>
+        <li><b>Later in v1:</b> the cloud extractor, the linker, the rules-file miner, scopes, the learning loops, the compiler to CLAUDE.md and AGENTS.md, metrics and the weekly digest, and any screen.</li>
+        <li><b>Capture beyond Claude Code:</b> Kiro and Antigravity wait for recorded fixtures.</li>
         <li><b>Outside this backlog, still open in PLAN.md:</b> the JSON Schema and the operation catalog for v0, and experiments 3 to 5.</li>
       </ul>
     </div>
@@ -466,12 +434,12 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
         <span class="pill accent">independent review</span><span class="arr">→</span>
         <span class="pill green">merge</span>
       </div>
-      <p class="small muted" style="margin:10px 0 0">When a step needs a decision that is yours, the item is parked, the question becomes a Y entry, and the loop takes another item. When no item is left, the loop stops. That is today's state. T9 and C3 have passed every step except the merge.</p>
+      <p class="small muted" style="margin:10px 0 0">That is tier 1: anything the threat model names, and the store, keys and ledger. Tier 2 items (harness, tooling, docs) skip the separate test author and the mutation run (decision 048). When a step needs a decision that is yours, the question becomes a Y entry with a recommendation. E1a took one day and a half: two review rounds, five mutation runs, four of your decisions.</p>
     </div>
     <div class="card">
       <h3>How to read the ids</h3>
       <p class="small" style="margin:0"><b>T</b> test harness · <b>S</b> security · <b>C</b> ledger core · <b>D</b> daemon and capture · <b>E</b> extraction · <b>R</b> review queue · <b>K</b> recall · <b>P</b> scopes · <b>L</b> learning loops · <b>M</b> compiler · <b>X</b> metrics and dogfood · <b>Y</b> a question for you.</p>
-      <p class="small muted" style="margin:8px 0 0"><span class="mono">wp/T9</span> is a git branch: one item's work, kept apart until it merges into <span class="mono">main</span>. Nothing is ever pushed.</p>
+      <p class="small muted" style="margin:8px 0 0"><span class="mono">wp/E1a</span> was a git branch: one item's work, kept apart until it merged into <span class="mono">main</span>. Nothing is ever pushed.</p>
     </div>
   </div>
 </section>
@@ -604,9 +572,9 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
   <div class="kicker">02 · Build order</div>
   <h2>Contracts → capture → predict → act → harden → open</h2>
   <figure class="card"><div class="fig-scroll">
-  <svg class="diagram" viewBox="0 0 980 300" role="img" aria-label="Roadmap: six phases in sequence. Now: Phase 1, with 16 of 32 work items merged">
+  <svg class="diagram" viewBox="0 0 980 300" role="img" aria-label="Roadmap: six phases in sequence. Now: Phase 1, with 27 of 54 work items merged">
     <line x1="340" y1="12" x2="340" y2="96" class="line-accent dash"/>
-    <text x="346" y="14" class="t-accent" font-size="11" font-weight="700">NOW · 22 Nov 2026</text>
+    <text x="346" y="14" class="t-accent" font-size="11" font-weight="700">NOW · 8 Dec 2026</text>
     <!-- P0 -->
     <text x="20" y="38" font-weight="600" font-size="13">0 · Foundations</text>
     <rect x="160" y="22" width="90" height="24" rx="6" class="box-accent"/>
@@ -618,7 +586,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <text x="20" y="100" class="t-muted" font-size="11">record · mine docs</text>
     <rect x="250" y="68" width="180" height="24" rx="6" class="box-accent"/>
     <rect x="250" y="68" width="90" height="24" rx="6" class="fill-accent"/>
-    <text x="258" y="85" class="t-on" font-size="11.5" font-weight="600">16 of 32</text>
+    <text x="258" y="85" class="t-on" font-size="11.5" font-weight="600">27 of 54</text>
     <text x="348" y="85" class="t-accent" font-size="11.5">items merged</text>
     <text x="250" y="108" class="t-muted" font-size="11.5">◆ 3 weeks of real data · verify ✓</text>
     <!-- P2 -->
@@ -642,7 +610,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 12.5px; border-top: 1
     <text x="850" y="269" font-size="11.5">open · live MCP</text>
     <text x="840" y="292" class="t-muted" font-size="11.5">◆ first embedder</text>
   </svg></div>
-  <figcaption>Each phase earns the next. The engine doesn't act until its shadow predictions have been scored against your real decisions. <b>Now:</b> Phase 1. The bar counts merged work items (16 of 32), not effort: the items still to come are the larger ones. Two contract items of Phase 0 are still open (JSON Schema, operation catalog).</figcaption>
+  <figcaption>Each phase earns the next. The engine doesn't act until its shadow predictions have been scored against your real decisions. <b>Now:</b> Phase 1. The bar counts merged work items (27 of 54), not effort: the items still to come are the larger ones. Two contract items of Phase 0 are still open (JSON Schema, operation catalog).</figcaption>
   </figure>
 
   <figure class="card"><div class="fig-scroll">
@@ -2073,8 +2041,26 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
     <div class="tile ok"><span class="n">043</span>One event kind per lifecycle step; derived steps have no event</div>
     <div class="tile ok"><span class="n">044</span>Eval matches extractions by evidence quote</div>
     <div class="tile ok"><span class="n">045</span>24-word recovery key; restore reapplies forgets</div>
+    <div class="tile ok"><span class="n">046</span>Forget from every decision state</div>
+    <div class="tile ok"><span class="n">047</span>Mutation runs on changed lines</div>
+    <div class="tile ok"><span class="n">048</span>Gates scaled to risk (tiers)</div>
+    <div class="tile ok"><span class="n">049</span>Review flags are derived</div>
+    <div class="tile ok"><span class="n">050</span>Fast mutation suite</div>
+    <div class="tile ok"><span class="n">051</span>Threat answers for daemon and capture</div>
+    <div class="tile ok"><span class="n">052</span>D1 spec answers</div>
+    <div class="tile ok"><span class="n">053</span>Generic hook shim, plain spool</div>
+    <div class="tile ok"><span class="n">054</span>Spool start grace; stdin bound</div>
+    <div class="tile ok"><span class="n">055</span>τ = 0.7; digest; revoke goes to review</div>
+    <div class="tile ok"><span class="n">056</span>Simulated-owner inputs</div>
+    <div class="tile ok"><span class="n">057</span>Defences against poisoned content</div>
+    <div class="tile ok"><span class="n">058</span>D3: Claude Code first</div>
+    <div class="tile ok"><span class="n">059</span>D3 review answers</div>
+    <div class="tile ok"><span class="n">060</span>E1 split in four; rules first</div>
+    <div class="tile ok"><span class="n">061</span>The daemon extracts</div>
+    <div class="tile ok"><span class="n">062</span>Unverified proposals stay uncertain</div>
+    <div class="tile ok"><span class="n">063</span>Pending write honoured on global.db</div>
+    <div class="tile ok"><span class="n">064</span>Unreadable turns skipped and counted</div>
     <div class="tile wait"><span class="n">open · your action</span>Register domain + package names (Y2)</div>
-    <div class="tile wait"><span class="n">open · your answers</span>Y20, Y24, Y17, Y21, Y18, Y19, Y8: see <a href="#status">Where we are</a></div>
   </div>
   <div class="tiles" style="margin-top:8px">
     <div class="tile q"><span class="n">open</span>Matchers vs LLM conditions</div>
@@ -2083,7 +2069,7 @@ eng.decisions.outcome(dp.id, status=<span class="tok-s">"success"</span>)</pre>
       </div>
 </section>
 
-<footer>From PLAN.md, spec/ and docs/decisions/ · 2026-11-08 · "Where we are", the build-order markers and decisions 038 to 045 brought up to date on 2026-11-22 from backlog/backlog.yaml · UI and SDK shapes are examples, not final.</footer>
+<footer>From PLAN.md, spec/ and docs/decisions/ · 2026-11-08 · "Where we are", the roadmap bar and decisions 038 to 064 brought up to date on 2026-12-08 from backlog/backlog.yaml · UI and SDK shapes are examples, not final.</footer>
 </main>
 
 <script>
