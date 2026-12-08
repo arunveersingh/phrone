@@ -1,4 +1,10 @@
-now: null
+now:
+  id: T6c
+  title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
+  step: spec
+  round: 1
+  since: 2026-12-09 01:21
+  tests: "-"
 needs_you:
 - id: Y31
   title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
@@ -27,7 +33,7 @@ items:
   spec: spec/test-harness-v0.md §5; decision 044
   depends:
   - T6
-  status: ready
+  status: in_progress
   note: 'Owner answered Y17 on 2026-11-22 (all recommendations A): (1) merge precision per group, as Exp Q1 counted it (an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question); (2) assumes precision: a link with both ends paired is correct only when the golden set has the same direct link; chain-only links count wrong and are listed; links with an unpaired end are listed, never scored; (3) G3 holds the 9 part_of trees; the runner reports part_of precision without a bar; (4) G3 holds everything in the raw Exp Q1 file (93 question rows, 21 multi-wording questions) and the harness spec line is corrected to the real counts. Still for owner review before merge (not choices): quotes taken from G1/G2 or written from the transcript; Q59, Q60, Q62, Q63 need quotes from S2-41; the 5 assumes links to E1, E2, E2b become fact items (decision 031); the 17 doubts in section 6 of the raw file are the owner''s to settle label by label.'
 - id: T6d
   wp: WP-T
