@@ -70,6 +70,36 @@ pub fn registry() -> Registry {
         s15_labelled_owner_only,
     );
     r.register("your approval is still captured", s15_approval_captured);
+    // S8, S9 and S19 case 1 (specs/E1a R23)
+    use crate::extract_steps as e;
+    r.register("the assistant proposes", e::assistant_proposes);
+    r.register("the session ends without your approval", e::session_ends);
+    r.register("you reply", e::you_reply);
+    r.register(
+        "the assistant then adds details to the plan",
+        e::assistant_adds,
+    );
+    r.register(
+        "the assistant then changes part of the approved plan",
+        e::assistant_changes,
+    );
+    r.register(
+        "the decision stays assistant-origin",
+        e::stays_assistant_origin,
+    );
+    r.register(
+        "it is never shown as your decision",
+        e::never_shown_as_yours,
+    );
+    r.register("the decision is flagged uncertain", e::flagged_uncertain);
+    r.register("the decision is approved", e::decision_approved);
+    r.register(
+        "the added parts are listed separately and not approved",
+        e::added_listed,
+    );
+    r.register("LLM mode is", e::llm_mode);
+    r.register("a whole simulated week runs", e::simulated_week);
+    r.register("zero network calls are made", e::zero_network_calls);
     r
 }
 

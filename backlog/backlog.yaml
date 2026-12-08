@@ -1,4 +1,9 @@
-now: null
+now:
+  id: E1a
+  title: Rule-based extractor (mode none), phrone extract, S8, S9, S19 case 1
+  step: "tests (ddbe810) and implementation (19aa268) committed; CI running; then mutation, review, owner unlock for S8/S9 Status (2026-12-07 23:50)"
+  round: 1
+  since: 2026-12-07 12:27
 needs_you:
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
@@ -33,6 +38,7 @@ items:
   spec: specs/D3/mutation.md "Load flakes"; D2 R5
   depends: []
   status: ready
+  note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass.'
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -88,7 +94,7 @@ items:
   depends:
   - D3
   - T6
-  status: ready
+  status: in_progress
   note: 'Decision 057 §1: E1 evals include an injection test corpus; mined rules from files the owner did not write carry their author and stay proposals. Decision 060: rules propose decisions only, no questions or links.'
 - id: E1b
   wp: WP3
@@ -97,7 +103,7 @@ items:
   depends:
   - E1a
   status: ready
-  note: 'New dependency (HTTP client) decided in its spec.'
+  note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
 - id: E1c
   wp: WP3
   title: 'Extractor LLM mode cloud (Claude API, Batch API, cost preview, monthly cap)'
@@ -106,6 +112,13 @@ items:
   - E1a
   status: ready
   note: 'Spend: needs the owner cap before any live call.'
+- id: E1e
+  wp: WP3
+  title: 'Rules-file miner (decision 013): mine CLAUDE.md / AGENTS.md / steering files as proposals; author label for files the owner did not write (threat T6)'
+  spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
+  depends:
+  - R1
+  status: ready
 - id: E1d
   wp: WP3
   title: 'Linker: same_as and assumes links, with G3'
@@ -121,7 +134,7 @@ items:
   depends:
   - E1a
   status: ready
-  note: 'Decision 057 §1: a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in P1, whichever builds accept first). Decision 058 §5: the Claude Code permission flow (api-v0 §6, decide/resolve) comes with R1 and K1.'
+  note: 'Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). Decision 057 §1: a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in P1, whichever builds accept first). Decision 058 §5: the Claude Code permission flow (api-v0 §6, decide/resolve) comes with R1 and K1.'
 - id: P1
   wp: WP5
   title: Scopes, promote, suggest, related recall, overrides; S4, S21, S22
@@ -460,6 +473,12 @@ log:
 - '2026-12-04 23:23 D3: review (no high; M1 start check could hang on a FIFO, M2 symlinked settings replaced) fixed test-first with L5-L8; decision 059 (owner: write through symlink, PHRONE_HOME as --home, D3d). CI runs 1-3 failed on test races only (S15 stop, D2 guarded() Arc, macOS pipe inherited by a concurrent spawn in turn_limits); each fixed without changing an assertion. S15 active (owner trailer, 1bbaa7e). CI run 4: 7/7 PASS, 1795 pass, 0 fail, 22 ignored. Mutation run started.'
 - '2026-12-07 01:00 D3 merged (3176f43, owner trailer for S15). Mutation: 259 mutants in-diff (167 caught, 52 unviable, 2 loop timeouts, 38 missed); 11 caught by other packages (re-run on the workspace; first re-run misled: core-only baseline, load flakes), 23 real gaps closed by 23 tests from a separate test author, 4 equivalent (specs/D3/mutation.md). CI run 5 failed test+harness on S13 (no turn stored live; 10/10 alone); owner chose isolate: harness steps tests run one at a time, no assertion changed; T9d added. CI run 6: all 7 gates PASS (1818 pass, 0 fail, 22 ignored).'
 - '2026-12-07 11:40 Owner installed the hooks (phrone hooks install --record-fixtures); health: hooks ok, capture claude-code full, 6 turns stored, 0 lost. DEP1 merged (dda28a6): yanked pin-project-lite bumped; first CI failed deny (offline, crate not fetched: cargo fetch) and harness (daemon restart saw AlreadyRunning: a forked child kept the lock fd; guard on every restart and spawn, 10/10; no assertion changed). CI 7/7 (1818 pass). Decision 060: E1 split into E1a-E1d (owner chose every recommendation).'
+- '2026-12-07 12:27 E1a spec written (decisions 060, 061). Before tests, the draft rules were run in Python over the private G1/G2 transcripts: 2 candidates on G1 (at most 1 correct), 0 on G2; owner chose conservative rules (recommendation markers only; precision gated only when non-empty): now 0 candidates on both.'
+- '2026-12-07 23:57 E1a tests committed (ddbe810, separate test author; 16 unclear points settled in the spec, safer reading each time: a reply with ? never approves, empty reply approves nothing, R12 never falls back to global.db, nope stays uncertain pending the owner). Implementation committed (19aa268): core rules and provider trait, daemon extract job and POST /v0/extract, phrone extract, cassettes none-G1/G2 (0 candidates), S8/S9/S19 case 1 steps. New tests pass by package; owner ran the 2 bound-socket CLI tests: pass. Full CI running.'
+- '2026-12-07 23:57 Owner asked for a timeline. Estimate (rough, +-30%): at 3 h/day of open session, milestone 1 (daily use: E1a, R1, E1b, K1; about 50 session-hours) around 2026-12-28 to 2027-01-03; full v1 (L1, M1, X1; about 45 more) around 2027-01-20 to 01-25; X2 v1 check around mid-February. Leaving the session running for CI and mutation runs moves this toward 12-18..12-23 and early January.'
+- '2026-12-08 01:17 E1a CI run 1: fmt, clippy, deny, guard, coverage PASS; test FAIL (daemon spool_limits: replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo, each one call over the 5 s guard while the owner ran cargo test beside CI; alone 5/5 pass, 7.3 s; E1a does not touch replay or the FIFO paths). Load flake, recorded for the owner next to T9d; no test changed. harness FAIL: the threat model still named backlog id E1 (split by decision 060 in 8c3efbd, so main fails this gate too); T5 -> E1a, T13 -> S19, E1c, T6 -> none yet (E1a leaves file mining out; no backlog item mines rules files yet: owner question). Harness gate alone PASS.'
+- '2026-12-08 07:11 Owner chose every Y27 recommendation (decision 062): R8b stays; forgotten-candidate fix in R1 (clear keyed fingerprint); late replies wait for the trigger item; spool_limits flake to T9d; new item E1e (rules-file miner, T6); nope/nah reject. E1a review round 1: findings 1, 3, 5, 6 and the index part of 2 fixed test-first (c3297db tests, cc0ea3c fixes). Mutation run 1: 341 mutants, 228 caught, 28 unviable, 70 missed (63 in the time parser), 15 timeouts; 18 gap tests by the test author (e12cf74); iterate run going.'
+- '2026-12-08 11:24 E1a mutation run 2 (iterate): 272 mutants, 233 caught, 22 unviable, 14 missed, 3 timeouts (hangs by construction: statement loop). 9 real gaps closed by implementer-written tests (0364f96): time signs and single separators, mixed fences, live_turns, unreadable index, candidate pending. 5 equivalent (constant date offsets, turns[i] is the proposal), cli status O (owner-run). Found Y28 (pending honoured only on turns.db). nope/nah reject (87d3a40). Run 3 going (274 mutants: lines moved). specs/E1a/mutation.md.'
 health:
   tests: 'D3 wp/D3: all 7 CI gates PASS (summed result lines 1818 pass, 0 fail, 22 ignored, incl. fixed- and random-seed passes); S15 active and passing'
   coverage: 56/57 covered, 1 pending

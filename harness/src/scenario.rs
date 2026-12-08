@@ -311,6 +311,8 @@ pub struct World {
     pub names: std::collections::BTreeMap<String, String>,
     /// The shim, the spool and the real daemon (specs/D2 R13, R14).
     pub hooks: Option<crate::steps::Hooks>,
+    /// The daemon and the rules for S8, S9, S19 (specs/E1a R23).
+    pub extract: Option<crate::extract_steps::ExtractWorld>,
 }
 
 pub type StepFn = fn(&mut World, &str) -> Result<(), String>;

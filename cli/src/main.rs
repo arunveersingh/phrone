@@ -78,7 +78,7 @@ fn run(started: Instant) {
         Some("hook") => {
             return run_hook(started, &args[1..], phrone_home.as_deref(), home.as_deref());
         }
-        Some("fixtures") | Some("hooks") => {
+        Some("fixtures") | Some("hooks") | Some("extract") => {
             let r = admin(&args, phrone_home.as_deref(), home.as_deref());
             for l in &r.out {
                 println!("{l}");
@@ -167,7 +167,7 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
 
 /// Flags of the admin commands: values by name, and the switches seen.
 fn flags(
@@ -211,6 +211,24 @@ fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Repo
         args.first().map(String::as_str),
         args.get(1).map(String::as_str),
     );
+    if sub.0 == Some("extract") {
+        // specs/E1a R15.
+        let (v, _) = match flags(&args[1..], &["--host", "--session", "--home"], &[]) {
+            Ok(x) => x,
+            Err(e) => return usage(e),
+        };
+        if v.contains_key("--session") && !v.contains_key("--host") {
+            return usage("--session needs --host".into());
+        }
+        return match find_home(v.get("--home").cloned(), phrone_home, home) {
+            Ok(h) => phrone_cli::extract::run(
+                &h,
+                v.get("--host").map(String::as_str),
+                v.get("--session").map(String::as_str),
+            ),
+            Err(e) => usage(e),
+        };
+    }
     let rest = args.get(2..).unwrap_or(&[]);
     match sub {
         (Some("hooks"), Some("install")) => {

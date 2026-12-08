@@ -106,6 +106,8 @@ pub struct StoredTurn {
     pub standing: Standing,
     pub text: String,
     pub caller: Value,
+    /// The store clock when the turn was stored (header `recorded_at`).
+    pub recorded_at: String,
 }
 
 /// Turn-log errors.
@@ -136,6 +138,8 @@ pub struct TurnLog {
     by_standing: [u64; 4],
     /// Every host with at least one stored turn (specs/D3 R16).
     hosts: BTreeSet<String>,
+    /// Every `(host, session)` with at least one stored turn (specs/E1a).
+    sessions: BTreeSet<(String, String)>,
 }
 
 /// The content-key subject of a session (R15).
@@ -159,6 +163,7 @@ impl TurnLog {
             owner: BTreeMap::new(),
             by_standing: [0; 4],
             hosts: BTreeSet::new(),
+            sessions: BTreeSet::new(),
         };
         for (seq, bytes) in tl.store.stored()? {
             let v: Value = serde_json::from_slice(&bytes)
@@ -270,40 +275,104 @@ impl TurnLog {
         self.by_standing[standing.index()]
     }
 
+    /// Every `(host, session)` with at least one stored turn, ordered
+    /// (specs/E1a design §1). A forgotten session may still be listed.
+    pub fn sessions(&self) -> Vec<(String, String)> {
+        self.sessions.iter().cloned().collect()
+    }
+
     /// Every stored turn, decrypted, in store order.
     pub fn turns(&self) -> Result<Vec<StoredTurn>, TurnLogError> {
+        self.collect(Only::All).map(|(t, _)| t)
+    }
+
+    /// Every turn whose text is still there, in store order, in one pass
+    /// over the store (specs/E1a R14; review finding 3: extraction reads
+    /// the log once, not once per session). A turn event that cannot be
+    /// read is left out and its sequence number listed (R14b, decision
+    /// 064); only a store that cannot be listed fails.
+    pub fn live_turns(&self) -> Result<LiveTurns, TurnLogError> {
+        self.collect(Only::Live)
+            .map(|(turns, unreadable)| LiveTurns { turns, unreadable })
+    }
+
+    /// The turns of one session in store order, leaving out turns whose
+    /// text was forgotten (specs/E1a R14).
+    pub fn session_turns(
+        &self,
+        host: &str,
+        session: &str,
+    ) -> Result<Vec<StoredTurn>, TurnLogError> {
+        self.collect(Only::Session(host, session)).map(|(t, _)| t)
+    }
+
+    /// `turns()` (every turn; a forgotten text is an error), or the live
+    /// turns of every session or of one (a forgotten text is left out).
+    /// With `Only::Live`, an event that cannot be read is listed in the
+    /// second value instead of failing the whole read.
+    fn collect(&self, only: Only<'_>) -> Result<(Vec<StoredTurn>, Vec<u64>), TurnLogError> {
         let mut out = Vec::new();
+        let mut unreadable = Vec::new();
         for (seq, bytes) in self.store.stored()? {
-            let v: Value = serde_json::from_slice(&bytes)
-                .map_err(|e| TurnLogError::Invalid(format!("event {seq}: not JSON: {e}")))?;
-            let p = &v["predicate"];
-            if p["header"]["kind"].as_str() != Some(TURN_KIND) {
-                continue;
+            match self.read_one(seq, &bytes, only) {
+                Ok(Some(t)) => out.push(t),
+                Ok(None) => {}
+                Err(_) if only == Only::Live => unreadable.push(seq),
+                Err(e) => return Err(e),
             }
-            let m = Meta::from_body(seq, &p["body"])?;
-            let content = self.store.content(seq)?.ok_or_else(|| {
-                TurnLogError::Invalid(format!(
-                    "event {seq}: the text is not available (forgotten)"
-                ))
-            })?;
-            let text = content["text"]
-                .as_str()
-                .ok_or_else(|| TurnLogError::Invalid(format!("event {seq}: content has no text")))?
-                .to_string();
-            out.push(StoredTurn {
-                seq,
-                event_id: p["header"]["event_id"].as_str().unwrap_or("").to_string(),
-                turn_id: m.turn_id,
-                host: m.host,
-                session_id: m.session_id,
-                project: m.project,
-                role: m.role,
-                standing: m.standing,
-                text,
-                caller: p["body"]["caller"].clone(),
-            });
         }
-        Ok(out)
+        Ok((out, unreadable))
+    }
+
+    /// One stored event as a turn: `None` when it is not a turn, is of
+    /// another session, or its text was forgotten (except for `All`).
+    fn read_one(
+        &self,
+        seq: u64,
+        bytes: &[u8],
+        only: Only<'_>,
+    ) -> Result<Option<StoredTurn>, TurnLogError> {
+        let v: Value = serde_json::from_slice(bytes)
+            .map_err(|e| TurnLogError::Invalid(format!("event {seq}: not JSON: {e}")))?;
+        let p = &v["predicate"];
+        if p["header"]["kind"].as_str() != Some(TURN_KIND) {
+            return Ok(None);
+        }
+        let m = Meta::from_body(seq, &p["body"])?;
+        if let Only::Session(h, s) = only
+            && (m.host != h || m.session_id != s)
+        {
+            return Ok(None);
+        }
+        let content = match self.store.content(seq)? {
+            Some(c) => c,
+            None if only != Only::All => return Ok(None),
+            None => {
+                return Err(TurnLogError::Invalid(format!(
+                    "event {seq}: the text is not available (forgotten)"
+                )));
+            }
+        };
+        let text = content["text"]
+            .as_str()
+            .ok_or_else(|| TurnLogError::Invalid(format!("event {seq}: content has no text")))?
+            .to_string();
+        Ok(Some(StoredTurn {
+            seq,
+            event_id: p["header"]["event_id"].as_str().unwrap_or("").to_string(),
+            turn_id: m.turn_id,
+            host: m.host,
+            session_id: m.session_id,
+            project: m.project,
+            role: m.role,
+            standing: m.standing,
+            text,
+            caller: p["body"]["caller"].clone(),
+            recorded_at: p["header"]["recorded_at"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+        }))
     }
 
     /// The underlying store (file scans and chain checks in tests).
@@ -316,6 +385,10 @@ impl TurnLog {
         if !self.hosts.contains(host) {
             self.hosts.insert(host.to_string());
         }
+        let key = (host.to_string(), session.to_string());
+        if !self.sessions.contains(&key) {
+            self.sessions.insert(key);
+        }
         if role == Role::Owner && standing == Standing::HumanObserved {
             *self
                 .owner
@@ -323,6 +396,22 @@ impl TurnLog {
                 .or_default() += 1;
         }
     }
+}
+
+/// Which turns `collect` gives.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Only<'a> {
+    All,
+    Live,
+    Session(&'a str, &'a str),
+}
+
+/// What `live_turns()` read: the turns, and the sequence numbers of turn
+/// events it could not read (R14b, decision 064).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveTurns {
+    pub turns: Vec<StoredTurn>,
+    pub unreadable: Vec<u64>,
 }
 
 /// The clear metadata of a stored turn.

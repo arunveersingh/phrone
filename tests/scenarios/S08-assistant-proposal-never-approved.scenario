@@ -1,6 +1,6 @@
 Scenario: S8 The assistant proposes, and you never approve
 Serves: decision 024 (silence is unknown), decision 030 (§6 approval quality), Exp 2b
-Status: pending(E1 extractor)
+Status: active
 
 # elaboration: the proposal text is a placeholder
 Given the assistant proposes "use SQLite for the store" in a session

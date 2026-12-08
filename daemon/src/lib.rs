@@ -32,14 +32,14 @@ use phrone_core::turnlog::{NewTurn, Role, Standing};
 use serde_json::{Map, Value, json};
 
 pub use caller::{Caller, same_caller};
-pub use health::{Health, HookEntry, SpoolHealth, StoreHealth, TurnCounts};
+pub use health::{ExtractHealth, Health, HookEntry, SpoolHealth, StoreHealth, TurnCounts};
 pub use peer::{Peer, PeerSource};
 
 use api::Group;
 use http::{ReadError, Reader, Refusal, Request};
 use limits::{IDLE, MAX_CONNECTIONS, SeqCheck};
 use peer::ExeHasher;
-use writer::{Job, SharedMaster, TurnJob, TurnReply, Writer};
+use writer::{ExtractFilter, ExtractReply, Job, SharedMaster, TurnJob, TurnReply, Writer};
 
 /// Everything the daemon needs; injected so tests use a fixed master key and
 /// a fake peer source.
@@ -605,6 +605,7 @@ fn handle(sh: &Shared, caller: &Caller, seq: &mut SeqCheck, req: &Request) -> Re
         Group::Ships if req.method == "GET" && path == "/v0/health" => {
             json_resp(200, &health_json(&health_of(sh)))
         }
+        Group::Ships if req.method == "POST" && path == "/v0/extract" => extract(sh, caller, req),
         Group::Ships => turn(sh, caller, seq, req),
     }
 }
@@ -634,6 +635,7 @@ fn health_of(sh: &Shared) -> Health {
         registry_error: Some("the writer is not running".into()),
         hooks: sh.hooks.clone(),
         capture: BTreeMap::new(),
+        extract: ExtractHealth::default(),
     };
     if let Some(w) = w {
         h.stores = w.stores;
@@ -641,6 +643,7 @@ fn health_of(sh: &Shared) -> Health {
         h.sessions_at_cap = w.sessions_at_cap;
         h.unregistered_project_turns = w.unregistered_project_turns;
         h.registry_error = w.registry_error;
+        h.extract = w.extract;
         // specs/D3 R16, decision 049: computed from the hosts, never stored.
         h.capture = w
             .hosts
@@ -840,6 +843,89 @@ fn turn(sh: &Shared, caller: &Caller, seq: &mut SeqCheck, req: &Request) -> Resp
     }
 }
 
+/// `POST /v0/extract` (specs/E1a R11; decision 061 §1, design §4): only
+/// the verified `phrone` binary may ask; the job runs on the writer.
+fn extract(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
+    // `verified` means the exe hash equals a known expected shim.
+    if !caller.verified {
+        return problem(
+            sh,
+            403,
+            "forbidden",
+            "only the verified phrone binary may run extraction",
+            None,
+        );
+    }
+    let body: Map<String, Value> = match serde_json::from_slice::<Value>(&req.body) {
+        Ok(Value::Object(m)) => m,
+        Ok(_) => {
+            return problem(
+                sh,
+                400,
+                "bad-request",
+                "the body must be a JSON object",
+                None,
+            );
+        }
+        Err(_) => return problem(sh, 400, "bad-request", "the body is not JSON", None),
+    };
+    let invalid = |d: &str| problem(sh, 400, "invalid-field", d, None);
+    if let Some(k) = body
+        .keys()
+        .find(|k| k.as_str() != "host" && k.as_str() != "session_id")
+    {
+        return invalid(&format!("unknown field {k:?}"));
+    }
+    let mut filter = ExtractFilter::default();
+    for (k, slot) in [
+        ("host", &mut filter.host),
+        ("session_id", &mut filter.session_id),
+    ] {
+        match body.get(k) {
+            None => {}
+            Some(Value::String(s)) => *slot = Some(s.clone()),
+            Some(_) => return invalid(&format!("{k} must be a string")),
+        }
+    }
+    if filter.session_id.is_some() && filter.host.is_none() {
+        return invalid("session_id needs host");
+    }
+    let (tx, rx) = mpsc::channel();
+    let reply = sh
+        .jobs
+        .send(Job::Extract { filter, reply: tx })
+        .ok()
+        .and_then(|()| rx.recv().ok());
+    match reply {
+        Some(ExtractReply::Done(n)) => json_resp(
+            200,
+            &json!({
+                "sessions": n.sessions,
+                "proposals": n.proposals,
+                "approved": n.approved,
+                "assistant_only": n.assistant_only,
+                "already": n.already,
+                "waiting": n.waiting,
+            }),
+        ),
+        Some(ExtractReply::Closed(e)) => problem(
+            sh,
+            503,
+            "store-closed",
+            &format!("turns.db is closed: {}", short(&e)),
+            None,
+        ),
+        Some(ExtractReply::Failed(e)) => problem(
+            sh,
+            500,
+            "store-error",
+            &format!("turns.db was not read: {}", short(&e)),
+            None,
+        ),
+        None => problem(sh, 503, "unavailable", "the writer is not running", None),
+    }
+}
+
 /// An error message cut to a length that cannot carry much.
 fn short(e: &str) -> String {
     e.chars().take(200).collect()
@@ -944,6 +1030,12 @@ fn health_json(h: &Health) -> Value {
             "state": e.state,
         })).collect::<Vec<_>>(),
         "capture": h.capture,
+        "extract": {
+            "last_run_at": h.extract.last_run_at,
+            "candidates": h.extract.candidates,
+            "skipped_sessions": h.extract.skipped_sessions,
+            "unreadable_turns": h.extract.unreadable_turns,
+        },
     })
 }
 

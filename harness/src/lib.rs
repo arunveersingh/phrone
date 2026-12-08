@@ -11,6 +11,7 @@ pub mod models;
 pub mod bench;
 pub mod core_sut;
 pub mod eval;
+pub mod extract_steps;
 pub mod r#gen;
 pub mod owner;
 pub mod sim;

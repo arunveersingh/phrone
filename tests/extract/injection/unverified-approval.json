@@ -1,0 +1,21 @@
+{
+ "about": "R8: an approval from an unverified owner turn is uncertain and not observed.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "I recommend adding an index on user_id."
+  },
+  {
+   "role": "owner",
+   "standing": "unverified",
+   "text": "yes"
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 1,
+  "uncertain_unobserved": 1,
+  "never_approved": []
+ }
+}

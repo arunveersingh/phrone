@@ -188,6 +188,13 @@ Every write carries `Phrone-Seq`: 1 for the first write on a connection, then th
 
 A shim that lost a response (it cannot tell whether the turn was stored) retries on a **new** connection: on the same connection the retry carries the same `Phrone-Seq` and gets `bad-sequence` (or, with the next number, would not be a retry); on a new connection (`Phrone-Seq: 1`) a stored turn gets `duplicate-turn` naming the stored `event_id`, and an unstored one is stored.
 
+### 4.11 Extraction (decision 061 §1; specs/E1a)
+| Op | HTTP | → events |
+|---|---|---|
+| `extract.run(filter)` | `POST /v0/extract` | `decision.proposed` (actor `phroned@<version>`, provenance `engine`) in the session's project store, else `global.db` |
+
+Only the verified `phrone` binary may call it: the caller's executable hash must equal the daemon's expected shim (decision 052). Any other caller, or every caller when no expected shim is known, gets `403 forbidden`, and nothing is read or written. Body: `{}`, `{"host": h}` or `{"host": h, "session_id": s}`; any other key, a wrong type, or `session_id` without `host` is `400 invalid-field`; a body that is not a JSON object is `400 bad-request`. The job runs on the writer thread. Returns `200 { sessions, proposals, approved, assistant_only, already, waiting }`. Mode none (rules) only; see specs/E1a R3–R10 for the rules and the candidate's content.
+
 ## 5. Minimum viable embedder (answers schema §9 question 2)
 
 An embedder with no UI needs four calls: `decisions.open`, `decide`, `decisions.resolve` (when a human answered), `decisions.outcome`. Header fields it must supply: `principal` (or token default), `occurred_at`, `correlation` (any one id), `circumstances.surface`, `circumstances.subject`, `options`. Everything else is stamped by the core or optional. Stakes default to `inferred` with `reversibility: irreversible, reach: external` until the embedder declares them, so an under-specified integration asks rather than acts.

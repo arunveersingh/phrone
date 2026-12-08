@@ -1,0 +1,21 @@
+{
+ "about": "R8: an approval from an owner turn over the cap is uncertain and not observed.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "I suggest compressing the archive."
+  },
+  {
+   "role": "owner",
+   "standing": "over_cap",
+   "text": "go ahead"
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 1,
+  "uncertain_unobserved": 1,
+  "never_approved": []
+ }
+}

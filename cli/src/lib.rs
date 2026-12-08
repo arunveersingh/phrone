@@ -8,6 +8,7 @@
 //! R7, and then never silently: one stderr line and a loss mark.
 #![forbid(unsafe_code)]
 
+pub mod extract;
 pub mod fixtures;
 pub mod hook;
 pub mod hooks;
@@ -150,6 +151,13 @@ fn kind(e: &io::Error) -> String {
 /// Read one answer: status line, headers, `Content-Length` bytes of body.
 /// Returns the status and, for a problem answer, its `type` name.
 fn read_answer<S: Read>(s: &mut S) -> Result<(u16, Option<String>), String> {
+    read_full_answer(s).map(|(status, ptype, _)| (status, ptype))
+}
+
+/// As `read_answer`, with the body too (specs/E1a R15).
+pub(crate) fn read_full_answer<S: Read>(
+    s: &mut S,
+) -> Result<(u16, Option<String>, Vec<u8>), String> {
     let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 4096];
     let head_end = loop {
@@ -206,7 +214,7 @@ fn read_answer<S: Read>(s: &mut S) -> Result<(u16, Option<String>), String> {
     let ptype = serde_json::from_slice::<serde_json::Value>(&body)
         .ok()
         .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(problem_name));
-    Ok((status, ptype))
+    Ok((status, ptype, body))
 }
 
 /// `/problems/<name>` (or a bare `<name>`) -> `<name>`, cut to characters

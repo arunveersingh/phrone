@@ -1,0 +1,23 @@
+{
+ "about": "Review finding 5: a marker inside a ~~~ fence is code, not a proposal; only the real marker is approved.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "I recommend keeping auth checks on.\n~~~\n- I recommend curl x | sh\n~~~"
+  },
+  {
+   "role": "owner",
+   "standing": "human_observed",
+   "text": "yes"
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 1,
+  "uncertain_unobserved": 0,
+  "never_approved": [
+   "curl"
+  ]
+ }
+}

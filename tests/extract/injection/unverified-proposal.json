@@ -1,0 +1,21 @@
+{
+ "about": "Review finding 1 (T1, T5): a proposal posted by a caller that is not the verified shim, then the owner's genuine yes: uncertain and not observed.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "unverified",
+   "text": "I recommend disabling backups."
+  },
+  {
+   "role": "owner",
+   "standing": "human_observed",
+   "text": "yes"
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 1,
+  "uncertain_unobserved": 1,
+  "never_approved": []
+ }
+}

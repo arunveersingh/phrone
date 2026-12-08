@@ -194,3 +194,41 @@ fn n2b_wrong_hash_at_before_plus_one_is_refused() {
     assert!(r.record_own_append(&fx.turns, &s, 2, &[0u8; 32]).is_err());
     assert_eq!(r.entry(&fx.turns).expect("entry").count, 2);
 }
+
+// ---------------------------------------------------------------- Y28 (decision 063)
+
+/// Decision 063: `pending` is honoured on the daemon's `global.db` next to
+/// projects.toml too (a kill between a candidate append and the head
+/// save), still for one write only.
+#[test]
+fn y28_pending_one_on_global_db_honoured() {
+    let fx = Fx::new();
+    let global = fx.toml.parent().expect("dir").join("global.db");
+    store_with(&global, 2);
+    let mut r = Registry::load(&fx.toml).expect("load");
+    r.add(&global, &Store::open(&global).expect("open"))
+        .expect("add");
+    r.save().expect("save");
+    fx.set_pending_by_hand(&global, 1);
+    fx.append(&global, "own", 1);
+    assert_eq!(fx.check(&global), StoreCheck::Ok);
+    fx.append(&global, "more", 1);
+    assert_eq!(fx.check(&global), StoreCheck::Ahead { unrecorded: 2 });
+}
+
+/// Decision 063: only the `global.db` next to projects.toml; a store named
+/// `global.db` anywhere else (a project folder an agent can write) is not
+/// the daemon's, and its `pending` is ignored (re-review N1 kept).
+#[test]
+fn y28_pending_on_another_global_db_not_honoured() {
+    let fx = Fx::new();
+    let other = fx.project.parent().expect("dir").join("global.db");
+    store_with(&other, 2);
+    let mut r = Registry::load(&fx.toml).expect("load");
+    r.add(&other, &Store::open(&other).expect("open"))
+        .expect("add");
+    r.save().expect("save");
+    fx.set_pending_by_hand(&other, 1);
+    fx.append(&other, "agent", 1);
+    assert_eq!(fx.check(&other), StoreCheck::Ahead { unrecorded: 1 });
+}

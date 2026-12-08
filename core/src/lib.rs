@@ -3,12 +3,14 @@
 
 pub mod adapter;
 pub mod bound;
+pub mod extract;
 pub mod fingerprint;
 pub mod hookcfg;
 pub mod jcs;
 pub mod keys;
 pub mod ledger;
 pub mod objects;
+pub mod provider;
 pub mod registry;
 pub mod spool;
 pub mod store;

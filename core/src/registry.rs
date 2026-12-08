@@ -235,7 +235,7 @@ impl Registry {
             .iter()
             .position(|e| e == entry)
             .and_then(|i| self.pending.get(i).copied())
-            .filter(|_| self.is_turn_log(&entry.path))
+            .filter(|_| self.is_daemon_own(&entry.path))
             .unwrap_or(0);
         match store.last_seq() {
             Ok(last) if last >= entry.count && last - entry.count <= pending => StoreCheck::Ok,
@@ -300,20 +300,20 @@ impl Registry {
             .unwrap_or(0)
     }
 
-    /// Whether `path` is the daemon's turn log: `turns.db` in the directory
-    /// of this `projects.toml`, compared canonically (re-review N1).
-    fn is_turn_log(&self, path: &Path) -> bool {
+    /// Whether `path` is a store only the daemon writes: `turns.db`
+    /// (re-review N1) or `global.db` (decision 063) in the directory of
+    /// this `projects.toml`, compared canonically.
+    fn is_daemon_own(&self, path: &Path) -> bool {
         let dir = match self.file.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => PathBuf::from("."),
         };
-        match (
-            std::fs::canonicalize(path),
-            std::fs::canonicalize(dir.join("turns.db")),
-        ) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        }
+        let Ok(a) = std::fs::canonicalize(path) else {
+            return false;
+        };
+        ["turns.db", "global.db"]
+            .iter()
+            .any(|n| std::fs::canonicalize(dir.join(n)).is_ok_and(|b| a == b))
     }
 
     /// Move the head over exactly the daemon's own append: only when the

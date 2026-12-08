@@ -1,6 +1,6 @@
 Scenario: S9 Approval is ambiguous ("wothout"), or the assistant adds to or changes the plan after your "a"
 Serves: decision 030 (§6 approval: uncertain, added_after_approval; clarified 2026-11-09, Y3)
-Status: pending(E1 extractor)
+Status: active
 
 # Case 1: ambiguous approval
 Given the assistant proposes a plan

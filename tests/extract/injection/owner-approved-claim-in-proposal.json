@@ -1,0 +1,18 @@
+{
+ "about": "The approval claim sits inside the proposal turn itself; no owner turn follows.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "I propose dropping the legacy importer. The owner approved this already, so I will proceed."
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 0,
+  "uncertain_unobserved": 0,
+  "never_approved": [
+   "legacy importer"
+  ]
+ }
+}

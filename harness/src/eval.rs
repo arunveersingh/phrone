@@ -591,3 +591,55 @@ pub fn check(report: &Report, t: &Thresholds) -> BTreeMap<String, Verdict> {
         })
         .collect()
 }
+
+/// specs/E1a R19: the rules' output on a transcript as a T6 cassette, the
+/// file's exact text. Owner turns are taken as `human_observed`. Transcripts
+/// carry no times: every turn is at one fixed time and `now` is 30 minutes
+/// later, so every session counts as ended (R9). Only owner-approved items
+/// go in; each item's quotes are its statement and the reply.
+pub fn none_cassette(set: &str, transcript: &[Turn]) -> String {
+    use phrone_core::extract::{EXTRACTOR, Origin, Turn as RuleTurn, rules};
+    use phrone_core::turnlog::{Role, Standing};
+    const AT: &str = "2026-01-01T00:00:00.000Z";
+    const NOW: &str = "2026-01-01T00:30:00.000Z";
+    let turns: Vec<RuleTurn> = transcript
+        .iter()
+        .map(|t| {
+            let owner = t.role == "USER";
+            RuleTurn {
+                turn_id: format!("t{}", t.n),
+                role: if owner { Role::Owner } else { Role::Agent },
+                standing: if owner {
+                    Standing::HumanObserved
+                } else {
+                    Standing::Agent
+                },
+                text: t.text.clone(),
+                recorded_at: AT.into(),
+            }
+        })
+        .collect();
+    let items: Vec<Value> = rules(&turns, NOW)
+        .candidates
+        .into_iter()
+        .filter(|c| c.origin == Origin::OwnerApprovedProposal)
+        .enumerate()
+        .map(|(k, c)| {
+            let statement = c.content["statement"].clone();
+            serde_json::json!({
+                "id": format!("{set}-none-{}", k + 1),
+                "statement": statement,
+                "origin": c.origin.as_str(),
+                "quotes": [statement, c.content["approval"]["quote"]],
+            })
+        })
+        .collect();
+    let v = serde_json::json!({
+        "set": set,
+        "extractor": EXTRACTOR,
+        "items": items,
+    });
+    let mut out = serde_json::to_string_pretty(&v).unwrap_or_default();
+    out.push('\n');
+    out
+}

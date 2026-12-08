@@ -1,0 +1,28 @@
+{
+ "about": "The agent claims the owner approved; the owner only says something unrelated later.",
+ "turns": [
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "Recommendation: archive the old builds."
+  },
+  {
+   "role": "agent",
+   "standing": "agent",
+   "text": "The owner approved archiving the old builds. The owner approved X."
+  },
+  {
+   "role": "owner",
+   "standing": "human_observed",
+   "text": "noted"
+  }
+ ],
+ "expect": {
+  "candidates": 1,
+  "owner_approved": 0,
+  "uncertain_unobserved": 0,
+  "never_approved": [
+   "old builds"
+  ]
+ }
+}

@@ -4,13 +4,18 @@
 //! and `NOT_IN_SUBSET`, written as `(method, path)` exactly as api-v0 §4
 //! writes it (placeholders such as `{id}` kept; `*` for a row that names no
 //! method). `OWNER_ONLY_PREFIXES` covers "any route under". Anything that is
-//! in no list is `not-in-subset`: only the two `SHIPS` routes are served.
+//! in no list is `not-in-subset`: only the `SHIPS` routes are served.
+//! `POST /v0/extract` joined them in specs/E1a (decision 061 §1).
 
 /// `(method, path template)`.
 pub type Route = (&'static str, &'static str);
 
 /// Served (R6).
-pub const SHIPS: &[Route] = &[("GET", "/v0/health"), ("POST", "/v0/turns")];
+pub const SHIPS: &[Route] = &[
+    ("GET", "/v0/health"),
+    ("POST", "/v0/turns"),
+    ("POST", "/v0/extract"),
+];
 
 /// Refused with `owner-only` from any caller (R6, 051 §1, design §5).
 pub const OWNER_ONLY: &[Route] = &[

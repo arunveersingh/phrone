@@ -4,23 +4,26 @@
 //! The writer owns every open store (`global.db`, `turns.db`, the project
 //! dbs) and the registry. Connection threads send it jobs and wait for the
 //! reply, so every write to every store happens on this one thread, in one
-//! order. It writes only `turns.db` (and the registry head of `turns.db`
-//! after its own writes); `global.db` and project dbs are opened and
-//! checked, never written over the socket (R7).
+//! order. Over `POST /v0/turns` it writes only `turns.db` (and the
+//! registry head of `turns.db` after its own writes). `global.db` and the
+//! project dbs are written only by the extract job, with rule proposals
+//! (`decision.proposed`, provenance `engine`; specs/E1a R10, R12).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
+use phrone_core::extract;
 use phrone_core::keys::{KeyError, KeyRing, MasterKey};
-use phrone_core::ledger::Ledger;
+use phrone_core::ledger::{Ledger, Write};
 use phrone_core::registry::{Registry, StoreCheck};
-use phrone_core::store::{Store, SystemClock, UuidV7Ids};
-use phrone_core::turnlog::{NewTurn, Standing, TurnLog, TurnLogError};
+use phrone_core::store::{Clock, Store, SystemClock, UuidV7Ids};
+use phrone_core::turnlog::{NewTurn, Standing, StoredTurn, TurnLog, TurnLogError};
 
 use crate::caller::hex;
-use crate::health::{StoreHealth, TurnCounts};
+use crate::health::{ExtractHealth, StoreHealth, TurnCounts};
 use crate::limits::standing_for;
 
 /// The master key, loaded once and shared by every key ring (design §2).
@@ -75,12 +78,51 @@ pub struct WriterHealth {
     pub registry_error: Option<String>,
     /// specs/D3 R16: every host with a stored turn.
     pub hosts: Vec<String>,
+    /// specs/E1a R16.
+    pub extract: ExtractHealth,
+}
+
+/// Which sessions an extract job reads (specs/E1a R11).
+#[derive(Clone, Debug, Default)]
+pub struct ExtractFilter {
+    pub host: Option<String>,
+    pub session_id: Option<String>,
+}
+
+/// The answer to an extract job (R11).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExtractCounts {
+    pub sessions: u64,
+    pub proposals: u64,
+    pub approved: u64,
+    pub assistant_only: u64,
+    pub already: u64,
+    pub waiting: u64,
+}
+
+pub enum ExtractReply {
+    Done(ExtractCounts),
+    /// `turns.db` is closed: nothing read or written.
+    Closed(String),
+    /// `turns.db` could not be read: nothing written.
+    Failed(String),
 }
 
 pub enum Job {
     Turn(TurnJob, Sender<TurnReply>),
     Health(Sender<WriterHealth>),
+    Extract {
+        filter: ExtractFilter,
+        reply: Sender<ExtractReply>,
+    },
     Stop,
+}
+
+/// Which store a session's candidates go to (R12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Target {
+    Global,
+    Project(usize),
 }
 
 /// One store the daemon knows of.
@@ -91,6 +133,9 @@ struct Slot {
     /// The class found at start; kept for a store that is not open.
     start_check: Option<StoreCheck>,
     store_id: Option<String>,
+    /// R13: `(proposal_turn, item)` of every rules candidate in the store,
+    /// built from the store at the first extraction.
+    proposed: Option<BTreeSet<(String, u64)>>,
 }
 
 /// Everything the writer owns.
@@ -114,6 +159,8 @@ pub struct Writer {
     /// Test seam (feature `testing`): stop right after the next append.
     stop_after_append: bool,
     halted: bool,
+    /// R16, since the daemon started.
+    extract_health: ExtractHealth,
 }
 
 fn log(msg: &str) {
@@ -166,6 +213,7 @@ impl Writer {
                 error: None,
                 start_check: None,
                 store_id: None,
+                proposed: None,
             },
             projects: Vec::new(),
             registry: None,
@@ -174,6 +222,7 @@ impl Writer {
             unregistered: 0,
             stop_after_append: false,
             halted: false,
+            extract_health: ExtractHealth::default(),
         };
         let mut added = false;
 
@@ -184,6 +233,21 @@ impl Writer {
             && r.entry(&global_path).is_none()
         {
             added |= register(r, &global_path, l.store());
+        }
+        // Decision 063: global.db as turns.db below (review L2, re-review
+        // N2a): `Ok` past the recorded head is the daemon's own candidate
+        // write before a kill, so the head moves on; a stale `pending` with
+        // the store at its recorded count is cleared.
+        if w.global.start_check == Some(StoreCheck::Ok)
+            && let (Some(r), Some(l)) = (registry.as_mut(), w.global.ledger.as_ref())
+            && r.entry(&global_path).is_some_and(|e| {
+                r.pending(&global_path) > 0 || l.store().last_seq().is_ok_and(|n| n != e.count)
+            })
+        {
+            match r.record_head(&global_path, l.store()) {
+                Ok(()) => added = true,
+                Err(e) => log(&format!("cannot move the head of global.db: {e:?}")),
+            }
         }
 
         // turns.db: the turn log.
@@ -263,6 +327,7 @@ impl Writer {
                         error: Some(msg.into()),
                         start_check: None,
                         store_id: None,
+                        proposed: None,
                     }
                 } else {
                     w.open_ledger(&p, Some(r), false)
@@ -324,6 +389,7 @@ impl Writer {
             error: None,
             start_check: None,
             store_id: None,
+            proposed: None,
         };
         if !create && !path.exists() {
             slot.start_check = check_of(registry, path, None);
@@ -353,7 +419,8 @@ impl Writer {
     }
 
     /// Test seam (re-review L2 wiring): the next turn is appended to
-    /// `turns.db` and the writer then stops at once, before the registry
+    /// `turns.db`, or the next candidate to its ledger (E1a mutation run
+    /// 2), and the writer then stops at once, before the registry
     /// head is updated or saved, as a kill at that point would. Only with
     /// the `testing` feature, which a release build of phroned never has.
     #[cfg(feature = "testing")]
@@ -373,6 +440,12 @@ impl Writer {
                 }
                 Job::Health(reply) => {
                     let _ = reply.send(self.health());
+                }
+                Job::Extract { filter, reply } => {
+                    let _ = reply.send(self.extract(&filter));
+                    if self.halted {
+                        break;
+                    }
                 }
                 Job::Stop => break,
             }
@@ -470,6 +543,217 @@ impl Writer {
         }
     }
 
+    /// The extract job (specs/E1a R9–R14, design §2–§6): read the chosen
+    /// sessions from `turns.db`, run the rules, and write each new
+    /// candidate to its session's store.
+    fn extract(&mut self, filter: &ExtractFilter) -> ExtractReply {
+        let Some(tl) = self.turns.as_ref() else {
+            return ExtractReply::Closed(
+                self.turns_error
+                    .clone()
+                    .unwrap_or_else(|| "turns.db is closed".into()),
+            );
+        };
+        let now = SystemClock.now();
+        // One pass over the log (review finding 3); R14: forgotten text is
+        // left out, so a forgotten session does not exist.
+        let live = match tl.live_turns() {
+            Ok(t) => t,
+            Err(e) => {
+                log(&format!("extract: turns.db not read: {e:?}"));
+                return ExtractReply::Failed(format!("{e:?}"));
+            }
+        };
+        // R14b (decision 064): an unreadable turn is left out and counted.
+        if !live.unreadable.is_empty() {
+            log(&format!(
+                "extract: {} turn events of turns.db not read, left out (seq {:?})",
+                live.unreadable.len(),
+                live.unreadable
+            ));
+        }
+        self.extract_health.unreadable_turns = live.unreadable.len() as u64;
+        let mut sessions: BTreeMap<(String, String), Vec<StoredTurn>> = BTreeMap::new();
+        for t in live.turns {
+            if filter.host.as_ref().is_some_and(|f| *f != t.host)
+                || filter
+                    .session_id
+                    .as_ref()
+                    .is_some_and(|f| *f != t.session_id)
+            {
+                continue;
+            }
+            sessions
+                .entry((t.host.clone(), t.session_id.clone()))
+                .or_default()
+                .push(t);
+        }
+        let mut n = ExtractCounts::default();
+        for ((host, sid), turns) in sessions {
+            let target = self.target_of(&turns[0].project);
+            if self.slot(target).ledger.is_none() || self.index(target).is_none() {
+                // R12: never another store; counted, retried on a later run.
+                self.extract_health.skipped_sessions += 1;
+                continue;
+            }
+            let input: Vec<extract::Turn> = turns.into_iter().map(rule_turn).collect();
+            let x = extract::rules(&input, &now);
+            n.sessions += 1;
+            n.proposals += x.proposals as u64;
+            n.waiting += x.waiting as u64;
+            for c in x.candidates {
+                let key = (c.proposal_turn.clone(), c.item as u64);
+                if self.index(target).is_some_and(|i| i.contains(&key)) {
+                    n.already += 1;
+                    continue;
+                }
+                let mut content = c.content;
+                if let Some(src) = content["source"].as_object_mut() {
+                    src.insert("host".into(), host.clone().into());
+                    src.insert("session_id".into(), sid.clone().into());
+                }
+                let w = Write::DecisionProposed {
+                    content,
+                    origin: c.origin.as_str().to_string(),
+                };
+                if let Err(e) = self.write_ledger(target, w) {
+                    if self.halted {
+                        // Test seam: as if killed after the append.
+                        return ExtractReply::Failed(e);
+                    }
+                    // Design §6: the rest of this session waits for a
+                    // later run (R13 fills it).
+                    log(&format!("extract: session {host}/{sid}: {e}"));
+                    break;
+                }
+                if let Some(i) = self.index(target) {
+                    i.insert(key);
+                }
+                self.extract_health.candidates += 1;
+                match c.origin {
+                    extract::Origin::OwnerApprovedProposal => n.approved += 1,
+                    extract::Origin::AssistantOnly => n.assistant_only += 1,
+                }
+            }
+        }
+        self.extract_health.last_run_at = Some(now);
+        ExtractReply::Done(n)
+    }
+
+    /// R12: the store of a registered project, else `global.db`.
+    fn target_of(&self, project: &str) -> Target {
+        if !self.is_registered_project(project) {
+            return Target::Global;
+        }
+        let want = abs(Path::new(project));
+        self.projects
+            .iter()
+            .position(|s| project_dir(&s.path).is_some_and(|d| abs(d) == want))
+            .map_or(Target::Global, Target::Project)
+    }
+
+    fn slot(&self, t: Target) -> &Slot {
+        match t {
+            Target::Global => &self.global,
+            Target::Project(i) => &self.projects[i],
+        }
+    }
+
+    fn slot_mut(&mut self, t: Target) -> &mut Slot {
+        match t {
+            Target::Global => &mut self.global,
+            Target::Project(i) => &mut self.projects[i],
+        }
+    }
+
+    /// R13's index of an open store, built from it on first use (design
+    /// §3): the turn ids sit inside encrypted content. `None` when the
+    /// store is closed or cannot be read: then nothing is written to it
+    /// (review finding 2: an empty index would write every item again).
+    fn index(&mut self, t: Target) -> Option<&mut BTreeSet<(String, u64)>> {
+        let slot = self.slot_mut(t);
+        if slot.proposed.is_none() {
+            let built = rules_index(slot.ledger.as_ref()?.store());
+            if built.is_none() {
+                log(&format!(
+                    "extract: {} not read; its sessions are skipped",
+                    slot.path.display()
+                ));
+            }
+            slot.proposed = built;
+        }
+        slot.proposed.as_mut()
+    }
+
+    /// One ledger write as actor Phrone, provenance `engine` (R10), with
+    /// the registry head moved over exactly this append, as for `turns.db`
+    /// (D1 R17).
+    fn write_ledger(&mut self, t: Target, w: Write) -> Result<(), String> {
+        let path = self.slot(t).path.clone();
+        let Some(store) = self.slot(t).ledger.as_ref().map(Ledger::store) else {
+            return Err("the store is closed".into());
+        };
+        let before = check_of(self.registry.as_ref(), &path, Some(store));
+        let before_count = store.last_seq().unwrap_or(0);
+        if before == Some(StoreCheck::Ok)
+            && let Some(r) = self.registry.as_mut()
+        {
+            match r.record_pending(&path, 1) {
+                Ok(()) => self.save_error = None,
+                Err(e) => self.note_save_error(&format!(
+                    "cannot record a pending write to {}: {e:?}",
+                    path.display()
+                )),
+            }
+        }
+        let actor = serde_json::json!({
+            "type": "service",
+            "id": format!("phroned@{}", phrone_core::version()),
+        });
+        let written = match self.slot_mut(t).ledger.as_mut() {
+            Some(l) => l.write(w, actor, "engine").map_err(|e| format!("{e:?}")),
+            None => Err("the store is closed".into()),
+        };
+        let written = match written {
+            Ok(x) => x,
+            Err(e) => {
+                if before == Some(StoreCheck::Ok)
+                    && let Some(r) = self.registry.as_mut()
+                    && let Err(e) = r.record_pending(&path, 0)
+                {
+                    self.note_save_error(&format!("cannot clear the pending write: {e:?}"));
+                }
+                return Err(e);
+            }
+        };
+        if self.stop_after_append {
+            // Test seam: as if killed here.
+            self.halted = true;
+            return Err("stopped after the append (test seam)".into());
+        }
+        if before == Some(StoreCheck::Ok) {
+            // Field borrows, so the registry can be borrowed mutably.
+            let slot = match t {
+                Target::Global => &self.global,
+                Target::Project(i) => &self.projects[i],
+            };
+            let store = slot.ledger.as_ref().map(Ledger::store);
+            let hash = store.and_then(|s| s.hash_at(written.seq).ok().flatten());
+            let moved = match (self.registry.as_mut(), store, hash) {
+                (Some(r), Some(s), Some(h)) => r.record_own_append(&path, s, before_count, &h),
+                _ => Ok(()),
+            };
+            match moved {
+                Ok(()) => self.save(),
+                Err(e) => self.note_save_error(&format!(
+                    "cannot record the head of {}: {e:?}",
+                    path.display()
+                )),
+            }
+        }
+        Ok(())
+    }
+
     /// A project is registered when the turn's `project` is the directory
     /// that holds a registered `.phrone/phrone.db` (Q8 A; the test author's
     /// reading, kept).
@@ -478,12 +762,9 @@ impl Writer {
             return false;
         };
         let want = abs(Path::new(project));
-        r.entries().iter().any(|e| {
-            e.path.parent().is_some_and(|dot| {
-                dot.file_name().is_some_and(|n| n == ".phrone")
-                    && dot.parent().is_some_and(|dir| abs(dir) == want)
-            })
-        })
+        r.entries()
+            .iter()
+            .any(|e| project_dir(&e.path).is_some_and(|dir| abs(dir) == want))
     }
 
     fn health(&self) -> WriterHealth {
@@ -545,12 +826,68 @@ impl Writer {
                 .map(|tl| tl.hosts().map(str::to_string).collect())
                 .unwrap_or_default(),
             unregistered_project_turns: self.unregistered,
+            extract: self.extract_health.clone(),
             registry_error: match (&self.registry_problem, &self.save_error) {
                 (Some(p), Some(s)) => Some(format!("{p}; {s}")),
                 (p, s) => p.clone().or_else(|| s.clone()),
             },
         }
     }
+}
+
+/// The project directory of a store at `<dir>/.phrone/<file>`.
+fn project_dir(db: &Path) -> Option<&Path> {
+    let dot = db.parent()?;
+    if dot.file_name()? != ".phrone" {
+        return None;
+    }
+    dot.parent()
+}
+
+/// A stored turn as the rules see it. An agent turn the verified shim
+/// did not send is passed as `Unverified` (specs/E1a R8b, review finding
+/// 1): its proposal is approved only uncertainly.
+fn rule_turn(t: StoredTurn) -> extract::Turn {
+    let standing = match t.standing {
+        Standing::Agent if t.caller["verified"] != true => Standing::Unverified,
+        s => s,
+    };
+    extract::Turn {
+        turn_id: t.turn_id,
+        role: t.role,
+        standing,
+        text: t.text,
+        recorded_at: t.recorded_at,
+    }
+}
+
+/// R13: `(proposal_turn, item)` of every `decision.proposed` whose content
+/// says `extractor: rules-v1` (forgotten content is skipped). `None` when
+/// the store cannot be read.
+fn rules_index(store: &Store) -> Option<BTreeSet<(String, u64)>> {
+    let mut set = BTreeSet::new();
+    let rows = store.stored().ok()?;
+    for (seq, bytes) in rows {
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if v["predicate"]["header"]["kind"] != "decision.proposed" {
+            continue;
+        }
+        let Ok(Some(c)) = store.content(seq) else {
+            continue;
+        };
+        if c["extractor"] != extract::EXTRACTOR {
+            continue;
+        }
+        if let (Some(t), Some(i)) = (
+            c["source"]["proposal_turn"].as_str(),
+            c["source"]["item"].as_u64(),
+        ) {
+            set.insert((t.to_string(), i));
+        }
+    }
+    Some(set)
 }
 
 fn abs(p: &Path) -> PathBuf {

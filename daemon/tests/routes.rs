@@ -108,6 +108,8 @@ fn ships() -> Vec<R> {
     vec![
         ("GET".into(), "/v0/health".into()),
         ("POST".into(), "/v0/turns".into()),
+        // specs/E1a R11, decision 061 §1: the subset grows by one route.
+        ("POST".into(), "/v0/extract".into()),
     ]
 }
 

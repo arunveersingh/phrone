@@ -38,6 +38,21 @@ pub struct Health {
     pub hooks: Vec<HookEntry>,
     /// specs/D3 R16: each host with turns → `full` / `owner_only` / `unknown`.
     pub capture: BTreeMap<String, &'static str>,
+    /// specs/E1a R16.
+    pub extract: ExtractHealth,
+}
+
+/// specs/E1a R16: extraction since the daemon started.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExtractHealth {
+    pub last_run_at: Option<String>,
+    /// Candidates written.
+    pub candidates: u64,
+    /// Sessions skipped because their store is not open (R12).
+    pub skipped_sessions: u64,
+    /// Turn events the last run could not read and left out (R14b,
+    /// decision 064); not a total since the start.
+    pub unreadable_turns: u64,
 }
 
 /// One install record and event, as checked at start (specs/D3 R15).
