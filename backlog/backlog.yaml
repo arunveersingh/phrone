@@ -1,10 +1,9 @@
-now:
-  id: E1a
-  title: Rule-based extractor (mode none), phrone extract, S8, S9, S19 case 1
-  step: "tests (ddbe810) and implementation (19aa268) committed; CI running; then mutation, review, owner unlock for S8/S9 Status (2026-12-07 23:50)"
-  round: 1
-  since: 2026-12-07 12:27
+now: null
 needs_you:
+- id: Y29
+  title: 'R1 scope: where the owner says yes. Decision 051 §1 allows accept/reject/forget only through the UI over Tauri IPC behind an OS check, and no UI exists; plus 7 smaller scope points'
+  ask: 'Read specs/R1/scope-questions.md. Q1 options: A Tauri UI first (R1a core + list, R1b Tauri app with Touch ID); B (recommended, after a one-session spike) amend 051: phroned itself runs the macOS user-presence check on a separate owner route, whatever the client, CLI first; C CLI confirm as self_asserted (not recommended: T4 open). Q2-Q8: split R1a/R1b; question required at confirm; S14 keep/replace/later; edit = new owner_edited proposal; no batch confirm, typed confirmation moves to L1/P1; permission flow to K1; forget on the owner route with the 062 §2 fingerprint.'
+  blocks: [R1]
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -124,7 +123,7 @@ items:
   spec: decisions 009, 034
   depends:
   - E1a
-  status: ready
+  status: needs_you
   note: 'Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). Decision 057 §1: a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in P1, whichever builds accept first). Decision 058 §5: the Claude Code permission flow (api-v0 §6, decide/resolve) comes with R1 and K1.'
 - id: P1
   wp: WP5
@@ -475,6 +474,7 @@ log:
 - '2026-12-08 07:11 Owner chose every Y27 recommendation (decision 062): R8b stays; forgotten-candidate fix in R1 (clear keyed fingerprint); late replies wait for the trigger item; spool_limits flake to T9d; new item E1e (rules-file miner, T6); nope/nah reject. E1a review round 1: findings 1, 3, 5, 6 and the index part of 2 fixed test-first (c3297db tests, cc0ea3c fixes). Mutation run 1: 341 mutants, 228 caught, 28 unviable, 70 missed (63 in the time parser), 15 timeouts; 18 gap tests by the test author (e12cf74); iterate run going.'
 - '2026-12-08 11:24 E1a mutation run 2 (iterate): 272 mutants, 233 caught, 22 unviable, 14 missed, 3 timeouts (hangs by construction: statement loop). 9 real gaps closed by implementer-written tests (0364f96): time signs and single separators, mixed fences, live_turns, unreadable index, candidate pending. 5 equivalent (constant date offsets, turns[i] is the proposal), cli status O (owner-run). Found Y28 (pending honoured only on turns.db). nope/nah reject (87d3a40). Run 3 going (274 mutants: lines moved). specs/E1a/mutation.md.'
 - '2026-12-08 17:14 E1a merged (8897896, owner trailer for S8/S9). Since 07:11: mutation runs 2-5 (gaps closed by implementer tests 0364f96; no unexplained survivor; specs/E1a/mutation.md); nope/nah reject; decision 063 (Y28, owner: pending honoured on global.db); review round 2 (no high; decision 064, owner: unreadable turns left out and counted; seam and CommonMark fences fixed test-first). CI run 3 FAIL clippy (byte string lint in the new fence code, fixed) and harness (S15 nested-run load flake, to T9d; 10/10 alone). CI run 4: 7/7 PASS (1932 passed, 0 failed, 24 ignored). Next: R1.'
+- '2026-12-08 17:28 R1 picked (now cleared of the stale E1a entry). Stopped at spec: decision 051 §1 allows owner-only operations (accept, reject, forget) only through the UI over Tauri IPC behind an OS check, and no UI exists, so a CLI review queue would reopen T4. Y29 to the owner with options A-C (recommended B after a spike) and 7 scope points (specs/R1/scope-questions.md). R1 to needs_you. T6c skipped: it writes evals/golden/** (protected, owner unlock). Next: T9c.'
 health:
   tests: 'E1a (main 8897896): all 7 CI gates PASS (summed result lines 1932 passed, 0 failed, 24 ignored, incl. fixed- and random-seed passes); S8, S9 active and passing'
   coverage: 56/57 covered, 1 pending
