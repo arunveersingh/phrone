@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y31
+  title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
+  ask: 'On branch wp/C2c: specs/C2c/requirements.md R2, R3 and specs/C2c/design.md §2 (81-byte header: magic, format 1, recovery id, ephemeral X25519 key, nonce; XChaCha20-Poly1305 with the header as AAD; HKDF-SHA256 key schedule; JCS payload with keys, secrets, forgotten). Also: the BIP-39 list came from the bip39 crate 2.2.0 on crates.io (github is not reachable from the sandbox); its SHA-256 2f5eed53...24dbda matches the upstream english.txt as remembered; confirm once with the curl line in core/data/README.md. Answer: OK, or what to change.'
+  blocks: [C2c]
 - id: Y30
   title: 'R1s: run the presence probe at the machine (Touch ID / password prompts; about 5 minutes)'
   ask: 'In your own Terminal (not the sandboxed session): cd ~/source-of-truth/personal/workstream/ai-brain && git checkout wp/R1s && sh specs/R1s/probe/run-probe.sh, then git checkout main. It builds an Objective-C probe, shows prompts from a plain process, a background launchd job and the locked screen, adds and deletes two keychain items named phrone.r1s.probe.*, and writes .worktrees/r1s/results.txt. Tell the loop when done; findings and the R1a route follow from the results (specs/R1s/findings.md).'
@@ -46,7 +50,7 @@ items:
   spec: decision 041 §1-4, §6
   depends:
   - C2b
-  status: ready
+  status: needs_you
   note: 'Owner answered Y21 on 2026-11-22 (all recommendations A): (1) public-key sealing: the 24 words give an x25519 key pair, the machine keeps only the public half, so it writes backup files but cannot open any; new dependency x25519-dalek (BSD-3-Clause) approved; the file format is permanent; (2) a new key or a forget always succeeds on the machine when the backup folder is away; the backup is marked stale, the status is shown, and the file is rewritten when the folder is back; (3) C2c sets and checks the Time Machine exclusion on keys.db on macOS, says plainly that Windows and Linux cannot promise it, and the owner runs one check on the Mac. Also: the BIP-39 English list is a data file in the repo with source and checksum noted (not a crate); the backup carries the fingerprint secret. Note: fetching the new crate needs crates.io from the sandbox; if refused, that goes back to the owner.'
 - id: D2b
   wp: WP2
@@ -494,6 +498,7 @@ log:
 - '2026-12-08 18:41 Y29 answered by the owner: "B and all recommendations". Decision 065 (3cbdd28 on main, made beside the T9c round without touching its checkout): owner route with the presence check in phroned, amends 051 §1. R1 replaced by R1s (spike), R1a (CLI review, depends R1s), R1b (UI); E1e, P1, K1, L1 now depend on R1a; 057 §1 note to P1/L1, 058 §5 note to K1. Also 47beec4 on main: LICENSE (Apache-2.0, decision 007).'
 - '2026-12-08 21:25 T9c merged (77b8aed, tier 2, no protected path). Owner rewrote the commit identity before the first push (all commits arunveersingh9@gmail.com; old -> new hashes in docs/commit-map.md, 8ee63ef). Review: no high/medium; L1-L3 answered by two added tests (a first fix edited assertion lines, guard R3; undone, existing assertions kept). CI run 2: fmt, clippy, test (1945 passed, 0 failed), deny, guard, coverage PASS; harness FAIL from main (threat model T4 after decision 065: verified-by R1, then status with two decisions); fixed on main (07d6b01, status decided (065)); after the rebase guard and harness PASS (run 4). Next: R1s.'
 - '2026-12-08 21:49 R1s started on wp/R1s (6e68a26): spike questions Q1-Q5, an Objective-C presence probe (Swift does not build: CLT SDK and compiler differ) and an owner-run script. The build sandbox cannot reach the LocalAuthentication helper (error 4099), so the probe is owner-run: Y30. Rust routes noted: security-framework 3.7 (in the lock) for the keychain path; objc2 crates (licences allowed) for LAContext. R1s to needs_you until the results.'
+- '2026-12-08 21:53 C2c spec on wp/C2c (f75915a): recovery key from 24 BIP-39 words, HKDF to an X25519 pair (machine keeps the public half), sealed backup file format 1 (81-byte header as AAD, XChaCha20-Poly1305, JCS payload with keys, secrets, forgotten), stale backup when the folder is away, restore writes forgotten subjects as destroyed first, tmutil exclusion on macOS, honest limits. New dependency x25519-dalek 3.0 (approved, Y21); hkdf 0.12 already in the lock. Word list from the bip39 crate (CC0), SHA-256 pinned. Y31: owner review of the permanent format before tests.'
 health:
   tests: 'T9c (main 77b8aed): all 7 CI gates PASS (summed result lines 1945 passed, 0 failed, 23 ignored; guard and harness re-run after the rebase over decision 065); S8, S9 active and passing'
   coverage: 56/57 covered, 1 pending
