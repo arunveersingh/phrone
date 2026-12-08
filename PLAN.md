@@ -203,6 +203,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-08 | E1a review answers (Y27): unverified proposals approved only uncertain (R8b); forgotten candidates fixed in R1 by a clear keyed fingerprint; late replies wait for the trigger item; load flake to T9d; new item E1e (rules-file miner, T6); "nope"/"nah" reject | [062](docs/decisions/062-e1a-review-answers.md) |
 | 2026-12-08 | A pending write is honoured on global.db too (Y28): a kill between a candidate append and the head save is the daemon's own write at the next start; project stores stay excluded (N1) | [063](docs/decisions/063-pending-honoured-on-global-db.md) |
 | 2026-12-08 | Extraction leaves out a turn event it cannot read and counts it in health (`unreadable_turns`, last run), instead of failing every run (E1a review round 2) | [064](docs/decisions/064-unreadable-turns-skipped.md) |
+| 2026-12-08 | Owner operations go to a separate owner route where `phroned` itself runs the OS presence check (Touch ID or login password), whatever the client; CLI first, UI later; spike first; R1 split into R1s, R1a, R1b; question required at confirm; S14 keep/replace/later; edit as owner_edited proposal; permission flow to K1; forget on the owner route (amends 051 §1; Y29) | [065](docs/decisions/065-owner-route-daemon-presence-check.md) |
 
 ## Status
 

@@ -38,3 +38,6 @@ R1 stopped at the spec step. Before the spec can be written, the owner needs to 
 ## Effect on milestone 1
 - **Option A:** daily use needs R1a and R1b before K1.
 - **Option B:** it needs the spike, then R1a; R1b can follow daily use.
+
+## Answer (owner, 2026-12-08)
+"B and all recommendations": option B for Q1 (after the spike R1s) and the recommendation for each of Q2–Q8. Recorded as decision 065.
