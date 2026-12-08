@@ -871,6 +871,92 @@ pub fn wrong_recall_share(weeks: &[WeekMetrics]) -> Option<f64> {
     )
 }
 
+// ------------------------------------------------------------ review time
+
+/// Seconds the owner spends on one review, per action (specs/T9c R1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReviewTimes {
+    pub accept: u64,
+    pub edit: u64,
+    pub reject: u64,
+    pub skip: u64,
+}
+
+impl ReviewTimes {
+    /// Decision 056 §1: the starting values, assumed, not measured. X2's
+    /// measured medians replace them by passing another `ReviewTimes`.
+    pub const ASSUMED: ReviewTimes = ReviewTimes {
+        accept: 15,
+        edit: 60,
+        reject: 10,
+        skip: 3,
+    };
+
+    pub fn seconds(&self, action: Action) -> u64 {
+        match action {
+            Action::Accept => self.accept,
+            Action::Edit => self.edit,
+            Action::Reject => self.reject,
+            Action::Skip => self.skip,
+        }
+    }
+}
+
+/// The owner's review time in one plan week (specs/T9c R2).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WeekLoad {
+    pub week: usize,
+    pub seconds: u64,
+}
+
+impl WeekLoad {
+    /// R3: seconds / 60, not rounded.
+    pub fn minutes(&self) -> f64 {
+        self.seconds as f64 / 60.0
+    }
+}
+
+/// R2: one row per plan week, in plan order. Every `Reviewed` entry of the
+/// week costs its action's time, audits included (the same entries as
+/// `WeekMetrics::reviewed`); asks and engine events cost nothing; entries of
+/// a week not in the plan are ignored.
+pub fn review_load(plan: &Plan, timeline: &[Entry], times: &ReviewTimes) -> Vec<WeekLoad> {
+    let mut rows: Vec<WeekLoad> = plan
+        .weeks
+        .iter()
+        .map(|week| WeekLoad {
+            week: week.n,
+            seconds: 0,
+        })
+        .collect();
+    for entry in timeline {
+        if let Entry::Reviewed { week, action, .. } = entry
+            && let Some(row) = rows.iter_mut().find(|row| row.week == *week)
+        {
+            row.seconds += times.seconds(*action);
+        }
+    }
+    rows
+}
+
+/// R4: minutes per week, one decimal; when the times are the assumed set,
+/// a last line says so (decision 056, consequences).
+pub fn review_report(load: &[WeekLoad], times: &ReviewTimes) -> String {
+    let mut out: Vec<String> = load
+        .iter()
+        .map(|w| format!("week {}: {:.1} min", w.week, w.minutes()))
+        .collect();
+    if *times == ReviewTimes::ASSUMED {
+        let t = ReviewTimes::ASSUMED;
+        out.push(format!(
+            "review times are assumed (decision 056 §1: accept {} s, edit {} s, reject {} s, \
+             skip {} s), not measured",
+            t.accept, t.edit, t.reject, t.skip
+        ));
+    }
+    out.join("\n")
+}
+
 // -------------------------------------------------------- reference target
 
 /// Smallest number of unedited accepts that unlocks, per number of edits and

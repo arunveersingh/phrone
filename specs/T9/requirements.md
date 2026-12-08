@@ -19,7 +19,7 @@
   - low value → `Skip`, whatever the judgement;
   - otherwise `Correct` → `Accept`, `PartlyRight` → `Edit`, `Wrong` → `Reject`.
 - It is a pure function. The owner never acts at random.
-- *Reading, asked in Y19 (2):* harness §6 does not say whether skip wins over reject. T9 reads it as "skip wins".
+- *Reading, asked in Y19 (2); confirmed by decision 056 §2:* harness §6 does not say whether skip wins over reject. T9 reads it as "skip wins".
 
 **R2, recall policy.**
 - When the target shows "already decided" for an ask, the owner accepts it only when all three hold:
@@ -27,7 +27,7 @@
   - that item is confirmed at that moment (R12 defines "confirmed");
   - what is recorded for that item is **right**: its gold judgement is `Correct`, or the owner has edited it (an earlier `Reviewed` entry for it with `Edit`). An item without a gold judgement is not right. (The owner cannot have edited such an item: R7 refuses its queue entry. So the two halves of this condition never meet in a run, and that combination is not tested.)
 - In every other case the owner dismisses it, also when the target names something that is not in the plan.
-- *Reading, Y19 (2):* harness §6 gives no recall policy; it says the owner answers from the gold labels. So a recall of an auto-confirmed decision that the gold labels do not call correct is dismissed. It is a wrong "already decided" (decision 037), and the owner would reject the same item in an audit. (Review finding 1: the first version accepted it.)
+- *Reading, Y19 (2); confirmed by decision 056 §2:* harness §6 gives no recall policy; it says the owner answers from the gold labels. So a recall of an auto-confirmed decision that the gold labels do not call correct is dismissed. It is a wrong "already decided" (decision 037), and the owner would reject the same item in an audit. (Review finding 1: the first version accepted it.)
 
 ### Plan (active now)
 
@@ -116,7 +116,7 @@ Two words used below:
 - an item is **settled** once it has a `Reviewed` entry without the audit mark and with an action other than `Skip`;
 - an item is **audited** once it has a `Reviewed` entry with the audit mark and with an action other than `Skip`.
 
-A skip settles nothing: a skipped item may be shown again, and may be auto-confirmed later. (*Reading, Y19 (2):* nothing approved says a skipped item never comes back, so the check does not forbid it.)
+A skip settles nothing: a skipped item may be shown again, and may be auto-confirmed later. (*Reading, Y19 (2); confirmed by decision 056 §2:* nothing approved says a skipped item never comes back, so the check does not forbid it.)
 
 It returns an error for each of these:
 1. `Earned` for a category that is already unlocked, or whose counts do not satisfy R8 at that point.
@@ -223,9 +223,9 @@ One end-to-end run is pinned, not left to chance (the shape of S18): on the refe
 - `pending(L1 learning loops)`: I9 on real `learning.updated` events; review load trending down through L1–L3.
 - `pending(K1 recall)`: repeat-catch rate and wrong recalls on the real recall.
 - `pending(X2 dogfood check)`: the decision 037 targets met before dogfooding.
-- `pending(owner Y19)`: review minutes per week. The seconds per action are not decided.
+- ~~`pending(owner Y19)`: review minutes per week.~~ Active since T9c (decision 056 §1).
 - `pending(T6c golden set G3)`: sessions built from G1–G3 instead of synthetic ones.
-- `pending(owner Y19)`: re-asks in new wordings from G4. G4 has no backlog item.
+- `pending(T6d golden set G4)` (was `owner Y19`; decision 056 §3): re-asks in new wordings from G4.
 
 ## Out of scope
 - Sessions built from golden sets, and a judge that derives `Correct / PartlyRight / Wrong` from golden labels.

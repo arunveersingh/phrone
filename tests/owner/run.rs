@@ -64,8 +64,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use phrone_harness::owner::{
     Action, Ask, EngineEvent, Entry, Gold, Item, Judgement, OwnerTarget, Plan, PlanConfig,
-    QueueItem, RefTarget, Session, Timeline, Week, WeekMetrics, catch_rate, check_audit_rate,
-    check_i9, check_l5, metrics, plan, run, wrong_recall_share,
+    QueueItem, RefTarget, ReviewTimes, Session, Timeline, Week, WeekLoad, WeekMetrics, catch_rate,
+    check_audit_rate, check_i9, check_l5, metrics, plan, review_load, review_report, run,
+    wrong_recall_share,
 };
 
 // ================================================================ helpers
@@ -5952,4 +5953,185 @@ fn r11_stated_limit_one_id_for_an_item_and_an_ask_is_read_as_the_recalled_ask() 
         asked(2, shared, None, false),
         learned(2, &[shared]),
     ]);
+}
+
+// ================================================================ T9c (review times, decision 056 §1)
+
+/// T9c R1: the starting set is exactly decision 056 §1.
+#[test]
+fn t9c_assumed_review_times_are_decision_056() {
+    let t = ReviewTimes::ASSUMED;
+    assert_eq!(
+        t,
+        ReviewTimes {
+            accept: 15,
+            edit: 60,
+            reject: 10,
+            skip: 3
+        }
+    );
+    assert_eq!(t.seconds(Action::Accept), 15);
+    assert_eq!(t.seconds(Action::Edit), 60);
+    assert_eq!(t.seconds(Action::Reject), 10);
+    assert_eq!(t.seconds(Action::Skip), 3);
+}
+
+/// T9c R2, R3: one of each action, an audit, an ask, an engine event and a week
+/// outside the plan. A swap of two actions' times is caught by
+/// `t9c_review_load_catches_any_swap_of_two_times` (review finding L1), not here.
+#[test]
+fn t9c_review_load_sums_each_action_per_week() {
+    let plan = hand_plan(3, 1, 4, 1, &[P]);
+    let timeline = vec![
+        reviewed(1, "w1-s1-i1", Action::Accept),
+        reviewed(1, "w1-s1-i2", Action::Edit),
+        reviewed(1, "w1-s1-i3", Action::Reject),
+        reviewed(1, "w1-s1-i4", Action::Skip),
+        asked(1, "w1-s1-a1", None, false),
+        earned(P),
+        auto("w2-s1-i1", P),
+        // An audit is a review: it costs its action's time.
+        audited(2, "w2-s1-i1", Action::Edit),
+        asked(2, "w2-s1-a1", Some("w1-s1-i1"), true),
+        learned(1, &["w1-s1-i2"]),
+        // Week 9 is not in the plan: ignored.
+        reviewed(9, "w1-s1-i4", Action::Edit),
+    ];
+    let load = review_load(&plan, &timeline, &ReviewTimes::ASSUMED);
+    assert_eq!(
+        load,
+        vec![
+            WeekLoad {
+                week: 1,
+                seconds: 15 + 60 + 10 + 3
+            },
+            WeekLoad {
+                week: 2,
+                seconds: 60
+            },
+            WeekLoad {
+                week: 3,
+                seconds: 0
+            },
+        ]
+    );
+    assert!((load[0].minutes() - 88.0 / 60.0).abs() < 1e-12);
+    assert!((load[1].minutes() - 1.0).abs() < 1e-12);
+    assert_eq!(load[2].minutes(), 0.0);
+}
+
+/// T9c R1, R2: other (measured-style) times give other seconds; nothing is hard-coded.
+#[test]
+fn t9c_review_load_with_other_times() {
+    let plan = hand_plan(1, 1, 4, 0, &[P]);
+    let timeline = vec![
+        reviewed(1, "w1-s1-i1", Action::Accept),
+        reviewed(1, "w1-s1-i2", Action::Accept),
+        reviewed(1, "w1-s1-i3", Action::Reject),
+        reviewed(1, "w1-s1-i4", Action::Skip),
+    ];
+    let times = ReviewTimes {
+        accept: 7,
+        edit: 1000,
+        reject: 100,
+        skip: 10_000,
+    };
+    assert_eq!(times.seconds(Action::Edit), 1000);
+    let load = review_load(&plan, &timeline, &times);
+    assert_eq!(
+        load,
+        vec![WeekLoad {
+            week: 1,
+            seconds: 7 + 7 + 100 + 10_000
+        }]
+    );
+    // An empty plan has no rows, whatever the timeline.
+    let empty = Plan {
+        weeks: vec![],
+        gold: Gold::default(),
+    };
+    assert_eq!(review_load(&empty, &timeline, &times), vec![]);
+}
+
+/// T9c R4: the report gives minutes per week with one decimal and says the times are
+/// assumed only when they are the assumed set.
+#[test]
+fn t9c_report_says_assumed_only_for_assumed_times() {
+    let load = vec![
+        WeekLoad {
+            week: 1,
+            seconds: 300,
+        },
+        WeekLoad {
+            week: 2,
+            seconds: 99,
+        },
+    ];
+    let assumed = review_report(&load, &ReviewTimes::ASSUMED);
+    let lines: Vec<&str> = assumed.lines().collect();
+    assert_eq!(lines[0], "week 1: 5.0 min");
+    assert_eq!(lines[1], "week 2: 1.6 min");
+    assert!(
+        assumed.contains("assumed (decision 056"),
+        "assumed times must be named as assumed: {assumed}"
+    );
+    assert_eq!(lines.len(), 3, "{assumed}");
+
+    let measured = ReviewTimes {
+        accept: 14,
+        ..ReviewTimes::ASSUMED
+    };
+    let other = review_report(&load, &measured);
+    assert!(!other.contains("assumed"), "{other}");
+    assert_eq!(
+        other.lines().collect::<Vec<_>>(),
+        vec!["week 1: 5.0 min", "week 2: 1.6 min"]
+    );
+}
+
+/// T9c review finding L1: with one review of each action, swapping two actions' times
+/// leaves the sum unchanged. Here the four actions come 1, 2, 3 and 4 times, so any
+/// swap changes it.
+#[test]
+fn t9c_review_load_catches_any_swap_of_two_times() {
+    let plan = hand_plan(1, 1, 4, 0, &[P]);
+    let timeline = vec![
+        reviewed(1, "w1-s1-i1", Action::Accept),
+        reviewed(1, "w1-s1-i2", Action::Edit),
+        reviewed(1, "w1-s1-i2", Action::Edit),
+        reviewed(1, "w1-s1-i3", Action::Reject),
+        reviewed(1, "w1-s1-i3", Action::Reject),
+        reviewed(1, "w1-s1-i3", Action::Reject),
+        audited(1, "w1-s1-i4", Action::Skip),
+        reviewed(1, "w1-s1-i4", Action::Skip),
+        reviewed(1, "w1-s1-i4", Action::Skip),
+        reviewed(1, "w1-s1-i4", Action::Skip),
+    ];
+    let load = review_load(&plan, &timeline, &ReviewTimes::ASSUMED);
+    assert_eq!(
+        load,
+        vec![WeekLoad {
+            week: 1,
+            seconds: 15 + 2 * 60 + 3 * 10 + 4 * 3
+        }]
+    );
+}
+
+/// T9c review findings L2 and L3: a value off any rounding tie (100 s = 1.666… min),
+/// and the whole assumed line, with the four times, pinned.
+#[test]
+fn t9c_report_rounds_to_one_decimal_and_pins_the_assumed_line() {
+    let load = vec![WeekLoad {
+        week: 4,
+        seconds: 100,
+    }];
+    let report = review_report(&load, &ReviewTimes::ASSUMED);
+    assert_eq!(
+        report.lines().collect::<Vec<_>>(),
+        vec![
+            "week 4: 1.7 min",
+            "review times are assumed (decision 056 §1: accept 15 s, edit 60 s, reject 10 s, \
+             skip 3 s), not measured",
+        ]
+    );
 }

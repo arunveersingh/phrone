@@ -1,15 +1,20 @@
 //! T9 R16: what the L5 skeleton cannot check yet.
 //!
-//! Every test here is `#[ignore = "pending(...)"]`, so it is listed by
+//! Every test here but one (T9c) is `#[ignore = "pending(...)"]`, so it is listed by
 //! `cargo test --test owner_pending -- --ignored --list` and never passes silently: run
 //! with `--ignored`, each one panics until its blocker is resolved and the body is
 //! replaced by the real check.
 //!
 //! Choices beyond the spec:
-//! - One test per bullet of R16, in the order of the spec. The two bullets blocked by
-//!   `owner Y19` are two tests with the same `pending(owner Y19)` reason.
-//! - The bodies only call `pending`. They do not touch `phrone_harness::owner`, so a
-//!   run with `--ignored` shows the pending reason and nothing else.
+//! - One test per bullet of R16, in the order of the spec.
+//! - The pending bodies only call `pending`, so a run with `--ignored` shows the
+//!   pending reason and nothing else.
+//! - T9c (decision 056): the review-minutes test is active and uses
+//!   `phrone_harness::owner`; the G4 test now waits for T6d.
+
+use phrone_harness::owner::{
+    PlanConfig, RefTarget, ReviewTimes, plan, review_load, review_report, run,
+};
 
 /// Fails loudly: a pending test must never pass vacuously.
 fn pending(blocker: &str, what: &str) -> ! {
@@ -57,14 +62,51 @@ fn r16_decision_037_targets_met_before_dogfooding() {
     )
 }
 
-/// Review minutes per week. The seconds per action are not decided.
+/// Review minutes per week (T9c R5; decision 056 §1, assumed times). Active since T9c.
+/// One clean category on the reference target: weeks 1–3 are 20 accepts each
+/// (300 s, 5.0 min); after autonomy is earned in week 3, every later week costs less.
+/// The decision 037 bar (≤ 10 min, falling through L1–L3) belongs to X2 and L1.
 #[test]
-#[ignore = "pending(owner Y19)"]
 fn r16_review_minutes_per_week() {
-    pending(
-        "owner Y19",
-        "decide the seconds per accept, edit, reject and skip, then report review minutes per week",
-    )
+    let cfg = PlanConfig {
+        weeks: 8,
+        sessions_per_week: 5,
+        items_per_session: 4,
+        asks_per_session: 0,
+        categories: vec!["process".to_string()],
+        correct_pct: 100,
+        partly_pct: 0,
+        low_value_pct: 0,
+        repeat_pct: 0,
+    };
+    for seed in [0_u64, 1, 2, 42, 0xDEAD_BEEF, u64::MAX] {
+        let p = plan(seed, &cfg);
+        let mut target = RefTarget::new(seed);
+        let timeline = match run(&mut target, &p) {
+            Ok(t) => t,
+            Err(e) => panic!("seed {seed}: run failed: {e}"),
+        };
+        let load = review_load(&p, &timeline, &ReviewTimes::ASSUMED);
+        assert_eq!(load.len(), 8, "seed {seed}");
+        for (i, w) in load.iter().enumerate() {
+            assert_eq!(w.week, i + 1, "seed {seed}");
+        }
+        for w in &load[..3] {
+            assert_eq!(w.seconds, 300, "seed {seed}: week {}", w.week);
+            assert_eq!(w.minutes(), 5.0, "seed {seed}: week {}", w.week);
+        }
+        for w in &load[3..] {
+            assert!(
+                w.seconds < 300,
+                "seed {seed}: week {} costs {} s",
+                w.week,
+                w.seconds
+            );
+        }
+        let report = review_report(&load, &ReviewTimes::ASSUMED);
+        eprintln!("seed {seed}:\n{report}");
+        assert!(report.contains("assumed (decision 056"), "{report}");
+    }
 }
 
 /// Sessions built from the golden sets G1–G3 instead of synthetic ones.
@@ -77,12 +119,12 @@ fn r16_sessions_built_from_golden_sets_g1_to_g3() {
     )
 }
 
-/// Re-asks in new wordings from G4. G4 has no backlog item.
+/// Re-asks in new wordings from G4 (item T6d, decision 056 §3).
 #[test]
-#[ignore = "pending(owner Y19)"]
+#[ignore = "pending(T6d golden set G4)"]
 fn r16_re_asks_in_new_wordings_from_g4() {
     pending(
-        "owner Y19",
-        "G4 has no backlog item; take the wordings of repeat asks from G4 once it exists",
+        "T6d golden set G4",
+        "take the wordings of repeat asks from G4 (item T6d, decision 056 §3) once it exists",
     )
 }
