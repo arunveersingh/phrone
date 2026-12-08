@@ -5,10 +5,9 @@ needs_you:
   ask: 'On branch wp/C2c: specs/C2c/requirements.md R2, R3 and specs/C2c/design.md §2 (81-byte header: magic, format 1, recovery id, ephemeral X25519 key, nonce; XChaCha20-Poly1305 with the header as AAD; HKDF-SHA256 key schedule; JCS payload with keys, secrets, forgotten). Also: the BIP-39 list came from the bip39 crate 2.2.0 on crates.io (github is not reachable from the sandbox); its SHA-256 2f5eed53...24dbda matches the upstream english.txt as remembered; confirm once with the curl line in core/data/README.md. Answer: OK, or what to change.'
   blocks: [C2c]
 - id: Y30
-  title: 'R1s: run the presence probe at the machine (Touch ID / password prompts; about 5 minutes)'
-  ask: 'In your own Terminal (not the sandboxed session): cd ~/source-of-truth/personal/workstream/ai-brain && git checkout wp/R1s && sh specs/R1s/probe/run-probe.sh, then git checkout main. It builds an Objective-C probe, shows prompts from a plain process, a background launchd job and the locked screen, adds and deletes two keychain items named phrone.r1s.probe.*, and writes .worktrees/r1s/results.txt. Tell the loop when done; findings and the R1a route follow from the results (specs/R1s/findings.md).'
+  title: 'R1s: two answers from the probe (step 1c, and how Rust reaches Touch ID)'
+  ask: '(1) At probe step 1c you were asked to press Cancel, but the result says passed: did you press Cancel or touch the sensor? (2) Touch ID from Rust: the objc2 crates (4 new dependencies, licences allowed; recommended) or hand-written FFI in phrone-sys (no new crate, more unsafe)? Findings: specs/R1s/findings.md on wp/R1s (8462fa5).'
   blocks: [R1s]
-  state: 'Probe run by the owner 2026-12-09 (results .worktrees/r1s-probe/.worktrees/r1s/results.txt): LocalAuthentication prompt works from a terminal, a launchd background job and the locked screen; keychain user-presence items fail -34018 (unsigned binary, entitlement). Open: step 1c (asked to Cancel) reported passed; owner to say whether Cancel was pressed.'
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
