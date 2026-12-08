@@ -38,7 +38,7 @@ items:
   spec: specs/D3/mutation.md "Load flakes"; D2 R5
   depends: []
   status: ready
-  note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass.'
+  note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass. Also harness tests/adapters/owner_only.rs (S15 r18): one turn spooled instead of stored in the harness gate''s nested test run (E1a CI run 3, 2026-12-08); passed in the main test gate of the same run and 10/10 alone.'
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -87,15 +87,6 @@ items:
   - D3
   status: ready
   note: 'Needs the owner to record payloads in Antigravity. Prompt only via lastUserInput (repeated per model call: de-duplicate); reply only in an undocumented transcript, so owner_only.'
-- id: E1a
-  wp: WP3
-  title: 'Extractor pipeline over stored turns, LLM mode none (rules), provider trait, cassette replay; phrone extract; S8, S9, S19 case 1'
-  spec: decisions 014, 030 §6, 060; harness §5
-  depends:
-  - D3
-  - T6
-  status: in_progress
-  note: 'Decision 057 §1: E1 evals include an injection test corpus; mined rules from files the owner did not write carry their author and stay proposals. Decision 060: rules propose decisions only, no questions or links.'
 - id: E1b
   wp: WP3
   title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
@@ -333,6 +324,10 @@ done:
   title: 'pin-project-lite 0.2.17 (yanked) -> 0.2.19; daemon test restarts hold a spawn guard'
   commit: dda28a6
   when: 2026-12-07 11:40
+- id: E1a
+  title: 'Extractor rules in LLM mode none, provider trait, POST /v0/extract, phrone extract; S8, S9 active, S19 case 1 (tier 1)'
+  commit: 8897896
+  when: 2026-12-08 17:14
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -479,9 +474,10 @@ log:
 - '2026-12-08 01:17 E1a CI run 1: fmt, clippy, deny, guard, coverage PASS; test FAIL (daemon spool_limits: replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo, each one call over the 5 s guard while the owner ran cargo test beside CI; alone 5/5 pass, 7.3 s; E1a does not touch replay or the FIFO paths). Load flake, recorded for the owner next to T9d; no test changed. harness FAIL: the threat model still named backlog id E1 (split by decision 060 in 8c3efbd, so main fails this gate too); T5 -> E1a, T13 -> S19, E1c, T6 -> none yet (E1a leaves file mining out; no backlog item mines rules files yet: owner question). Harness gate alone PASS.'
 - '2026-12-08 07:11 Owner chose every Y27 recommendation (decision 062): R8b stays; forgotten-candidate fix in R1 (clear keyed fingerprint); late replies wait for the trigger item; spool_limits flake to T9d; new item E1e (rules-file miner, T6); nope/nah reject. E1a review round 1: findings 1, 3, 5, 6 and the index part of 2 fixed test-first (c3297db tests, cc0ea3c fixes). Mutation run 1: 341 mutants, 228 caught, 28 unviable, 70 missed (63 in the time parser), 15 timeouts; 18 gap tests by the test author (e12cf74); iterate run going.'
 - '2026-12-08 11:24 E1a mutation run 2 (iterate): 272 mutants, 233 caught, 22 unviable, 14 missed, 3 timeouts (hangs by construction: statement loop). 9 real gaps closed by implementer-written tests (0364f96): time signs and single separators, mixed fences, live_turns, unreadable index, candidate pending. 5 equivalent (constant date offsets, turns[i] is the proposal), cli status O (owner-run). Found Y28 (pending honoured only on turns.db). nope/nah reject (87d3a40). Run 3 going (274 mutants: lines moved). specs/E1a/mutation.md.'
+- '2026-12-08 17:14 E1a merged (8897896, owner trailer for S8/S9). Since 07:11: mutation runs 2-5 (gaps closed by implementer tests 0364f96; no unexplained survivor; specs/E1a/mutation.md); nope/nah reject; decision 063 (Y28, owner: pending honoured on global.db); review round 2 (no high; decision 064, owner: unreadable turns left out and counted; seam and CommonMark fences fixed test-first). CI run 3 FAIL clippy (byte string lint in the new fence code, fixed) and harness (S15 nested-run load flake, to T9d; 10/10 alone). CI run 4: 7/7 PASS (1932 passed, 0 failed, 24 ignored). Next: R1.'
 health:
-  tests: 'D3 wp/D3: all 7 CI gates PASS (summed result lines 1818 pass, 0 fail, 22 ignored, incl. fixed- and random-seed passes); S15 active and passing'
+  tests: 'E1a (main 8897896): all 7 CI gates PASS (summed result lines 1932 passed, 0 failed, 24 ignored, incl. fixed- and random-seed passes); S8, S9 active and passing'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-07 00:54
+  last_run: 2026-12-08 17:14
