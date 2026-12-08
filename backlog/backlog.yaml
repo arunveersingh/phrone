@@ -8,6 +8,7 @@ needs_you:
   title: 'R1s: run the presence probe at the machine (Touch ID / password prompts; about 5 minutes)'
   ask: 'In your own Terminal (not the sandboxed session): cd ~/source-of-truth/personal/workstream/ai-brain && git checkout wp/R1s && sh specs/R1s/probe/run-probe.sh, then git checkout main. It builds an Objective-C probe, shows prompts from a plain process, a background launchd job and the locked screen, adds and deletes two keychain items named phrone.r1s.probe.*, and writes .worktrees/r1s/results.txt. Tell the loop when done; findings and the R1a route follow from the results (specs/R1s/findings.md).'
   blocks: [R1s]
+  state: 'Probe run by the owner 2026-12-09 (results .worktrees/r1s-probe/.worktrees/r1s/results.txt): LocalAuthentication prompt works from a terminal, a launchd background job and the locked screen; keychain user-presence items fail -34018 (unsigned binary, entitlement). Open: step 1c (asked to Cancel) reported passed; owner to say whether Cancel was pressed.'
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
@@ -68,14 +69,6 @@ items:
   - D3
   status: ready
   note: 'Raises the cost of a forged turn; not proof (the same-user agent can write a transcript). Claude Code transcript format is not documented: parse failure keeps unverified. Also look at UserPromptSubmit on turns Claude Code starts by itself (loops, schedules): not the owner''s words.'
-- id: D3d
-  wp: WP2
-  title: 'Hook check: detect hooks switched off by other settings (disableAllHooks, a very low timeout)'
-  spec: decisions 051 §5, 059 §3; threat T3
-  depends:
-  - D3
-  status: ready
-  note: 'Use real Claude Code settings (fixtures) to learn which keys exist before checking them.'
 - id: D3k
   wp: WP2
   title: Kiro mapping from real recorded payloads (owner_only unless they carry the reply)
@@ -347,6 +340,10 @@ done:
   title: 'Simulated owner review-time check (ReviewTimes::ASSUMED, review_load, review_report); r16 review minutes active; G4 test waits for T6d (tier 2)'
   commit: 77b8aed
   when: 2026-12-08 21:25
+- id: D3d
+  title: 'Hook check: detect hooks switched off by other settings (disableAllHooks, a very low timeout)'
+  commit: 8852eb1
+  when: 2026-12-09 01:21
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -499,9 +496,13 @@ log:
 - '2026-12-08 21:25 T9c merged (77b8aed, tier 2, no protected path). Owner rewrote the commit identity before the first push (all commits arunveersingh9@gmail.com; old -> new hashes in docs/commit-map.md, 8ee63ef). Review: no high/medium; L1-L3 answered by two added tests (a first fix edited assertion lines, guard R3; undone, existing assertions kept). CI run 2: fmt, clippy, test (1945 passed, 0 failed), deny, guard, coverage PASS; harness FAIL from main (threat model T4 after decision 065: verified-by R1, then status with two decisions); fixed on main (07d6b01, status decided (065)); after the rebase guard and harness PASS (run 4). Next: R1s.'
 - '2026-12-08 21:49 R1s started on wp/R1s (6e68a26): spike questions Q1-Q5, an Objective-C presence probe (Swift does not build: CLT SDK and compiler differ) and an owner-run script. The build sandbox cannot reach the LocalAuthentication helper (error 4099), so the probe is owner-run: Y30. Rust routes noted: security-framework 3.7 (in the lock) for the keychain path; objc2 crates (licences allowed) for LAContext. R1s to needs_you until the results.'
 - '2026-12-08 21:53 C2c spec on wp/C2c (f75915a): recovery key from 24 BIP-39 words, HKDF to an X25519 pair (machine keeps the public half), sealed backup file format 1 (81-byte header as AAD, XChaCha20-Poly1305, JCS payload with keys, secrets, forgotten), stale backup when the folder is away, restore writes forgotten subjects as destroyed first, tmutil exclusion on macOS, honest limits. New dependency x25519-dalek 3.0 (approved, Y21); hkdf 0.12 already in the lock. Word list from the bip39 crate (CC0), SHA-256 pinned. Y31: owner review of the permanent format before tests.'
+- '2026-12-08 22:57 D3c skipped for now: it needs real Claude Code transcripts (under ~/.claude/projects, not readable from the sandbox) or a redacted sample from the owner; asked when D3c is picked with the owner present. D3d started: Claude Code docs read (settings, settings-reference, managed-settings, hooks; via the docs agent) for the keys that switch hooks off.'
+- '2026-12-08 23:59 D3d: tests first by the test author (b4e65c0, 52 tests), implementation 757459e. CI run 1: fmt, clippy, test (2017 passed, 2 failed in the harness nested run), deny, guard, coverage PASS; harness FAIL: r4_relative test assumed the target dir inside the workspace (fixed in the test setup, ab0cf73, no assertion changed). Review: no high; M1 (unreadable managed file silent) fixed test-first with L1, L2, L4, L6 (fc6491c tests, d1df154 fixes); L3, L5, L7-L9 recorded in design §8. Mutation run 1 on 66 changed-line mutants started.'
+- '2026-12-09 01:21 D3d merged (8852eb1). Mutation run 1: 66 mutants, 43 caught, 17 unviable, 6 missed; 5 turnlog mutants caught in a workspace re-run (8: 6 caught, 2 unviable), 1 real gap in managed_problem killed by a new test (specs/D3d/mutation.md). CI run 2: all 7 gates PASS (2003 passed, 0 failed, 23 ignored).'
+- '2026-12-09 01:21 R1s probe run by the owner: LocalAuthentication prompt works in a plain process, a launchd job and on the locked screen; keychain presence items need a signed binary (-34018). Step 1c (Cancel) reported passed: asked the owner. Findings to be written on wp/R1s.'
 health:
-  tests: 'T9c (main 77b8aed): all 7 CI gates PASS (summed result lines 1945 passed, 0 failed, 23 ignored; guard and harness re-run after the rebase over decision 065); S8, S9 active and passing'
+  tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-08 21:25
+  last_run: 2026-12-09 01:21
