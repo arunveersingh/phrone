@@ -283,12 +283,37 @@ fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Repo
             })
         }
         (Some("hooks"), Some("check")) => {
-            let (v, _) = match flags(rest, &["--home"], &[]) {
+            // specs/D3d R3: `--project` may be given more than once.
+            let (mut rest_home, mut projects) = (Vec::new(), Vec::new());
+            let mut it = rest.iter();
+            while let Some(a) = it.next() {
+                if a == "--project" {
+                    let Some(p) = it.next() else {
+                        return usage("--project needs a value".into());
+                    };
+                    match absolute(p) {
+                        // Review L2: a project that is not a directory is never "checked".
+                        Ok(p) if p.is_dir() => projects.push(p),
+                        Ok(p) => {
+                            return usage(format!("--project {}: not a directory", p.display()));
+                        }
+                        Err(e) => return usage(e),
+                    }
+                } else {
+                    rest_home.push(a.clone());
+                    if a == "--home"
+                        && let Some(v) = it.next()
+                    {
+                        rest_home.push(v.clone());
+                    }
+                }
+            }
+            let (v, _) = match flags(&rest_home, &["--home"], &[]) {
                 Ok(x) => x,
                 Err(e) => return usage(e),
             };
             match find_home(v.get("--home").cloned(), phrone_home, home) {
-                Ok(h) => hooks::check(&h),
+                Ok(h) => hooks::check(&h, &projects),
                 Err(e) => usage(e),
             }
         }

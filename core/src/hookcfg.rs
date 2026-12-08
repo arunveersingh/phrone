@@ -220,6 +220,14 @@ pub enum EntryState {
     Missing,
     Changed,
     Unreadable,
+    /// specs/D3d R1: the managed file sets `allowManagedHooksOnly`.
+    ManagedOnly,
+    /// specs/D3d R1, R2: the effective `disableAllHooks` is true.
+    Disabled,
+    /// specs/D3d R1: our handler has an `if` field (never runs on these events).
+    SkippedIf,
+    /// specs/D3d R1, design §4: our handler's `timeout` is below 2 s or not a number.
+    TimeoutLow,
 }
 
 impl EntryState {
@@ -229,6 +237,10 @@ impl EntryState {
             EntryState::Missing => "missing",
             EntryState::Changed => "changed",
             EntryState::Unreadable => "unreadable",
+            EntryState::ManagedOnly => "managed_only",
+            EntryState::Disabled => "disabled",
+            EntryState::SkippedIf => "skipped_if",
+            EntryState::TimeoutLow => "timeout_low",
         }
     }
 }
@@ -379,13 +391,133 @@ fn events_of(host: &str) -> Option<Vec<String>> {
     adapter::builtin(host).map(|m| m.events.keys().cloned().collect())
 }
 
-/// R14 / R15: every record, one state per event. A damaged `hooks.json` is
-/// one `Unreadable` entry with host `*`. With no expected shim, every
-/// present command is `Changed`.
+/// specs/D3d design §4: a `timeout` (seconds) below this cannot be trusted
+/// to let the shim finish (1 s stdin bound, decision 054, plus start-up).
+pub const MIN_TIMEOUT_S: f64 = 2.0;
+
+/// specs/D3d design §1: the first `type: command` handler in
+/// `hooks.<event>[*].hooks[*]` whose `command` equals `command` (a matcher
+/// ignored; review L1).
+pub fn handler<'a>(settings: &'a Value, command: &str, event: &str) -> Option<&'a Value> {
+    settings
+        .get("hooks")?
+        .get(event)?
+        .as_array()?
+        .iter()
+        .filter_map(|g| g.get("hooks").and_then(Value::as_array))
+        .flatten()
+        // Review L1: our handler is the `type: command` one, as `present` counts it.
+        .filter(|h| h.get("type").and_then(Value::as_str) == Some("command"))
+        .find(|h| h.get("command").and_then(Value::as_str) == Some(command))
+}
+
+/// specs/D3d R1: `SkippedIf` when the handler has `if`; `TimeoutLow` when
+/// `timeout` is present and is not a number of at least `MIN_TIMEOUT_S`.
+pub fn handler_state(handler: &Value) -> Option<EntryState> {
+    if handler.get("if").is_some() {
+        return Some(EntryState::SkippedIf);
+    }
+    match handler.get("timeout") {
+        None => None,
+        Some(t) => match t.as_f64() {
+            Some(x) if x >= MIN_TIMEOUT_S => None,
+            _ => Some(EntryState::TimeoutLow),
+        },
+    }
+}
+
+/// specs/D3d R2: `Some(b)` only for a boolean `disableAllHooks`.
+pub fn disable_flag(settings: &Value) -> Option<bool> {
+    settings.get("disableAllHooks").and_then(Value::as_bool)
+}
+
+/// specs/D3d R7: the documented managed settings file of this OS.
+pub fn managed_path() -> Option<PathBuf> {
+    if cfg!(target_os = "macos") {
+        Some(PathBuf::from(
+            "/Library/Application Support/ClaudeCode/managed-settings.json",
+        ))
+    } else if cfg!(target_os = "linux") {
+        Some(PathBuf::from("/etc/claude-code/managed-settings.json"))
+    } else {
+        None
+    }
+}
+
+/// A settings file as a JSON object, read without blocking; `None` when it
+/// cannot be read or is not an object (that level is skipped, design §5).
+fn settings_object(p: &Path) -> Option<Value> {
+    let v: Value = serde_json::from_slice(&read_config(p).ok()?).ok()?;
+    v.is_object().then_some(v)
+}
+
+/// specs/D3d review M1: why an existing managed settings file cannot be
+/// used (not a regular file, over `MAX_CONFIG`, not a JSON object); `None`
+/// when there is no path, no file, or a readable object. Never blocks.
+pub fn managed_problem(path: Option<&Path>) -> Option<String> {
+    let p = path?;
+    match std::fs::symlink_metadata(p) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+        Err(e) => return Some(format!("{}: {e}", p.display())),
+        Ok(_) => {}
+    }
+    let bytes = match read_config(p) {
+        Ok(b) => b,
+        Err(e) => return Some(format!("{}: {e}", p.display())),
+    };
+    match serde_json::from_slice::<Value>(&bytes) {
+        Ok(v) if v.is_object() => None,
+        Ok(_) => Some(format!("{}: not a JSON object", p.display())),
+        Err(e) => Some(format!("{}: not valid JSON: {e}", p.display())),
+    }
+}
+
+/// The user-level record's state after D3's own checks passed (design §2):
+/// managed-only, then the effective flag, then the handler itself.
+fn later_state(
+    managed: Option<&Value>,
+    levels: &[Option<Value>],
+    user: &Value,
+    command: &str,
+    event: &str,
+) -> EntryState {
+    if managed
+        .and_then(|m| m.get("allowManagedHooksOnly"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        return EntryState::ManagedOnly;
+    }
+    let flag = managed
+        .and_then(disable_flag)
+        .or_else(|| levels.iter().flatten().find_map(disable_flag))
+        .or_else(|| disable_flag(user));
+    if flag == Some(true) {
+        return EntryState::Disabled;
+    }
+    handler(user, command, event)
+        .and_then(handler_state)
+        .unwrap_or(EntryState::Ok)
+}
+
+/// R14 / R15 with no projects and the real managed file (D3 callers).
 pub fn check_all(
     home: &Path,
     expected: Option<[u8; 32]>,
-) -> Vec<(InstallRecord, String, EntryState)> {
+) -> Vec<(InstallRecord, String, EntryState, Option<PathBuf>)> {
+    check_all_with(home, expected, managed_path().as_deref(), &[])
+}
+
+/// R14 / R15 and specs/D3d R1–R2: every record, one state per event, plus
+/// one entry per project whose state differs from the record line. A damaged
+/// `hooks.json` is one `Unreadable` entry with host `*`. With no expected
+/// shim, every present command is `Changed`.
+pub fn check_all_with(
+    home: &Path,
+    expected: Option<[u8; 32]>,
+    managed: Option<&Path>,
+    projects: &[PathBuf],
+) -> Vec<(InstallRecord, String, EntryState, Option<PathBuf>)> {
     let records = match read_records(home) {
         Ok(r) => r,
         Err(_) => {
@@ -394,13 +526,28 @@ pub fn check_all(
                 settings: home.join(RECORDS),
                 command: String::new(),
             };
-            return vec![(r, "*".into(), EntryState::Unreadable)];
+            return vec![(r, "*".into(), EntryState::Unreadable, None)];
         }
     };
+    let managed: Option<Value> = managed.and_then(settings_object);
+    // Per project: local first, then shared (higher level first, R2).
+    let project_levels: Vec<(PathBuf, [Option<Value>; 2])> = projects
+        .iter()
+        .map(|p| {
+            let c = p.join(".claude");
+            (
+                p.clone(),
+                [
+                    settings_object(&c.join("settings.local.json")),
+                    settings_object(&c.join("settings.json")),
+                ],
+            )
+        })
+        .collect();
     let mut out = Vec::new();
     for r in records {
         let Some(events) = events_of(&r.host) else {
-            out.push((r, "*".into(), EntryState::Unreadable));
+            out.push((r, "*".into(), EntryState::Unreadable, None));
             continue;
         };
         let evs: Vec<&str> = events.iter().map(String::as_str).collect();
@@ -416,22 +563,33 @@ pub fn check_all(
                 matches!((h, expected), (Some(h), Some(want)) if h == want)
             })
         };
-        match found {
-            Some(Ok(list)) => {
+        match (found, settings.as_ref()) {
+            (Some(Ok(list)), Some(user)) => {
                 for (e, there) in list {
-                    let st = if !there {
-                        EntryState::Missing
-                    } else if genuine() {
-                        EntryState::Ok
-                    } else {
-                        EntryState::Changed
-                    };
-                    out.push((r.clone(), e, st));
+                    if !there {
+                        out.push((r.clone(), e, EntryState::Missing, None));
+                        continue;
+                    }
+                    if !genuine() {
+                        out.push((r.clone(), e, EntryState::Changed, None));
+                        continue;
+                    }
+                    let line = later_state(managed.as_ref(), &[], user, &r.command, &e);
+                    out.push((r.clone(), e.clone(), line, None));
+                    if line == EntryState::ManagedOnly {
+                        continue;
+                    }
+                    for (p, levels) in &project_levels {
+                        let st = later_state(managed.as_ref(), levels, user, &r.command, &e);
+                        if st != line {
+                            out.push((r.clone(), e.clone(), st, Some(p.clone())));
+                        }
+                    }
                 }
             }
             _ => {
                 for e in evs {
-                    out.push((r.clone(), e.to_string(), EntryState::Unreadable));
+                    out.push((r.clone(), e.to_string(), EntryState::Unreadable, None));
                 }
             }
         }

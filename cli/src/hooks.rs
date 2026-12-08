@@ -169,27 +169,46 @@ fn write_settings(path: &Path, exists: bool, v: &Value) -> io::Result<()> {
     fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
-/// R14: one line per record and event; exit 1 unless every state is ok.
-pub fn check(home: &Path) -> Report {
+/// specs/D3d R7: what the check cannot see (stderr, so D3's stdout lines stay).
+pub const LIMITS_LINE: &str = "phrone: not checked: --settings on the command line, \
+MDM profiles, server-managed settings, managed-settings.d drop-ins, cloud sessions";
+
+/// R14 and specs/D3d R3: one line per record and event, plus a line per
+/// `--project` whose state differs; exit 1 unless every state is ok.
+pub fn check(home: &Path, projects: &[std::path::PathBuf]) -> Report {
     let mut r = report();
     let expected = this_phrone().ok().and_then(|p| hookcfg::file_sha256(&p));
-    let all = hookcfg::check_all(home, expected);
+    let managed = hookcfg::managed_path();
+    let all = hookcfg::check_all_with(home, expected, managed.as_deref(), projects);
     if all.is_empty() {
         r.out.push("no phrone hooks installed".into());
         return r;
     }
-    for (rec, event, state) in all {
+    for (rec, event, state, project) in all {
         if state != EntryState::Ok {
             r.code = 1;
         }
-        r.out.push(format!(
+        let mut line = format!(
             "{} {} {}: {}",
             rec.host,
             event,
             state.as_str(),
             rec.settings.display()
+        );
+        if let Some(p) = project {
+            line.push_str(&format!(" project={}", p.display()));
+        }
+        r.out.push(line);
+    }
+    // Review M1: a managed file Claude Code may read but this check cannot is
+    // named, and the check is not `ok` (decision 040: never silent).
+    if let Some(why) = hookcfg::managed_problem(managed.as_deref()) {
+        r.code = 1;
+        r.err.push(format!(
+            "phrone: managed settings not checked ({why}); it may switch hooks off"
         ));
     }
+    r.err.push(LIMITS_LINE.into());
     r
 }
 

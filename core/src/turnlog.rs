@@ -140,6 +140,10 @@ pub struct TurnLog {
     hosts: BTreeSet<String>,
     /// Every `(host, session)` with at least one stored turn (specs/E1a).
     sessions: BTreeSet<(String, String)>,
+    /// specs/D3d R4: project → order of its newest turn (higher is newer).
+    project_last: HashMap<String, u64>,
+    /// Turns counted so far (the order used by `project_last`).
+    counted: u64,
 }
 
 /// The content-key subject of a session (R15).
@@ -164,6 +168,8 @@ impl TurnLog {
             by_standing: [0; 4],
             hosts: BTreeSet::new(),
             sessions: BTreeSet::new(),
+            project_last: HashMap::new(),
+            counted: 0,
         };
         for (seq, bytes) in tl.store.stored()? {
             let v: Value = serde_json::from_slice(&bytes)
@@ -193,6 +199,7 @@ impl TurnLog {
                 )));
             }
             tl.count(&m.host, &m.session_id, m.role, m.standing);
+            tl.seen_project(&m.project);
         }
         Ok(tl)
     }
@@ -241,6 +248,7 @@ impl TurnLog {
         )?;
         self.ids.insert(t.turn_id.clone(), a.event_id.clone());
         self.count(&t.host, &t.session_id, t.role, t.standing);
+        self.seen_project(&t.project);
         Ok(a)
     }
 
@@ -378,6 +386,19 @@ impl TurnLog {
     /// The underlying store (file scans and chain checks in tests).
     pub fn store(&self) -> &Store {
         &self.store
+    }
+
+    fn seen_project(&mut self, project: &str) {
+        self.counted += 1;
+        self.project_last.insert(project.to_string(), self.counted);
+    }
+
+    /// specs/D3d R4: every distinct `project` of the stored turns, the one
+    /// with the newest turn first (stored order; `project` is in clear).
+    pub fn recent_projects(&self) -> Vec<String> {
+        let mut v: Vec<(&String, &u64)> = self.project_last.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        v.into_iter().map(|(p, _)| p.clone()).collect()
     }
 
     fn count(&mut self, host: &str, session: &str, role: Role, standing: Standing) {

@@ -30,6 +30,10 @@ fn check_in_time(home: &Path) -> Vec<(InstallRecord, String, EntryState)> {
     });
     rx.recv_timeout(LIMIT)
         .unwrap_or_else(|_| panic!("check_all did not return within {LIMIT:?}"))
+        // specs/D3d: the fourth field (project) is always None from check_all.
+        .into_iter()
+        .map(|(r, e, s, _project)| (r, e, s))
+        .collect()
 }
 
 fn mkfifo(p: &Path) {

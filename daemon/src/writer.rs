@@ -138,6 +138,9 @@ struct Slot {
     proposed: Option<BTreeSet<(String, u64)>>,
 }
 
+/// specs/D3d design §3: a start check reads at most 2 files per project.
+pub const HOOK_CHECK_PROJECTS: usize = 200;
+
 /// Everything the writer owns.
 pub struct Writer {
     keys_path: PathBuf,
@@ -168,6 +171,21 @@ fn log(msg: &str) {
 }
 
 impl Writer {
+    /// specs/D3d R4: the known projects for the start hook check: absolute
+    /// paths of existing directories, newest first, at most
+    /// `HOOK_CHECK_PROJECTS` (design §3).
+    pub fn hook_check_projects(&self) -> Vec<PathBuf> {
+        let Some(t) = self.turns.as_ref() else {
+            return Vec::new();
+        };
+        t.recent_projects()
+            .into_iter()
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute() && p.is_dir())
+            .take(HOOK_CHECK_PROJECTS)
+            .collect()
+    }
+
     /// Open and check every store (R3, R17). A store that fails to open or
     /// verify stays closed and is reported; the daemon still starts. The
     /// caller has already checked the master key against `keys.db`.

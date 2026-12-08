@@ -122,6 +122,8 @@ struct Shared {
     spool: Mutex<SpoolHealth>,
     /// specs/D3 R15: the hook check, run once at start (051 §5: warn only).
     hooks: Vec<HookEntry>,
+    /// specs/D3d review M1: why the managed settings file was not checked.
+    hooks_managed: Option<String>,
 }
 
 /// How often the running daemon scans the spool (R9).
@@ -237,6 +239,7 @@ impl Daemon {
         }
 
         let writer = Writer::open(&home, master, cfg.cap);
+        let hook_projects = writer.hook_check_projects();
         let (tx, rx) = mpsc::channel();
         let writer_thread = std::thread::Builder::new()
             .name("phroned-writer".into())
@@ -252,15 +255,24 @@ impl Daemon {
             open_conns: AtomicUsize::new(0),
             refused: Mutex::new(BTreeMap::new()),
             started_at: phrone_core::store::SystemClock.now(),
-            hooks: phrone_core::hookcfg::check_all(&home, cfg.expected_shim)
-                .into_iter()
-                .map(|(r, event, state)| HookEntry {
-                    host: r.host,
-                    settings: r.settings,
-                    event,
-                    state: state.as_str(),
-                })
-                .collect(),
+            hooks: phrone_core::hookcfg::check_all_with(
+                &home,
+                cfg.expected_shim,
+                phrone_core::hookcfg::managed_path().as_deref(),
+                &hook_projects,
+            )
+            .into_iter()
+            .map(|(r, event, state, project)| HookEntry {
+                host: r.host,
+                settings: r.settings,
+                event,
+                state: state.as_str(),
+                project,
+            })
+            .collect(),
+            hooks_managed: phrone_core::hookcfg::managed_problem(
+                phrone_core::hookcfg::managed_path().as_deref(),
+            ),
             home,
             replay_lock: Mutex::new(()),
             spool: Mutex::new(SpoolHealth::default()),
@@ -634,6 +646,7 @@ fn health_of(sh: &Shared) -> Health {
         unregistered_project_turns: 0,
         registry_error: Some("the writer is not running".into()),
         hooks: sh.hooks.clone(),
+        hooks_managed: sh.hooks_managed.clone(),
         capture: BTreeMap::new(),
         extract: ExtractHealth::default(),
     };
@@ -1023,12 +1036,20 @@ fn health_json(h: &Health) -> Value {
         },
         "unregistered_project_turns": h.unregistered_project_turns,
         "registry_error": h.registry_error.as_deref().map(short),
-        "hooks": h.hooks.iter().map(|e| json!({
-            "host": e.host,
-            "settings": e.settings.to_string_lossy(),
-            "event": e.event,
-            "state": e.state,
-        })).collect::<Vec<_>>(),
+        "hooks_managed": h.hooks_managed,
+        "hooks": h.hooks.iter().map(|e| {
+            let mut j = json!({
+                "host": e.host,
+                "settings": e.settings.to_string_lossy(),
+                "event": e.event,
+                "state": e.state,
+            });
+            // specs/D3d R5: only a project entry carries `project`.
+            if let (Some(p), Some(o)) = (&e.project, j.as_object_mut()) {
+                o.insert("project".into(), json!(p.to_string_lossy()));
+            }
+            j
+        }).collect::<Vec<_>>(),
         "capture": h.capture,
         "extract": {
             "last_run_at": h.extract.last_run_at,

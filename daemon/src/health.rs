@@ -36,6 +36,8 @@ pub struct Health {
     pub registry_error: Option<String>,
     /// specs/D3 R15: the hook check made at start.
     pub hooks: Vec<HookEntry>,
+    /// specs/D3d review M1: why the managed settings file was not checked.
+    pub hooks_managed: Option<String>,
     /// specs/D3 R16: each host with turns → `full` / `owner_only` / `unknown`.
     pub capture: BTreeMap<String, &'static str>,
     /// specs/E1a R16.
@@ -62,6 +64,8 @@ pub struct HookEntry {
     pub settings: PathBuf,
     pub event: String,
     pub state: &'static str,
+    /// specs/D3d R5: `Some` for a project whose state differs from the record line.
+    pub project: Option<PathBuf>,
 }
 
 /// specs/D2 R12: the spool in the report.

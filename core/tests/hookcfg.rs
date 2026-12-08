@@ -431,6 +431,11 @@ fn state(s: &EntryState) -> &'static str {
         EntryState::Missing => "missing",
         EntryState::Changed => "changed",
         EntryState::Unreadable => "unreadable",
+        // specs/D3d: states this file's fixtures never produce.
+        EntryState::ManagedOnly => "managed_only",
+        EntryState::Disabled => "disabled",
+        EntryState::SkippedIf => "skipped_if",
+        EntryState::TimeoutLow => "timeout_low",
     }
 }
 
@@ -441,7 +446,8 @@ fn check(
 ) -> BTreeMap<(String, PathBuf, String), &'static str> {
     hookcfg::check_all(home, expected)
         .into_iter()
-        .map(|(r, ev, s)| ((r.host, r.settings, ev), state(&s)))
+        // specs/D3d: the fourth field (project) is always None here.
+        .map(|(r, ev, s, _project)| ((r.host, r.settings, ev), state(&s)))
         .collect()
 }
 
