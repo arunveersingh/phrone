@@ -1,14 +1,18 @@
 now: null
 needs_you:
-- id: Y29
-  title: 'R1 scope: where the owner says yes. Decision 051 §1 allows accept/reject/forget only through the UI over Tauri IPC behind an OS check, and no UI exists; plus 7 smaller scope points'
-  ask: 'Read specs/R1/scope-questions.md. Q1 options: A Tauri UI first (R1a core + list, R1b Tauri app with Touch ID); B (recommended, after a one-session spike) amend 051: phroned itself runs the macOS user-presence check on a separate owner route, whatever the client, CLI first; C CLI confirm as self_asserted (not recommended: T4 open). Q2-Q8: split R1a/R1b; question required at confirm; S14 keep/replace/later; edit = new owner_edited proposal; no batch confirm, typed confirmation moves to L1/P1; permission flow to K1; forget on the owner route with the 062 §2 fingerprint.'
-  blocks: [R1]
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
+- id: R1s
+  wp: WP4
+  title: 'Spike: owner route presence check (decision 065 §2): does macOS show the Touch ID / password prompt from a background phroned (launchd and plain process); no GUI session, locked screen, no Touch ID; keyring flags vs phrone-sys FFI vs security-framework'
+  spec: decisions 065, 051 §1
+  depends:
+  - E1a
+  status: ready
+  note: 'Tier 2 spike: output specs/R1s/findings.md and an owner-run probe (the prompt needs the owner at the machine; ask via needs_you with the exact ! command). Any unsafe or new crate gets a note and a cargo-deny check. If option B cannot work, back to the owner with option A (decision 065 §2).'
 - id: T6c
   wp: WP-T
   title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
@@ -25,12 +29,6 @@ items:
   - T6c
   status: ready
   note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
-- id: T9c
-  wp: WP-T
-  title: 'Simulated owner: review-time check with starting values (accept 15 s, edit 60 s, reject 10 s, skip 3 s); activate the pending(owner Y19) tests'
-  spec: decision 056 §1, §2; decision 037
-  depends: []
-  status: ready
 - id: T9d
   wp: WP-T
   title: 'Load flakes: S15 and S13 tests assert a live store and fail (turn spooled) under a mutation run''s load; decide a test deadline or accept spooled-then-replayed (specs/D3/mutation.md, end)'
@@ -107,7 +105,7 @@ items:
   title: 'Rules-file miner (decision 013): mine CLAUDE.md / AGENTS.md / steering files as proposals; author label for files the owner did not write (threat T6)'
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
-  - R1
+  - R1a
   status: ready
 - id: E1d
   wp: WP3
@@ -117,38 +115,48 @@ items:
   - E1b
   - T6c
   status: ready
-- id: R1
+- id: R1a
   wp: WP4
-  title: Review queue (CLI + minimal UI), one queue for all clients; S14
-  spec: decisions 009, 034
+  title: 'Review queue, CLI: review operations in the core, owner route with the presence check in phroned, phrone review, forget; S14'
+  spec: decisions 009, 034, 043, 065, 062 §2
   depends:
-  - E1a
-  status: needs_you
-  note: 'Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). Decision 057 §1: a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in P1, whichever builds accept first). Decision 058 §5: the Claude Code permission flow (api-v0 §6, decide/resolve) comes with R1 and K1.'
+  - R1s
+  status: ready
+  note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
+- id: R1b
+  wp: WP4
+  title: Minimal review UI on the owner route (decision 065 §3); after daily use
+  spec: decisions 065, 051 §2
+  depends:
+  - R1a
+  status: ready
+  note: 'Tauri versus terminal UI decided in its spec (PLAN Phase 1); new dependency tree needs a cargo-deny review.'
 - id: P1
   wp: WP5
   title: Scopes, promote, suggest, related recall, overrides; S4, S21, S22
   spec: decision 036
   depends:
-  - R1
+  - R1a
   status: ready
+  note: 'Decision 057 §1 (moved by 065 §7): a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in L1, whichever first accepts principles).'
 - id: K1
   wp: WP6
   title: 'Recall: hook + MCP phrone.recall, ≤ 150 ms; S1, S2, S3, S20'
   spec: decisions 030, 034; formal-model §8
   depends:
-  - R1
+  - R1a
   - T8
   status: ready
+  note: 'Decision 065 §8 (was 058 §5 with R1): the Claude Code permission flow (api-v0 §6, decide / resolve) comes wholly with K1.'
 - id: L1
   wp: WP9
   title: Learning loops L1–L4 + principle miner; S16; I9
   spec: decision 032; formal-model §9, §12
   depends:
-  - R1
+  - R1a
   - T9
   status: ready
-  note: 'Decision 055: tau = 0.7 (S16 as written); I9 inputs include digest-seen auto-confirms. Adding tau to evals/thresholds.toml needs the owner trailer.'
+  note: 'Decision 057 §1 (moved by 065 §7): typed confirmation for friction-lowering principles, never batched (here or in P1, whichever first accepts principles). Decision 055: tau = 0.7 (S16 as written); I9 inputs include digest-seen auto-confirms. Adding tau to evals/thresholds.toml needs the owner trailer.'
 - id: M1
   wp: WP8
   title: 'Compiler: CLAUDE.md, AGENTS.md, Kiro steering; drift; S17'
@@ -327,6 +335,10 @@ done:
   title: 'Extractor rules in LLM mode none, provider trait, POST /v0/extract, phrone extract; S8, S9 active, S19 case 1 (tier 1)'
   commit: 8897896
   when: 2026-12-08 17:14
+- id: T9c
+  title: 'Simulated owner review-time check (ReviewTimes::ASSUMED, review_load, review_report); r16 review minutes active; G4 test waits for T6d (tier 2)'
+  commit: 77b8aed
+  when: 2026-12-08 21:25
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -475,9 +487,11 @@ log:
 - '2026-12-08 11:24 E1a mutation run 2 (iterate): 272 mutants, 233 caught, 22 unviable, 14 missed, 3 timeouts (hangs by construction: statement loop). 9 real gaps closed by implementer-written tests (0364f96): time signs and single separators, mixed fences, live_turns, unreadable index, candidate pending. 5 equivalent (constant date offsets, turns[i] is the proposal), cli status O (owner-run). Found Y28 (pending honoured only on turns.db). nope/nah reject (87d3a40). Run 3 going (274 mutants: lines moved). specs/E1a/mutation.md.'
 - '2026-12-08 17:14 E1a merged (8897896, owner trailer for S8/S9). Since 07:11: mutation runs 2-5 (gaps closed by implementer tests 0364f96; no unexplained survivor; specs/E1a/mutation.md); nope/nah reject; decision 063 (Y28, owner: pending honoured on global.db); review round 2 (no high; decision 064, owner: unreadable turns left out and counted; seam and CommonMark fences fixed test-first). CI run 3 FAIL clippy (byte string lint in the new fence code, fixed) and harness (S15 nested-run load flake, to T9d; 10/10 alone). CI run 4: 7/7 PASS (1932 passed, 0 failed, 24 ignored). Next: R1.'
 - '2026-12-08 17:28 R1 picked (now cleared of the stale E1a entry). Stopped at spec: decision 051 §1 allows owner-only operations (accept, reject, forget) only through the UI over Tauri IPC behind an OS check, and no UI exists, so a CLI review queue would reopen T4. Y29 to the owner with options A-C (recommended B after a spike) and 7 scope points (specs/R1/scope-questions.md). R1 to needs_you. T6c skipped: it writes evals/golden/** (protected, owner unlock). Next: T9c.'
+- '2026-12-08 18:41 Y29 answered by the owner: "B and all recommendations". Decision 065 (3cbdd28 on main, made beside the T9c round without touching its checkout): owner route with the presence check in phroned, amends 051 §1. R1 replaced by R1s (spike), R1a (CLI review, depends R1s), R1b (UI); E1e, P1, K1, L1 now depend on R1a; 057 §1 note to P1/L1, 058 §5 note to K1. Also 47beec4 on main: LICENSE (Apache-2.0, decision 007).'
+- '2026-12-08 21:25 T9c merged (77b8aed, tier 2, no protected path). Owner rewrote the commit identity before the first push (all commits arunveersingh9@gmail.com; old -> new hashes in docs/commit-map.md, 8ee63ef). Review: no high/medium; L1-L3 answered by two added tests (a first fix edited assertion lines, guard R3; undone, existing assertions kept). CI run 2: fmt, clippy, test (1945 passed, 0 failed), deny, guard, coverage PASS; harness FAIL from main (threat model T4 after decision 065: verified-by R1, then status with two decisions); fixed on main (07d6b01, status decided (065)); after the rebase guard and harness PASS (run 4). Next: R1s.'
 health:
-  tests: 'E1a (main 8897896): all 7 CI gates PASS (summed result lines 1932 passed, 0 failed, 24 ignored, incl. fixed- and random-seed passes); S8, S9 active and passing'
+  tests: "7 new pass (6 t9c + r16 active)"
   coverage: 56/57 covered, 1 pending
   mutants_caught: 'E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-08 17:14
+  last_run: 2026-12-08 21:25
