@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y37
+  title: 'E1b (and E1c): scope questions for LLM extraction before any spec'
+  ask: 'specs/E1b/scope-questions.md on wp/E1b: Q1 HTTP client (A: hand-written, no new crate), Q2 OpenAI-compatible endpoint for Ollama and llama.cpp, Q3 daemon connects, one loopback-only exception to the TCP ban, Q4 the model only proposes; quotes located and origin set by rules, never by the model, Q5 per-run --mode local, Q6 120 s per call, 15 min per run, Q7 fake runtime in tests, owner-recorded cassettes reported not gated until you review, Q8 which model. Recommendations are marked. E1c (cloud) follows the same answers and also needs your monthly spending cap.'
+  blocks: [E1b, E1c]
 - id: Y36
   title: 'D3c, D3k, D3g: real host data only you can provide'
   ask: '(D3c) a Claude Code transcript sample for the cross-check: copy one short session file from ~/.claude/projects/<project>/ into .private/eval-inputs/ (the sandbox cannot read ~/.claude), redacted if you wish. (D3k) Kiro and (D3g) Antigravity: run them with phrone hook --record-fixtures, redact, and put the payloads under tests/adapters/fixtures/<host>/. Not urgent; the loop works on other items meanwhile.'
@@ -106,7 +110,7 @@ items:
   spec: decisions 014, 060 §2
   depends:
   - E1a
-  status: ready
+  status: needs_you
   note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
 - id: E1c
   wp: WP3
@@ -114,7 +118,7 @@ items:
   spec: decisions 014, 060
   depends:
   - E1a
-  status: ready
+  status: needs_you
   note: 'Spend: needs the owner cap before any live call.'
 - id: E1e
   wp: WP3
@@ -519,6 +523,7 @@ log:
 - '2026-12-09 23:56 T9d to needs_you (Y34): the fix for load-sensitive tests is an owner choice (specs/D3/mutation.md: test deadline or accept spooled-then-replayed); options A-D, A recommended. Next: D2b.'
 - '2026-12-09 23:57 D2b spec on wp/D2b; to needs_you (Y35): its files are protected (bench/**), owner unlock needed before code.'
 - '2026-12-09 23:57 D3c, D3k, D3g to needs_you (Y36): each needs real host data from the owner (a Claude Code transcript; Kiro and Antigravity recordings). Next: E1b.'
+- '2026-12-09 23:59 E1b scope questions on wp/E1b; E1b and E1c to needs_you (Y37: HTTP client, TCP ban exception, trust of model output, mode choice, limits, evals; E1c also the spending cap). Next: D1c.'
 health:
   tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
