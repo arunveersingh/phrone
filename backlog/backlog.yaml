@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y36
+  title: 'D3c, D3k, D3g: real host data only you can provide'
+  ask: '(D3c) a Claude Code transcript sample for the cross-check: copy one short session file from ~/.claude/projects/<project>/ into .private/eval-inputs/ (the sandbox cannot read ~/.claude), redacted if you wish. (D3k) Kiro and (D3g) Antigravity: run them with phrone hook --record-fixtures, redact, and put the payloads under tests/adapters/fixtures/<host>/. Not urgent; the loop works on other items meanwhile.'
+  blocks: [D3c, D3k, D3g]
 - id: Y35
   title: 'D2b: unlock bench/** to write the two hook benches (spec on wp/D2b)'
   ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched.'
@@ -78,7 +82,7 @@ items:
   spec: decisions 026, 051 §6, 058 §2
   depends:
   - D3
-  status: ready
+  status: needs_you
   note: 'Raises the cost of a forged turn; not proof (the same-user agent can write a transcript). Claude Code transcript format is not documented: parse failure keeps unverified. Also look at UserPromptSubmit on turns Claude Code starts by itself (loops, schedules): not the owner''s words.'
 - id: D3k
   wp: WP2
@@ -86,7 +90,7 @@ items:
   spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
   depends:
   - D3
-  status: ready
+  status: needs_you
   note: 'Needs the owner to record payloads with --record-fixtures in Kiro and redact them first.'
 - id: D3g
   wp: WP2
@@ -94,7 +98,7 @@ items:
   spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
   depends:
   - D3
-  status: ready
+  status: needs_you
   note: 'Needs the owner to record payloads in Antigravity. Prompt only via lastUserInput (repeated per model call: de-duplicate); reply only in an undocumented transcript, so owner_only.'
 - id: E1b
   wp: WP3
@@ -514,6 +518,7 @@ log:
 - '2026-12-09 23:32 T6c built on wp/T6c, to needs_you (Y33: owner review of the G3 draft and approval file). Scorer: questions, merge precision per group, assumes and part_of on direct links (Y17); G3 draft from the Exp Q1 raw file by scripts/expq1-to-g3.py (93 questions, 55 decisions, 3 facts, 39 assumes, 30 part_of, 10 not_same_as). Review: H1 to the owner (Y32), owner chose A: decision 066 (question quotes name their turn); M1 M2 L2 L3 L4 L6 fixed test-first. CI run 2: 6 gates PASS, harness FAIL on a D2 timing flake (silence_spools, to T9d); harness gate alone PASS.'
 - '2026-12-09 23:56 T9d to needs_you (Y34): the fix for load-sensitive tests is an owner choice (specs/D3/mutation.md: test deadline or accept spooled-then-replayed); options A-D, A recommended. Next: D2b.'
 - '2026-12-09 23:57 D2b spec on wp/D2b; to needs_you (Y35): its files are protected (bench/**), owner unlock needed before code.'
+- '2026-12-09 23:57 D3c, D3k, D3g to needs_you (Y36): each needs real host data from the owner (a Claude Code transcript; Kiro and Antigravity recordings). Next: E1b.'
 health:
   tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
