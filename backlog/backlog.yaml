@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y35
+  title: 'D2b: unlock bench/** to write the two hook benches (spec on wp/D2b)'
+  ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched.'
+  blocks: [D2b]
 - id: Y34
   title: 'T9d: how should timing-sensitive tests behave under load (they fail only in nested or mutation runs)?'
   ask: 'Five tests fail only under load (harness nested run, mutation run, or cargo test beside CI) and pass alone every time: S15 owner_only r18, S13 steps, spool_limits FIFO x2 (5 s guard), turn.rs silence_spools (deadline 35 ms + 15). Options: (A, recommended) the harness gate nested run and mutation runs skip these named tests (they still run in the main test gate of every CI), listed with reasons like the scale tests; no assertion or deadline changes. (B) a test-only delivery deadline (debug builds read an env var, e.g. 500 ms) for the live-store tests; the bound tests unchanged. (C) live-store tests accept stored live OR spooled then replayed (an assertion change in tests/, owner trailer). (D) retry a failed test once. A keeps every check where the machine is quiet; B and C change what the tests prove; D hides real failures.'
@@ -66,7 +70,7 @@ items:
   spec: 'bench/budgets.rs R5; decision 037; specs/D2 design §8 (cold hash 17-31 ms in debug)'
   depends:
   - D2
-  status: ready
+  status: needs_you
   note: 'Owner (2026-11-25): split out of D2. Both benches are protected (bench/**) and stay #[ignore]; the daemon-up one needs a bound socket (owner-run). The harness package cannot get the phrone binary path from Cargo: find a release build and say how to run them.'
 - id: D3c
   wp: WP2
@@ -509,6 +513,7 @@ log:
 - '2026-12-09 01:21 R1s probe run by the owner: LocalAuthentication prompt works in a plain process, a launchd job and on the locked screen; keychain presence items need a signed binary (-34018). Step 1c (Cancel) reported passed: asked the owner. Findings to be written on wp/R1s.'
 - '2026-12-09 23:32 T6c built on wp/T6c, to needs_you (Y33: owner review of the G3 draft and approval file). Scorer: questions, merge precision per group, assumes and part_of on direct links (Y17); G3 draft from the Exp Q1 raw file by scripts/expq1-to-g3.py (93 questions, 55 decisions, 3 facts, 39 assumes, 30 part_of, 10 not_same_as). Review: H1 to the owner (Y32), owner chose A: decision 066 (question quotes name their turn); M1 M2 L2 L3 L4 L6 fixed test-first. CI run 2: 6 gates PASS, harness FAIL on a D2 timing flake (silence_spools, to T9d); harness gate alone PASS.'
 - '2026-12-09 23:56 T9d to needs_you (Y34): the fix for load-sensitive tests is an owner choice (specs/D3/mutation.md: test deadline or accept spooled-then-replayed); options A-D, A recommended. Next: D2b.'
+- '2026-12-09 23:57 D2b spec on wp/D2b; to needs_you (Y35): its files are protected (bench/**), owner unlock needed before code.'
 health:
   tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
