@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y34
+  title: 'T9d: how should timing-sensitive tests behave under load (they fail only in nested or mutation runs)?'
+  ask: 'Five tests fail only under load (harness nested run, mutation run, or cargo test beside CI) and pass alone every time: S15 owner_only r18, S13 steps, spool_limits FIFO x2 (5 s guard), turn.rs silence_spools (deadline 35 ms + 15). Options: (A, recommended) the harness gate nested run and mutation runs skip these named tests (they still run in the main test gate of every CI), listed with reasons like the scale tests; no assertion or deadline changes. (B) a test-only delivery deadline (debug builds read an env var, e.g. 500 ms) for the live-store tests; the bound tests unchanged. (C) live-store tests accept stored live OR spooled then replayed (an assertion change in tests/, owner trailer). (D) retry a failed test once. A keeps every check where the machine is quiet; B and C change what the tests prove; D hides real failures.'
+  blocks: [T9d]
 - id: Y33
   title: 'T6c: review the G3 golden-set draft, then the approval file to move it into evals/golden/'
   ask: 'Branch wp/T6c (a25ffb7), all 7 CI gates green. Review specs/T6c/G3.draft.json against specs/T6c/design.md sections 6 and 7: the 18 decision quotes written from the transcript (D1, D8, D10, D13, D14, D16-D18, D23, D40, D41, D49-D55), the wordings of Q59, Q60, Q62, Q63 (red-team findings in S2-41), the facts E1, E2, E2b, the 17 doubts in section 6 of the raw Exp Q1 file, and the compound questions whose wording contains their parts (Q13/Q13c, Q36/Q36a, Q71/Q71a,b). Then create .phrone-dev/owner-approval; the loop moves the draft to evals/golden/G3.json with the trailer and merges.'
@@ -46,7 +50,7 @@ items:
   title: 'Load flakes: S15 and S13 tests assert a live store and fail (turn spooled) under a mutation run''s load; decide a test deadline or accept spooled-then-replayed (specs/D3/mutation.md, end)'
   spec: specs/D3/mutation.md "Load flakes"; D2 R5
   depends: []
-  status: ready
+  status: needs_you
   note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass. Also harness tests/adapters/owner_only.rs (S15 r18): one turn spooled instead of stored in the harness gate''s nested test run (E1a CI run 3, 2026-12-08); passed in the main test gate of the same run and 10/10 alone. Also cli/tests/turn.rs silence_spools_within_the_deadline_plus_15_ms: 128 ms against 50 ms in the harness gate nested run (T6c CI run 2, 2026-12-09); 3/3 alone; harness gate alone PASS.'
 - id: C2c
   wp: WP1
@@ -504,6 +508,7 @@ log:
 - '2026-12-09 01:21 D3d merged (8852eb1). Mutation run 1: 66 mutants, 43 caught, 17 unviable, 6 missed; 5 turnlog mutants caught in a workspace re-run (8: 6 caught, 2 unviable), 1 real gap in managed_problem killed by a new test (specs/D3d/mutation.md). CI run 2: all 7 gates PASS (2003 passed, 0 failed, 23 ignored).'
 - '2026-12-09 01:21 R1s probe run by the owner: LocalAuthentication prompt works in a plain process, a launchd job and on the locked screen; keychain presence items need a signed binary (-34018). Step 1c (Cancel) reported passed: asked the owner. Findings to be written on wp/R1s.'
 - '2026-12-09 23:32 T6c built on wp/T6c, to needs_you (Y33: owner review of the G3 draft and approval file). Scorer: questions, merge precision per group, assumes and part_of on direct links (Y17); G3 draft from the Exp Q1 raw file by scripts/expq1-to-g3.py (93 questions, 55 decisions, 3 facts, 39 assumes, 30 part_of, 10 not_same_as). Review: H1 to the owner (Y32), owner chose A: decision 066 (question quotes name their turn); M1 M2 L2 L3 L4 L6 fixed test-first. CI run 2: 6 gates PASS, harness FAIL on a D2 timing flake (silence_spools, to T9d); harness gate alone PASS.'
+- '2026-12-09 23:56 T9d to needs_you (Y34): the fix for load-sensitive tests is an owner choice (specs/D3/mutation.md: test deadline or accept spooled-then-replayed); options A-D, A recommended. Next: D2b.'
 health:
   tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
