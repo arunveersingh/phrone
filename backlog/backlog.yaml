@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y38
+  title: 'D1c: one projects.toml save per turn widens the kill-and-append window; worth it?'
+  ask: 'Each turn saves the registry twice: pending=1 before the append (review L2 crash guarantee), head after. One save per turn is only possible by keeping pending=1 armed the whole time the daemon runs (set at start, cleared at a clean stop, the head save after each append keeps it). Cost: today an event slipped into turns.db is absorbed at start only if the daemon died inside one write (milliseconds); armed, an agent that kills the daemon (same user can) and appends one chain-valid event gets it accepted silently as the daemon''s. Options: (A) arm while running, one save per turn, R22 p99 maybe back toward 12 ms (the doubling is not yet measured to be the saves); (B) keep two saves and close D1c: p99 22 ms is under the 50 ms budget; (C) measure first (owner-run R22 with one save stubbed out) and decide then. Recommended: B, or C if the 10 ms matters to you; security over 10 ms under budget.'
+  blocks: [D1c]
 - id: Y37
   title: 'E1b (and E1c): scope questions for LLM extraction before any spec'
   ask: 'specs/E1b/scope-questions.md on wp/E1b: Q1 HTTP client (A: hand-written, no new crate), Q2 OpenAI-compatible endpoint for Ollama and llama.cpp, Q3 daemon connects, one loopback-only exception to the TCP ban, Q4 the model only proposes; quotes located and origin set by rules, never by the model, Q5 per-run --mode local, Q6 120 s per call, 15 min per run, Q7 fake runtime in tests, owner-recorded cassettes reported not gated until you review, Q8 which model. Recommendations are marked. E1c (cloud) follows the same answers and also needs your monthly spending cap.'
@@ -209,7 +213,7 @@ items:
   spec: specs/D1/design.md §12; specs/D1/requirements.md R22
   depends: []
   note: 'Each turn saves the registry twice (pending write before the append, head after). Keep the crash guarantee of review L2 with one fsync-ed save. Tier 1.'
-  status: ready
+  status: needs_you
 - id: D1b
   wp: WP2
   title: 'D1 lows: canonicalize once per check (L-B); release check also asserts the phroned testing feature is absent'
@@ -524,6 +528,7 @@ log:
 - '2026-12-09 23:57 D2b spec on wp/D2b; to needs_you (Y35): its files are protected (bench/**), owner unlock needed before code.'
 - '2026-12-09 23:57 D3c, D3k, D3g to needs_you (Y36): each needs real host data from the owner (a Claude Code transcript; Kiro and Antigravity recordings). Next: E1b.'
 - '2026-12-09 23:59 E1b scope questions on wp/E1b; E1b and E1c to needs_you (Y37: HTTP client, TCP ban exception, trust of model output, mode choice, limits, evals; E1c also the spending cap). Next: D1c.'
+- '2026-12-09 23:59 D1c to needs_you (Y38): one save per turn needs pending armed while the daemon runs, which lets a kill-then-append-one-event be absorbed (threat trade-off). Recommended: keep two saves (22 ms p99 under 50 ms). Next: D1b.'
 health:
   tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
   coverage: 56/57 covered, 1 pending
