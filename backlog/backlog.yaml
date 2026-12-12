@@ -1,10 +1,4 @@
-now:
-  id: D1b
-  title: 'D1 lows: release check also asserts the phroned testing feature is absent'
-  step: gates
-  round: 1
-  since: '2026-12-11 22:19'
-  tests: release_feature_test 5/5 (review fixes in)
+now: null
 needs_you:
 - id: Y39
   title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
@@ -38,23 +32,26 @@ needs_you:
   title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
   ask: 'On branch wp/C2c: specs/C2c/requirements.md R2, R3 and specs/C2c/design.md §2 (81-byte header: magic, format 1, recovery id, ephemeral X25519 key, nonce; XChaCha20-Poly1305 with the header as AAD; HKDF-SHA256 key schedule; JCS payload with keys, secrets, forgotten). Also: the BIP-39 list came from the bip39 crate 2.2.0 on crates.io (github is not reachable from the sandbox); its SHA-256 2f5eed53...24dbda matches the upstream english.txt as remembered; confirm once with the curl line in core/data/README.md. Answer: OK, or what to change.'
   blocks: [C2c]
-- id: Y30
-  title: 'R1s: two answers from the probe (step 1c, and how Rust reaches Touch ID)'
-  ask: '(1) At probe step 1c you were asked to press Cancel, but the result says passed: did you press Cancel or touch the sensor? (2) Touch ID from Rust: the objc2 crates (4 new dependencies, licences allowed; recommended) or hand-written FFI in phrone-sys (no new crate, more unsafe)? Findings: specs/R1s/findings.md on wp/R1s (8462fa5).'
-  blocks: [R1s]
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
+- id: V1
+  wp: WP4
+  title: 'phrone decisions: read-only list of extracted decisions (approved by default, --all), quotes, host, project, session, time'
+  spec: decision 067; decisions 061, 065; specs/E1a
+  depends: []
+  status: ready
+  note: 'Owner asked (2026-12-11) to see what was actually approved. Ordinary socket, read-only; filters --since, --project, --host; --json. No turn text. Tier 1 (reads the ledger).'
 - id: R1s
   wp: WP4
   title: 'Spike: owner route presence check (decision 065 §2): does macOS show the Touch ID / password prompt from a background phroned (launchd and plain process); no GUI session, locked screen, no Touch ID; keyring flags vs phrone-sys FFI vs security-framework'
   spec: decisions 065, 051 §1
   depends:
   - E1a
-  status: needs_you
-  note: 'Tier 2 spike: output specs/R1s/findings.md and an owner-run probe (the prompt needs the owner at the machine; ask via needs_you with the exact ! command). Any unsafe or new crate gets a note and a cargo-deny check. If option B cannot work, back to the owner with option A (decision 065 §2).'
+  status: ready
+  note: 'Owner answered Y30 (decision 066): objc2 crates; step 1c closed (cancel cannot print passed; R1a tests cancel -> refused). Remaining: findings updated with 066, merge wp/R1s. Tier 2 spike: output specs/R1s/findings.md and an owner-run probe (the prompt needs the owner at the machine; ask via needs_you with the exact ! command). Any unsafe or new crate gets a note and a cargo-deny check. If option B cannot work, back to the owner with option A (decision 065 §2).'
 - id: T6c
   wp: WP-T
   title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
@@ -224,13 +221,6 @@ items:
   depends: []
   note: 'Each turn saves the registry twice (pending write before the append, head after). Keep the crash guarantee of review L2 with one fsync-ed save. Tier 1.'
   status: needs_you
-- id: D1b
-  wp: WP2
-  title: 'D1 lows: release check also asserts the phroned testing feature is absent'
-  spec: specs/D1/design.md §12; specs/D1b/requirements.md
-  depends: []
-  note: 'From the final D1 review. Tier 2 (release script). L-B split out to D1d (Y39); the Keychain prompt check on a signed release phroned (threat T11) is an owner task listed in Y39.'
-  status: in_progress
 - id: D1d
   wp: WP2
   title: 'L-B: canonicalize the own-store names once per check (Registry::is_daemon_own)'
@@ -384,6 +374,10 @@ done:
   title: 'Hook check: detect hooks switched off by other settings (disableAllHooks, a very low timeout)'
   commit: 8852eb1
   when: 2026-12-09 01:21
+- id: D1b
+  title: 'D1 lows: release check also asserts the phroned testing feature is absent'
+  commit: 57b7db9
+  when: 2026-12-12 10:26
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -546,9 +540,11 @@ log:
 - '2026-12-09 23:57 D3c, D3k, D3g to needs_you (Y36): each needs real host data from the owner (a Claude Code transcript; Kiro and Antigravity recordings). Next: E1b.'
 - '2026-12-09 23:59 E1b scope questions on wp/E1b; E1b and E1c to needs_you (Y37: HTTP client, TCP ban exception, trust of model output, mode choice, limits, evals; E1c also the spending cap). Next: D1c.'
 - '2026-12-09 23:59 D1c to needs_you (Y38): one save per turn needs pending armed while the daemon runs, which lets a kill-then-append-one-event be absorbed (threat trade-off). Recommended: keep two saves (22 ms p99 under 50 ms). Next: D1b.'
+- '2026-12-11 23:12 D1b CI run 1: guard R3 (the review fix rewrote case 4 inside the branch) and test (spool_limits FIFO pair, 5 s guard) FAIL. Branch commits squashed into one (old history backup/wp-D1b-pre-squash); FIFO pair alone 20/20 pass.'
+- '2026-12-12 10:26 D1b merged (57b7db9). CI run 2 on 670a682: all 7 gates PASS. L-B split to D1d (Y39). Owner answers: Y30 objc2 and step 1c closed (decision 066); new item V1, read-only phrone decisions (decision 067). Next: V1.'
 health:
-  tests: 'D3d (main 8852eb1): all 7 CI gates PASS (summed result lines 2003 passed, 0 failed, 23 ignored)'
+  tests: 'D1b (main 57b7db9): all 7 CI gates PASS'
   coverage: 56/57 covered, 1 pending
   mutants_caught: 'D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-09 01:21
+  last_run: 2026-12-12 10:26
