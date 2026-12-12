@@ -1,5 +1,15 @@
-now: null
+now:
+  id: D1b
+  title: 'D1 lows: release check also asserts the phroned testing feature is absent'
+  step: gates
+  round: 1
+  since: '2026-12-11 22:19'
+  tests: release_feature_test 5/5 (review fixes in)
 needs_you:
+- id: Y39
+  title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
+  ask: 'Registry::is_daemon_own canonicalizes the path and the own-store names (turns.db, global.db) on every call: two or three realpath calls, microseconds against a 19-22 ms turn. Caching them at load would change behaviour when turns.db or global.db is created, removed or replaced by a link after load, in code the threat model relies on (D1 re-review N1). Options: (A) close L-B, no change (recommended); (B) cache at load and re-canonicalize when the cached name no longer exists (tier 1, new tests and a mutation run). Also an owner task, not blocking: on a signed release phroned, check that another program reading its Keychain item gets a macOS prompt (threat T11, C2b R6 follow-up).'
+  blocks: [D1d]
 - id: Y38
   title: 'D1c: one projects.toml save per turn widens the kill-and-append window; worth it?'
   ask: 'Each turn saves the registry twice: pending=1 before the append (review L2 crash guarantee), head after. One save per turn is only possible by keeping pending=1 armed the whole time the daemon runs (set at start, cleared at a clean stop, the head save after each append keeps it). Cost: today an event slipped into turns.db is absorbed at start only if the daemon died inside one write (milliseconds); armed, an agent that kills the daemon (same user can) and appends one chain-valid event gets it accepted silently as the daemon''s. Options: (A) arm while running, one save per turn, R22 p99 maybe back toward 12 ms (the doubling is not yet measured to be the saves); (B) keep two saves and close D1c: p99 22 ms is under the 50 ms budget; (C) measure first (owner-run R22 with one save stubbed out) and decide then. Recommended: B, or C if the 10 ms matters to you; security over 10 ms under budget.'
@@ -216,11 +226,18 @@ items:
   status: needs_you
 - id: D1b
   wp: WP2
-  title: 'D1 lows: canonicalize once per check (L-B); release check also asserts the phroned testing feature is absent'
-  spec: specs/D1/design.md §12
+  title: 'D1 lows: release check also asserts the phroned testing feature is absent'
+  spec: specs/D1/design.md §12; specs/D1b/requirements.md
   depends: []
-  note: 'From the final D1 review. Small. Tier 1 for L-B (registry), tier 2 for the release script. Also (2026-12-02, C2b R6 follow-up): an owner-run check on a signed release phroned that another program reading its Keychain item gets a macOS prompt (threat T11).'
-  status: ready
+  note: 'From the final D1 review. Tier 2 (release script). L-B split out to D1d (Y39); the Keychain prompt check on a signed release phroned (threat T11) is an owner task listed in Y39.'
+  status: in_progress
+- id: D1d
+  wp: WP2
+  title: 'L-B: canonicalize the own-store names once per check (Registry::is_daemon_own)'
+  spec: specs/D1/design.md §12; specs/D1b/requirements.md (Not done here)
+  depends: []
+  note: 'Split from D1b. Tier 1 (registry). Caching changes behaviour when turns.db or global.db changes after load; owner decides (Y39).'
+  status: needs_you
 - id: D1w
   wp: WP2
   title: 'phroned on Windows (peer identity, named pipe or AF_UNIX)'

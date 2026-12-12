@@ -127,10 +127,51 @@ case_control_compiles() {
     fi
 }
 
-printf 'TAP version 13\n1..3\n'
+# D1b (final D1 review): phroned's own `testing` feature (the writer's test
+# seams) is absent from a release build of phroned too. The forward tree never
+# lists the root package's own features, so the inverted tree (-i phroned) is
+# used: it lists them, including any that `default` turns on (D1b review H1).
+tree_own_features() {
+    (cd "$REPO_ROOT" && cargo tree -p phroned -i phroned -e normal,build,features --offline "$@") >"$OUT" 2>&1
+    RC=$?
+}
+
+case_tree_has_no_phroned_testing() {
+    CASE_N=$((CASE_N + 1))
+    name="cargo tree -i phroned (normal, build): no phroned feature \"testing\""
+    tree_own_features
+    if [ "$RC" -ne 0 ]; then
+        not_ok "$name" "cargo tree failed"
+    elif ! grep -q 'phroned feature "default"' "$OUT"; then
+        not_ok "$name" "phroned's own features are not listed (unexpected output)"
+    elif grep -q 'phroned feature "testing"' "$OUT"; then
+        not_ok "$name" "a release build of phroned enables its own testing feature"
+    else
+        ok "$name"
+    fi
+}
+
+# Control for case 4 (review M1): the same command with the feature turned
+# on shows it, so case 4 fails when a build of phroned enables `testing`.
+case_control_tree_shows_phroned_testing() {
+    CASE_N=$((CASE_N + 1))
+    name="control: cargo tree -i phroned -F testing shows phroned feature \"testing\""
+    tree_own_features -F testing
+    if [ "$RC" -ne 0 ]; then
+        not_ok "$name" "cargo tree failed"
+    elif grep -q 'phroned feature "testing"' "$OUT"; then
+        ok "$name"
+    else
+        not_ok "$name" "the testing feature is on, but the inverted tree does not show it"
+    fi
+}
+
+printf 'TAP version 13\n1..5\n'
 case_tree_has_no_testing
 case_probe_has_no_testing
 case_control_compiles
+case_tree_has_no_phroned_testing
+case_control_tree_shows_phroned_testing
 
 printf '# summary: %d passed, %d failed, %d total\n' "$PASSED" "$FAILED" "$CASE_N"
 [ "$FAILED" -eq 0 ]
