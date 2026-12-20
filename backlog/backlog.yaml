@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y42
+  title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
+  ask: 'D1 (decision 052 Q9) left Windows to D1w. Three choices before a spec: (1) Transport: (A) named pipes (\\.\pipe\phrone-<user>; the client process id from GetNamedPipeClientProcessId), or (B) AF_UNIX sockets (Windows 10 1803+; std has no Windows AF_UNIX, and the peer pid needs SIO_AF_UNIX_GETPEERPID). (2) Peer identity and the shim hash (decision 052): the client exe path via OpenProcess + QueryFullProcessImageNameW, in phrone-sys behind a safe function; that needs windows-sys (a new crate, Microsoft, MIT OR Apache-2.0) and more unsafe in phrone-sys (gate 6). (3) Testing: this loop runs on macOS only and cannot push, so nothing Windows-specific can be run here; it needs your Windows machine for owner-run tests, or a CI runner you set up. Recommendation: defer D1w until there is a place to run its tests; when there is, (A) named pipes with windows-sys in phrone-sys. The owner route does not exist on Windows either way (decision 065 §1).'
+  blocks: [D1w]
 - id: Y41
   title: 'R1a: confirm that decision 066 replaces 065 §1''s keychain-item check with LocalAuthentication'
   ask: 'Decision 065 §1 says the owner route''s presence check is "a keychain item with a user-presence access control". The R1s probe showed that route fails for an unsigned build (-34018, needs a signed, entitled binary), while LocalAuthentication (deviceOwnerAuthentication: Touch ID, password fallback) works from a plain process, a launchd job and on the locked screen. Decision 066 picked the objc2 crates for LocalAuthentication but does not say it amends 065 §1, so R1a would rest on a mechanism no decision states. Options: (A) amend: 066 (or a short new decision) says LocalAuthentication replaces the keychain item in 065 §1 (recommended; the keychain item can be looked at again with a signed build). (B) keep 065 §1 and wait for a signed, entitled phroned before R1a. Also from the R1s review, for R1a''s owner-run tests: on a locked screen it is not shown whether the unlock touch itself answers a pending request without showing Phrone''s reason (findings Q2a, Q5).'
@@ -234,7 +238,7 @@ items:
   spec: decision 052 Q9
   depends: []
   note: 'D1 covers macOS and Linux only.'
-  status: ready
+  status: needs_you
 - id: C4b
   wp: WP1
   title: 'Flag paths stored as parent links, rebuilt on read (n^2/2 ids on a chain of depth n)'
@@ -560,6 +564,7 @@ log:
 - '2026-12-20 12:48 V1c CI run 1 on dec6a12: all 7 gates PASS. Independent review: M1 refusal tests cannot tell a refusal from a timeout (name_timeout guard -> true survives); L2 a timeout can go unlabelled if EAGAIN fires before until; L3 a non-timeout failure at the deadline is labelled timed out; L4 write path untested (record only). Fixes not started: usage limit reached; loop stopped.'
 - '2026-12-20 15:41 V1c merged (d7761da). Review M1 (refusal tests could not tell a refusal from a timeout), L2, L3 (timeout labelled by the clock) fixed test-first: a failure is labelled timed out only when a read or write was ended by the deadline; L4 recorded. One unexplained failure of the M1 test in the first package run after the fix (message not kept; 28 + 33 runs did not repeat it; fake daemon hardened). Mutation: 27 in-diff, 19 caught, 6 unviable, 2 owner-run only. CI run 2: 6 gates PASS (2086 passed, 0 failed), harness FAIL in its nested clean-tree run (inner gate not in the log), harness alone PASS: load flake, as D3/T6c/E1a (T9d). Next: R1s.'
 - '2026-12-20 17:28 R1s merged (26d5903, tier 2 spike): findings updated with decision 066 (step 1c closed, rechecked in the probe source; objc2 route), notes for R1a. Review: Q2a (lock screen) and Q3 (file-based keychain) narrowed to what the run shows; 065 §1 still names a keychain item while 066 chose LocalAuthentication without amending it: to the owner (Y41), R1a waits. Probe script fixed (stale bg output). CI: 6 gates PASS, harness FAIL once (nested --gate test, Y12 case; load), guard + harness PASS on the final commit. Next: D1w.'
+- '2026-12-20 17:28 D1w to needs_you (Y42): Windows transport (named pipe or AF_UNIX), peer identity through windows-sys in phrone-sys (new crate, unsafe: gate 6), and no place to run Windows tests from this loop. Recommended: defer until there is one, then named pipes. Next: C4b.'
 health:
   tests: 'R1s (main 26d5903): 6 gates PASS on 25b0c9d, guard + harness PASS on 258bfaa'
   coverage: 56/57 covered, 1 pending
