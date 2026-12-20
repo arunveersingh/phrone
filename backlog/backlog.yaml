@@ -1,4 +1,10 @@
-now: null
+now:
+  id: R1s
+  title: 'Spike: owner route presence check (decision 065 §2)'
+  step: findings updated with decision 066, then merge
+  round: 1
+  since: '2026-12-20 15:41'
+  tests: '-'
 needs_you:
 - id: Y40
   title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
@@ -54,7 +60,7 @@ items:
   spec: decisions 065, 051 §1
   depends:
   - E1a
-  status: ready
+  status: in_progress
   note: 'Owner answered Y30 (decision 066): objc2 crates; step 1c closed (cancel cannot print passed; R1a tests cancel -> refused). Remaining: findings updated with 066, merge wp/R1s. Tier 2 spike: output specs/R1s/findings.md and an owner-run probe (the prompt needs the owner at the machine; ask via needs_you with the exact ! command). Any unsafe or new crate gets a note and a cargo-deny check. If option B cannot work, back to the owner with option A (decision 065 §2).'
 - id: T6c
   wp: WP-T
