@@ -1,5 +1,10 @@
 now: null
 needs_you:
+- id: Y43
+  title: 'D2a (anchoring, T2): where the head hash is written so the agent cannot rewrite it unnoticed'
+  blocks:
+  - D2a
+  ask: "Decision 051 \xA74 left this to you: where does the head hash go, so a same-user agent that rewrites the ledger and recomputes the chain (T2) is caught? Any file the owner can write, the agent can write too (decision 026), so a plain local file proves nothing. Choices: (A) A root-owned, append-only anchor log written by a small privileged helper that you install once with your admin password (a launchd daemon on macOS writing to /Library/Application Support/Phrone/anchors with the system append-only flag). Local, no network; the agent cannot change it without your admin password. Costs: an install step with admin rights, a second binary, macOS first (Linux by systemd later, Windows with D1w). (B) An opt-in remote you choose (for example a private git repo with force-push blocked, or a server of yours): the head hash is pushed periodically. Strong if the remote keeps history the agent cannot erase; but the agent has your same credentials, the remote needs network, and it is off by default (local-first). (C) You are the anchor: Phrone shows a short head fingerprint (in the CLI now, the UI later) and writes it into the key-backup folder when that folder is mounted (C2c); a rewrite shows as a fingerprint you did not see before. No new parts, but only as good as your checking and whether the folder is away from the agent. Recommendation: (A) as the real guarantee, with (C) shown alongside from the start; (B) later as an option. Also: how often (every N events or every M minutes; suggestion: on every daemon start and every 15 minutes when the head moved)."
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
   ask: 'D1 (decision 052 Q9) left Windows to D1w. Three choices before a spec: (1) Transport: (A) named pipes (\\.\pipe\phrone-<user>; the client process id from GetNamedPipeClientProcessId), or (B) AF_UNIX sockets (Windows 10 1803+; std has no Windows AF_UNIX, and the peer pid needs SIO_AF_UNIX_GETPEERPID). (2) Peer identity and the shim hash (decision 052): the client exe path via OpenProcess + QueryFullProcessImageNameW, in phrone-sys behind a safe function; that needs windows-sys (a new crate, Microsoft, MIT OR Apache-2.0) and more unsafe in phrone-sys (gate 6). (3) Testing: this loop runs on macOS only and cannot push, so nothing Windows-specific can be run here; it needs your Windows machine for owner-run tests, or a CI runner you set up. Recommendation: defer D1w until there is a place to run its tests; when there is, (A) named pipes with windows-sys in phrone-sys. The owner route does not exist on Windows either way (decision 065 §1).'
@@ -246,7 +251,7 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: ready
+  status: needs_you
 done:
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
@@ -561,6 +566,8 @@ log:
 - '2026-12-20 17:28 D1w to needs_you (Y42): Windows transport (named pipe or AF_UNIX), peer identity through windows-sys in phrone-sys (new crate, unsafe: gate 6), and no place to run Windows tests from this loop. Recommended: defer until there is one, then named pipes. Next: C4b.'
 - '2026-12-20 19:55 C4b merged (08f20dd). One parent map per propagation (only the new flags'' path links, review L1 fixed test-first), live-counted; flags() rebuilds paths. 500-deep chain: ~500 ids stored, not ~125,750; reads of the 2,000-deep test 2.5 s -> 4.2 s (accepted, design). Mutation: 22 in-diff, 20 caught, 1 unviable, 1 known equivalent. CI run 1: harness FAIL (case 11, nested --gate test, second time in a row after R1s); run 2: all 7 gates PASS (2093 passed). For T9d: harness case 11 failed in 2 of the last 3 full CI runs, and adapters_owner_only (S15) fails ~1 in 10-20 alone on main too. Next: C4c.'
 - '2026-12-20 22:12 C4c merged (490c8f5). Tier 2. The model knows the delete level; the generator draws exclude / retract / forget and forget-after-exclude; the core agreed on every draw without change. Review: no defect; two low points fixed (forget-after-exclude weighted, R6 checked after each Delete). CI run 1: guard FAIL (my own new test''s assertion message edited; branch rebuilt so the line is unchanged, no trailer); I also edited the tree and started CI run 2 while run 1''s harness gate still ran (process slip, recorded). Run 2: all 7 gates PASS (2107 passed). Next: D2a (anchor location is an owner question).'
+- '2026-12-20 22:13 D2a to needs_you (Y43): where the anchor lives is the owner''s question by decision 051 §4. Options: (A) root-owned append-only log via a privileged helper, (B) opt-in remote, (C) owner-checked fingerprint plus the backup folder. Recommended: A with C alongside. Next: nothing else ready whose dependencies are done.'
+- '2026-12-20 22:13 idle: nothing ready (every ready item waits on R1a, T6c/E1b, or an owner answer: Y40, Y41, Y42, Y43)'
 health:
   tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
