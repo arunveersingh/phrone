@@ -1,10 +1,4 @@
-now:
-  id: V1c
-  title: 'Whole-call deadline in phrone decisions and phrone extract'
-  step: 'CI run 2 (review fixes d344ac0 in; mutation done: 2 owner-run only)'
-  round: 1
-  since: '2026-12-20 11:45'
-  tests: '10/10 V1c + 5 review regression tests; cli all pass'
+now: null
 needs_you:
 - id: Y40
   title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
@@ -54,13 +48,6 @@ items:
   depends: [V1]
   note: 'From the V1 review. Measure first (a store with 10k candidates, a turn sent during the read); if the turn budget (35 ms) is at risk, read on a second connection or keep a bounded top-limit heap. Tier 1.'
   status: needs_you
-- id: V1c
-  wp: WP4
-  title: 'Whole-call deadline in phrone decisions and phrone extract (V1 review L9): 30 s for the call, not per socket read or write'
-  spec: specs/V1/requirements.md R8 and Review L9; specs/E1a (phrone extract)
-  depends: [V1]
-  note: 'Split from V1b (2026-12-20); needs no decision. Each read and write gets the time left of one 30 s budget; past it the call fails with exit 1. Tier 1 (the CLI client of the ledger read).'
-  status: in_progress
 - id: R1s
   wp: WP4
   title: 'Spike: owner route presence check (decision 065 §2): does macOS show the Touch ID / password prompt from a background phroned (launchd and plain process); no GUI session, locked screen, no Touch ID; keyring flags vs phrone-sys FFI vs security-framework'
@@ -399,6 +386,10 @@ done:
   title: 'phrone decisions: read-only list of extracted decisions'
   commit: 2d5566d
   when: 2026-12-20 11:42
+- id: V1c
+  title: 'Whole-call deadline in phrone decisions and phrone extract'
+  commit: d7761da
+  when: 2026-12-20 15:41
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -567,9 +558,10 @@ log:
 - '2026-12-20 11:42 V1 merged (2d5566d). Mutation: the 26 left of run 1 all caught (25 + 1 unviable); gap tests (exact --since strings, exact text layout, target(), core utc_millis) and a pure target() refactor; run 2: cli 123 caught, pct 3 caught alone, utc_millis 4 caught, decode 2 loop timeouts alone; 2 equivalent and 3 owner-run-only explained (specs/V1/mutation.md). CI run 3 on 6d89abd: all 7 gates PASS (2071 passed, 0 failed, 26 ignored). Post-review diff reviewed: no findings. Slip: a git -C into .worktrees/mut-v1 (not a worktree) detached the main HEAD; 3 commits recovered onto wp/V1 before the squash, nothing lost. New load note for T9d: cli hooks r14_check_changed hung over 60 s under -j 2. Owner-run: cargo test -p phrone --test decisions -- --ignored --test-threads=1. Next: V1b.'
 - '2026-12-20 11:45 V1b step 1 on wp/V1b (54189a1): measured GET /v0/decisions, release build: ~18 ms per 1,000 candidates on the writer thread; a turn sent during a 10k read waits ~188 ms against the 35 ms shim deadline (spooled, not lost). The fix changes V1 R6 or R7: V1b to needs_you (Y40, options A-D, A recommended). Whole-call deadline split to V1c (ready). Next: V1c.'
 - '2026-12-20 12:48 V1c CI run 1 on dec6a12: all 7 gates PASS. Independent review: M1 refusal tests cannot tell a refusal from a timeout (name_timeout guard -> true survives); L2 a timeout can go unlabelled if EAGAIN fires before until; L3 a non-timeout failure at the deadline is labelled timed out; L4 write path untested (record only). Fixes not started: usage limit reached; loop stopped.'
+- '2026-12-20 15:41 V1c merged (d7761da). Review M1 (refusal tests could not tell a refusal from a timeout), L2, L3 (timeout labelled by the clock) fixed test-first: a failure is labelled timed out only when a read or write was ended by the deadline; L4 recorded. One unexplained failure of the M1 test in the first package run after the fix (message not kept; 28 + 33 runs did not repeat it; fake daemon hardened). Mutation: 27 in-diff, 19 caught, 6 unviable, 2 owner-run only. CI run 2: 6 gates PASS (2086 passed, 0 failed), harness FAIL in its nested clean-tree run (inner gate not in the log), harness alone PASS: load flake, as D3/T6c/E1a (T9d). Next: R1s.'
 health:
-  tests: 'V1 (main 2d5566d): all 7 CI gates PASS (2071 passed, 0 failed, 26 ignored)'
+  tests: 'V1c (main d7761da): CI run 2, 6 gates PASS (2086 passed, 0 failed, 26 ignored), harness alone PASS'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-20 11:42
+  last_run: 2026-12-20 15:41
