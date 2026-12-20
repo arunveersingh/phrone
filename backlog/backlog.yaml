@@ -1,4 +1,10 @@
-now: null
+now:
+  id: V1c
+  title: 'Whole-call deadline in phrone decisions and phrone extract'
+  step: spec
+  round: 1
+  since: '2026-12-20 11:45'
+  tests: '-'
 needs_you:
 - id: Y40
   title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
@@ -54,7 +60,7 @@ items:
   spec: specs/V1/requirements.md R8 and Review L9; specs/E1a (phrone extract)
   depends: [V1]
   note: 'Split from V1b (2026-12-20); needs no decision. Each read and write gets the time left of one 30 s budget; past it the call fails with exit 1. Tier 1 (the CLI client of the ledger read).'
-  status: ready
+  status: in_progress
 - id: R1s
   wp: WP4
   title: 'Spike: owner route presence check (decision 065 §2): does macOS show the Touch ID / password prompt from a background phroned (launchd and plain process); no GUI session, locked screen, no Touch ID; keyring flags vs phrone-sys FFI vs security-framework'
