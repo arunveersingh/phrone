@@ -1,10 +1,4 @@
-now:
-  id: C4b
-  title: 'Flag paths stored as parent links, rebuilt on read'
-  step: 'CI run 2 (review L1 fixed; mutation: 1 known equivalent)'
-  round: 1
-  since: '2026-12-20 17:28'
-  tests: '7/7 C4b; core 670, harness 649 pass'
+now: null
 needs_you:
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
@@ -245,13 +239,6 @@ items:
   depends: []
   note: 'D1 covers macOS and Linux only.'
   status: needs_you
-- id: C4b
-  wp: WP1
-  title: 'Flag paths stored as parent links, rebuilt on read (n^2/2 ids on a chain of depth n)'
-  spec: specs/C4/design.md, Cost (review finding 2)
-  depends: []
-  note: 'A 2,000 chain stores about 2 M ids; r3_deep_chain_and_wide_fan_in takes 30 s and is skipped in mutation runs because of it (.cargo/mutants.toml).'
-  status: in_progress
 - id: C4c
   wp: WP-T
   title: 'Model draws Decision #8 as exclude / retract / forget, so property tests reach excluded and retracted decisions'
@@ -400,6 +387,10 @@ done:
   title: 'Spike: owner route presence check (decision 065 §2)'
   commit: 26d5903
   when: 2026-12-20 17:28
+- id: C4b
+  title: 'Flag paths stored as parent links, rebuilt on read'
+  commit: 08f20dd
+  when: 2026-12-20 19:55
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -571,9 +562,10 @@ log:
 - '2026-12-20 15:41 V1c merged (d7761da). Review M1 (refusal tests could not tell a refusal from a timeout), L2, L3 (timeout labelled by the clock) fixed test-first: a failure is labelled timed out only when a read or write was ended by the deadline; L4 recorded. One unexplained failure of the M1 test in the first package run after the fix (message not kept; 28 + 33 runs did not repeat it; fake daemon hardened). Mutation: 27 in-diff, 19 caught, 6 unviable, 2 owner-run only. CI run 2: 6 gates PASS (2086 passed, 0 failed), harness FAIL in its nested clean-tree run (inner gate not in the log), harness alone PASS: load flake, as D3/T6c/E1a (T9d). Next: R1s.'
 - '2026-12-20 17:28 R1s merged (26d5903, tier 2 spike): findings updated with decision 066 (step 1c closed, rechecked in the probe source; objc2 route), notes for R1a. Review: Q2a (lock screen) and Q3 (file-based keychain) narrowed to what the run shows; 065 §1 still names a keychain item while 066 chose LocalAuthentication without amending it: to the owner (Y41), R1a waits. Probe script fixed (stale bg output). CI: 6 gates PASS, harness FAIL once (nested --gate test, Y12 case; load), guard + harness PASS on the final commit. Next: D1w.'
 - '2026-12-20 17:28 D1w to needs_you (Y42): Windows transport (named pipe or AF_UNIX), peer identity through windows-sys in phrone-sys (new crate, unsafe: gate 6), and no place to run Windows tests from this loop. Recommended: defer until there is one, then named pipes. Next: C4b.'
+- '2026-12-20 19:55 C4b merged (08f20dd). One parent map per propagation (only the new flags'' path links, review L1 fixed test-first), live-counted; flags() rebuilds paths. 500-deep chain: ~500 ids stored, not ~125,750; reads of the 2,000-deep test 2.5 s -> 4.2 s (accepted, design). Mutation: 22 in-diff, 20 caught, 1 unviable, 1 known equivalent. CI run 1: harness FAIL (case 11, nested --gate test, second time in a row after R1s); run 2: all 7 gates PASS (2093 passed). For T9d: harness case 11 failed in 2 of the last 3 full CI runs, and adapters_owner_only (S15) fails ~1 in 10-20 alone on main too. Next: C4c.'
 health:
-  tests: 'R1s (main 26d5903): 6 gates PASS on 25b0c9d, guard + harness PASS on 258bfaa'
+  tests: 'C4b (main 08f20dd): all 7 CI gates PASS (2093 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-20 17:28
+  last_run: 2026-12-20 19:55
