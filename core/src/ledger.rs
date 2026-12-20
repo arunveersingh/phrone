@@ -475,6 +475,13 @@ impl Ledger {
         self.fold.flags()
     }
 
+    /// Test support (specs/C4b R2, R3): the decision ids the fold holds to
+    /// rebuild flag paths. Not part of the API.
+    #[doc(hidden)]
+    pub fn flag_storage(&self) -> usize {
+        self.fold.stored_ids()
+    }
+
     /// SHA-256 over the objects and their states (R10) and the raised flags
     /// (specs/C4 R13).
     pub fn state_digest(&self) -> [u8; 32] {

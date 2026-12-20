@@ -445,26 +445,88 @@ fn is_change(kind: ObjectKind, n: u8, from: &str) -> bool {
 pub(crate) struct Fold {
     objs: Vec<Obj>,
     index: BTreeMap<String, usize>,
-    /// Raised flags by (flagged decision, cause) (specs/C4 R4).
-    flags: BTreeMap<(String, String), Flag>,
+    /// Raised flags by (flagged decision, cause) (specs/C4 R4): the change's
+    /// seq and the tree its path is read from (specs/C4b).
+    flags: BTreeMap<(String, String), Raised>,
+    /// One BFS tree per change that raised a flag (specs/C4b R2, R3).
+    trees: BTreeMap<u64, Tree>,
+    next_tree: u64,
+}
+
+/// A raised flag's own data; decision and cause are its key.
+#[derive(Clone, Debug)]
+struct Raised {
+    seq: u64,
+    tree: u64,
+}
+
+/// The parent links one propagation found (specs/C4b R2): each reached
+/// decision to the node it was reached from; the cause has none. `live`
+/// counts the flags still reading it (R3).
+#[derive(Clone, Debug)]
+struct Tree {
+    parent: BTreeMap<String, String>,
+    live: usize,
 }
 
 impl Fold {
     /// Every raised flag, ordered by the flagged decision's creation order,
     /// then by the change seq (specs/C4 R14).
     pub fn flags(&self) -> Vec<Flag> {
-        let mut out: Vec<(usize, &Flag)> = self
+        let mut out: Vec<(usize, Flag)> = self
             .flags
-            .values()
-            .map(|f| {
+            .iter()
+            .map(|((d, c), r)| {
                 (
-                    self.index.get(&f.decision).copied().unwrap_or(usize::MAX),
-                    f,
+                    self.index.get(d).copied().unwrap_or(usize::MAX),
+                    Flag {
+                        decision: d.clone(),
+                        cause: c.clone(),
+                        seq: r.seq,
+                        path: self.path(d, r.tree),
+                    },
                 )
             })
             .collect();
         out.sort_by(|(a, x), (b, y)| (a, x.seq, &x.cause).cmp(&(b, y.seq, &y.cause)));
-        out.into_iter().map(|(_, f)| f.clone()).collect()
+        out.into_iter().map(|(_, f)| f).collect()
+    }
+
+    /// specs/C4b R1: the path from `d` to the cause, rebuilt from the tree
+    /// of the change that raised the flag (C4 R5: the BFS's first path).
+    fn path(&self, d: &str, tree: u64) -> Vec<String> {
+        let mut path = vec![d.to_string()];
+        if let Some(t) = self.trees.get(&tree) {
+            let mut at = d;
+            while let Some(p) = t.parent.get(at) {
+                path.push(p.clone());
+                at = p;
+            }
+        }
+        path
+    }
+
+    /// specs/C4b R3: drop the flags of decision `id`, and every tree no flag
+    /// reads any more.
+    fn clear_flags(&mut self, id: &str) {
+        let trees = &mut self.trees;
+        self.flags.retain(|(d, _), r| {
+            if d != id {
+                return true;
+            }
+            if let Some(t) = trees.get_mut(&r.tree) {
+                t.live -= 1;
+                if t.live == 0 {
+                    trees.remove(&r.tree);
+                }
+            }
+            false
+        });
+    }
+
+    /// specs/C4b R2, R3: parent links held to rebuild flag paths.
+    pub(crate) fn stored_ids(&self) -> usize {
+        self.trees.values().map(|t| t.parent.len()).sum()
     }
 
     /// Facts an active decision rests on: the `to` end of a Confirmed
@@ -504,28 +566,44 @@ impl Fold {
                 }
             }
         }
-        let mut raised: Vec<Flag> = Vec::new();
-        for d in order {
-            if !self.get(d).is_some_and(is_active_decision)
-                || self.flags.contains_key(&(d.to_string(), x.to_string()))
-            {
-                continue;
-            }
-            let mut path = vec![d.to_string()];
+        let raised: Vec<&str> = order
+            .into_iter()
+            .filter(|d| {
+                self.get(d).is_some_and(is_active_decision)
+                    && !self.flags.contains_key(&(d.to_string(), x.to_string()))
+            })
+            .collect();
+        if raised.is_empty() {
+            return;
+        }
+        // specs/C4b R2 (review L1): the parent links on the new flags' paths
+        // only, each kept once.
+        let mut kept: BTreeMap<String, String> = BTreeMap::new();
+        for &d in &raised {
             let mut at = d;
             while let Some(&p) = parent.get(at) {
-                path.push(p.to_string());
+                if kept.insert(at.to_string(), p.to_string()).is_some() {
+                    break;
+                }
                 at = p;
             }
-            raised.push(Flag {
-                decision: d.to_string(),
-                cause: x.to_string(),
-                seq,
-                path,
-            });
         }
-        for f in raised {
-            self.flags.insert((f.decision.clone(), f.cause.clone()), f);
+        let parent = kept;
+        let keys: Vec<(String, String)> = raised
+            .iter()
+            .map(|d| (d.to_string(), x.to_string()))
+            .collect();
+        let tree = self.next_tree;
+        self.next_tree += 1;
+        self.trees.insert(
+            tree,
+            Tree {
+                parent,
+                live: keys.len(),
+            },
+        );
+        for k in keys {
+            self.flags.insert(k, Raised { seq, tree });
         }
     }
 
@@ -835,8 +913,8 @@ impl Fold {
             // specs/C4 R7, R8 (decision 049 point 3): your Decision #5–#8
             // ends the decision's flags. First clear, then propagate.
             if kind == ObjectKind::Decision && matches!(n, 5..=8) {
-                let id = &e.object_id;
-                self.flags.retain(|(d, _), _| d != id);
+                let id = e.object_id.clone();
+                self.clear_flags(&id);
             }
         }
         // specs/C4 R1: over the links in place before derivation.

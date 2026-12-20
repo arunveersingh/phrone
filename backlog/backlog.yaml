@@ -1,10 +1,10 @@
 now:
   id: C4b
   title: 'Flag paths stored as parent links, rebuilt on read'
-  step: spec
+  step: 'CI run 2 (review L1 fixed; mutation: 1 known equivalent)'
   round: 1
   since: '2026-12-20 17:28'
-  tests: '-'
+  tests: '7/7 C4b; core 670, harness 649 pass'
 needs_you:
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
