@@ -28,7 +28,7 @@ use phrone_core::store::Store;
 use phrone_core::store::testing::{FixedClock, SeqIds};
 use serde_json::{Value, json};
 
-use crate::r#gen::{Event, LinkKind, ModelState, ObjectId};
+use crate::r#gen::{DeleteLevel, Event, LinkKind, ModelState, ObjectId};
 use crate::models::ObjectKind;
 use crate::sut::SystemUnderTest;
 
@@ -204,6 +204,15 @@ impl CoreSut {
                     _ => return Err(format!("C3 has no creation #{n} of {kind:?}")),
                 };
                 Ok((w, "engine"))
+            }
+            // specs/C4c R5: the exclude and retract levels of Decision #8.
+            Event::Delete { id, level } => {
+                let id = self.core_id(id)?;
+                let w = match level {
+                    DeleteLevel::Exclude => Write::DecisionExcluded { id },
+                    DeleteLevel::Retract => Write::DecisionRetracted { id },
+                };
+                Ok((w, "human_explicit"))
             }
             Event::Link { from, to, kind } => Ok((
                 Write::LinkProposed {

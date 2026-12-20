@@ -324,6 +324,13 @@ fn t4b_r1_decision_7_from_needs_review_flags_dependents() {
 /// A numbered transition of one machine.
 type Hit = (ObjectKind, u8);
 
+/// specs/C4c R3: `id` is a Deleted decision (a Step #8 on it is the forget
+/// of an excluded or retracted decision, no machine row).
+fn is_deleted_decision(s: &ModelState, id: ObjectId) -> bool {
+    s.get(id)
+        .is_some_and(|o| (o.kind, o.state) == (ObjectKind::Decision, "Deleted"))
+}
+
 /// The steps that decision 043 derives among the five C3 objects (C3
 /// requirements §5; specs/C4 R6, R9 add Decision #4 and Fact #6 / #7):
 /// never an event. (Was `DERIVED_C3`, without the three C4 rows.)
@@ -361,7 +368,12 @@ fn transitions_of(
     let own: Option<(ObjectId, u8)> = match e {
         Event::Create { n, .. } => Some((ObjectId(before.objects().len() as u32), *n)),
         Event::Link { .. } => Some((ObjectId(before.objects().len() as u32), 1)),
+        // specs/C4c R3: a forget of an excluded or retracted decision is no
+        // row (Deleted stays Deleted, beside the table).
+        Event::Step { id, n: 8 } if is_deleted_decision(before, *id) => None,
         Event::Step { id, n } => Some((*id, *n)),
+        // specs/C4c: the Decision #8 row at another level.
+        Event::Delete { id, .. } => Some((*id, 8)),
     };
     let unique = |k: ObjectKind, from: &str, to: &str| -> Result<u8, String> {
         let ns: BTreeSet<u8> = machine(k)
@@ -575,6 +587,7 @@ proptest! {
                         *n,
                     ),
                     Event::Link { .. } => (ObjectKind::Link, 1),
+                    Event::Delete { .. } => (ObjectKind::Decision, 8),
                 };
                 prop_assert!(!DERIVED.contains(&hit), "c3={} #{} draws derived {:?}", is_c3, i, hit);
                 if is_c3 {
@@ -990,17 +1003,22 @@ type Row = (ObjectKind, u8, &'static str, &'static str);
 /// The rows one event caused: its own step and the derived ones, read from
 /// the states before and after (as `transitions_of`, by row).
 fn rows_of(before: &ModelState, after: &ModelState, e: &Event) -> Result<Vec<Row>, String> {
-    let own: (ObjectId, u8) = match e {
-        Event::Create { n, .. } => (ObjectId(before.objects().len() as u32), *n),
-        Event::Link { .. } => (ObjectId(before.objects().len() as u32), 1),
-        Event::Step { id, n } => (*id, *n),
+    let own: Option<(ObjectId, u8)> = match e {
+        Event::Create { n, .. } => Some((ObjectId(before.objects().len() as u32), *n)),
+        Event::Link { .. } => Some((ObjectId(before.objects().len() as u32), 1)),
+        // specs/C4c R3: no row (see `transitions_of`).
+        Event::Step { id, n: 8 } if is_deleted_decision(before, *id) => None,
+        Event::Step { id, n } => Some((*id, *n)),
+        Event::Delete { id, .. } => Some((*id, 8)),
     };
     let mut out = Vec::new();
     for id in after.objects() {
         let o = after.get(id).ok_or("listed object missing")?;
         let prev = before.get(id).map_or(NONE, |p| p.state);
         let mut from = prev;
-        if own.0 == id {
+        if let Some(own) = own
+            && own.0 == id
+        {
             let t = machine(o.kind)
                 .transition(prev, own.1)
                 .ok_or_else(|| format!("{:?}: no #{} from {prev}", o.kind, own.1))?;
@@ -1520,4 +1538,264 @@ fn r16_model_fact_removed_from_unused_only() {
     step(&mut s, f, 8);
     assert_eq!(state(&s, f), "Withdrawn");
     assert!(s.flagged().is_empty());
+}
+
+// ---------------------------------------------------------------- C4c
+
+use phrone_harness::r#gen::DeleteLevel;
+
+const LEVELS: [DeleteLevel; 2] = [DeleteLevel::Exclude, DeleteLevel::Retract];
+
+fn delete(s: &mut ModelState, id: ObjectId, level: DeleteLevel) {
+    s.apply(&Event::Delete { id, level })
+        .unwrap_or_else(|e| panic!("delete {id:?} {level:?}: {e}"));
+}
+
+/// A decision `d` in `from` (Active, NeedsReview or Superseded) with a
+/// confirmed `assumes` link `l` to a fact `f`: (f, d, l).
+fn decision_in(s: &mut ModelState, from: &str) -> (ObjectId, ObjectId, ObjectId) {
+    let f = s.add_fact();
+    let d = s.add_decision();
+    let l = s.link(d, f, LinkKind::Assumes).expect("d assumes f");
+    s.confirm_link(l).expect("confirm");
+    match from {
+        "Active" => {}
+        "NeedsReview" => step(s, f, 5),
+        "Superseded" => {
+            s.add_decision();
+            step(s, d, 6);
+        }
+        _ => unreachable!("{from}"),
+    }
+    assert_eq!(state(s, d), from);
+    (f, d, l)
+}
+
+/// specs/C4c R2, R4: exclude and retract take a decision from Active, Needs
+/// review and Superseded to Deleted without forgetting it; its links keep
+/// their state ([Y22.5]: Confirmed stays Confirmed, History stays History),
+/// its text is kept, not forgotten, and its own flags end (C4 R7, R8).
+// covers: Decision#8
+#[test]
+fn c4c_r4_exclude_and_retract_keep_links_and_text() {
+    for level in LEVELS {
+        for from in ["Active", "NeedsReview", "Superseded"] {
+            let mut s = ModelState::default();
+            let (_, d, l) = decision_in(&mut s, from);
+            let link_before = state(&s, l);
+            delete(&mut s, d, level);
+            let o = s.get(d).expect("d");
+            assert_eq!(o.state, "Deleted", "{level:?} from {from}");
+            assert!(!o.forgotten, "{level:?} from {from}: not forgotten");
+            assert_eq!(
+                state(&s, l),
+                link_before,
+                "{level:?} from {from}: link kept"
+            );
+            let p = ModelState::plaintext(d);
+            assert!(!s.forgotten_plaintexts().contains(&p), "{level:?} {from}");
+            assert!(s.kept_deleted_plaintexts().contains(&p), "{level:?} {from}");
+            assert!(!s.flagged().contains(&d), "{level:?} {from}: flags end");
+            assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+        }
+    }
+}
+
+/// specs/C4c R4: exclude and retract are refused from Proposed, Rejected and
+/// Deleted (any level), and on anything that is not a decision; a refusal
+/// leaves the state unchanged.
+// covers: Decision#8
+#[test]
+fn c4c_r4_exclude_and_retract_refused_elsewhere() {
+    for level in LEVELS {
+        let mut s = ModelState::default();
+        let f = s.add_fact();
+        let proposed = create(&mut s, ObjectKind::Decision, 1);
+        let rejected = create(&mut s, ObjectKind::Decision, 1);
+        step(&mut s, rejected, 3);
+        let excluded = s.add_decision();
+        delete(&mut s, excluded, DeleteLevel::Exclude);
+        let forgotten = s.add_decision();
+        step(&mut s, forgotten, 8);
+        for id in [proposed, rejected, excluded, forgotten, f, ObjectId(99)] {
+            let before = format!(
+                "{:?}",
+                s.objects()
+                    .iter()
+                    .map(|i| s.get(*i).map(|o| (o.state, o.forgotten)))
+                    .collect::<Vec<_>>()
+            );
+            assert!(
+                s.apply(&Event::Delete { id, level }).is_err(),
+                "{level:?} on {id:?} must be refused"
+            );
+            let after = format!(
+                "{:?}",
+                s.objects()
+                    .iter()
+                    .map(|i| s.get(*i).map(|o| (o.state, o.forgotten)))
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(before, after, "refusal changed the state");
+        }
+    }
+}
+
+/// specs/C4c R4 (C4 R1): an exclude or retract is a change, so an active
+/// decision that assumes the deleted one is flagged, with it as the cause.
+// covers: Decision#8, Decision#4
+#[test]
+fn c4c_r4_exclude_and_retract_are_changes() {
+    for level in LEVELS {
+        let mut s = ModelState::default();
+        let d1 = s.add_decision();
+        let d2 = s.add_decision();
+        let l = s.link(d2, d1, LinkKind::Assumes).expect("d2 assumes d1");
+        s.confirm_link(l).expect("confirm");
+        delete(&mut s, d1, level);
+        assert_eq!(state(&s, d2), "NeedsReview", "{level:?}");
+        assert_eq!(s.flag_causes(d2), BTreeSet::from([d1]), "{level:?}");
+        assert_eq!(state(&s, l), "Confirmed", "{level:?}: [Y22.5]");
+    }
+}
+
+/// specs/C4c R3 (C3 R18, C4 Q4): a forget of an excluded or retracted
+/// decision is accepted; it stays Deleted, becomes forgotten, its Confirmed
+/// and History links go to Content gone, their quotes join the forgotten
+/// set; it flags nothing; a second forget is refused.
+// covers: Decision#8, Link#5
+#[test]
+fn c4c_r3_forget_after_exclude_or_retract() {
+    for level in LEVELS {
+        let mut s = ModelState::default();
+        let (_, d, l) = decision_in(&mut s, "Superseded");
+        assert_eq!(state(&s, l), "History");
+        // A second link to d, confirmed after d was superseded: it derives
+        // to History at once (Link #4), so d2 is not flagged by the delete.
+        let d2 = s.add_decision();
+        let l2 = s.link(d2, d, LinkKind::Assumes);
+        let l2 = l2.ok().filter(|l2| s.confirm_link(*l2).is_ok());
+        delete(&mut s, d, level);
+        if state(&s, d2) == "NeedsReview" {
+            step(&mut s, d2, 5);
+        }
+        let flagged = s.flagged();
+        step(&mut s, d, 8);
+        let o = s.get(d).expect("d");
+        assert_eq!(o.state, "Deleted", "{level:?}");
+        assert!(o.forgotten, "{level:?}: forgotten");
+        assert_eq!(state(&s, l), "ContentGone", "{level:?}: History link");
+        if let Some(l2) = l2 {
+            // (l2 is History, not Confirmed: see above; message kept as written.)
+            assert_eq!(state(&s, l2), "ContentGone", "{level:?}: Confirmed link");
+            assert!(
+                s.forgotten_plaintexts()
+                    .contains(&ModelState::plaintext(l2))
+            );
+        }
+        let p = ModelState::plaintext(d);
+        assert!(s.forgotten_plaintexts().contains(&p));
+        assert!(!s.kept_deleted_plaintexts().contains(&p));
+        assert!(s.forgotten_plaintexts().contains(&ModelState::plaintext(l)));
+        assert_eq!(s.flagged(), flagged, "{level:?}: Q4, not a change");
+        assert!(
+            s.apply(&Event::Step { id: d, n: 8 }).is_err(),
+            "{level:?}: a decision is forgotten once"
+        );
+        assert!(all_checks(&s).is_ok(), "{:?}", all_checks(&s));
+    }
+}
+
+/// specs/C4c R2: a forget (Step #8) from Active is forgotten, as before.
+// covers: Decision#8, Link#5
+#[test]
+fn c4c_r2_forget_from_active_is_forgotten() {
+    let mut s = ModelState::default();
+    let (_, d, l) = decision_in(&mut s, "Active");
+    step(&mut s, d, 8);
+    assert!(s.get(d).expect("d").forgotten);
+    assert_eq!(state(&s, l), "ContentGone");
+    assert!(s.kept_deleted_plaintexts().is_empty());
+}
+
+/// specs/C4c R7: at the fixed seed, the C4 generator (what the agreement
+/// properties draw) deletes at each level from Active, Needs review and
+/// Superseded, forgets an excluded or retracted decision at least once, and
+/// keeps at least one Confirmed or History link to an excluded or retracted
+/// decision.
+// covers: Decision#8
+#[test]
+fn c4c_r7_fixed_seed_draws_every_level() {
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestRunner};
+    use std::collections::BTreeMap;
+    const SEQUENCES: usize = 64;
+    const MAX_LEN: usize = 256;
+    let mut runner = TestRunner::new(ProptestConfig {
+        rng_seed: RngSeed::Fixed(support::FIXED_SEED),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    });
+    let strat = r#gen::events_c4(MAX_LEN);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut hit = |k: String| *seen.entry(k).or_default() += 1;
+    for _ in 0..SEQUENCES {
+        let events = strat.new_tree(&mut runner).expect("strategy").current();
+        let mut s = ModelState::default();
+        for (i, e) in events.iter().enumerate() {
+            let before = s.clone();
+            s.apply(e)
+                .unwrap_or_else(|err| panic!("event #{i} {e:?} rejected: {err}"));
+            match e {
+                Event::Delete { id, level } => {
+                    hit(format!("{level:?} from {}", state(&before, *id)));
+                }
+                Event::Step { id, n: 8 }
+                    if before.get(*id).is_some_and(|o| {
+                        o.kind == ObjectKind::Decision && o.state == "Deleted"
+                    }) =>
+                {
+                    hit("forget after exclude or retract".into());
+                }
+                Event::Step { id, n: 8 }
+                    if before
+                        .get(*id)
+                        .is_some_and(|o| o.kind == ObjectKind::Decision) =>
+                {
+                    hit(format!("forget from {}", state(&before, *id)));
+                }
+                _ => {}
+            }
+            let kept = s.objects().into_iter().any(|id| {
+                let o = s.get(id).expect("listed");
+                matches!(o.state, "Confirmed" | "History")
+                    && o.link.is_some_and(|l| {
+                        [l.from, l.to].iter().any(|e| {
+                            s.get(*e).is_some_and(|x| {
+                                x.kind == ObjectKind::Decision
+                                    && x.state == "Deleted"
+                                    && !x.forgotten
+                            })
+                        })
+                    })
+            });
+            if kept {
+                hit("kept link to an excluded or retracted decision".into());
+            }
+        }
+    }
+    eprintln!("C4c R7 counts at the fixed seed: {seen:?}");
+    let mut want: Vec<String> = Vec::new();
+    for level in LEVELS {
+        for from in ["Active", "NeedsReview", "Superseded"] {
+            want.push(format!("{level:?} from {from}"));
+        }
+    }
+    want.push("forget after exclude or retract".into());
+    want.push("kept link to an excluded or retracted decision".into());
+    let missing: Vec<&String> = want.iter().filter(|k| !seen.contains_key(*k)).collect();
+    assert!(
+        missing.is_empty(),
+        "not drawn: {missing:?}\ncounts: {seen:?}"
+    );
 }

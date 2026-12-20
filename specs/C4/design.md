@@ -105,7 +105,7 @@ cargo mutants -f core/src/objects.rs -f core/src/ledger.rs [-f core/src/propagat
 
 | # | Finding | Done |
 |---|---|---|
-| 1 | Excluded and retracted decisions are never drawn by the property tests (`CoreSut` maps Decision #8 to forget); the hand-written core tests pin them | Known limit; follow-up C4c (draw #8 as exclude / retract / forget in the model) |
+| 1 | Excluded and retracted decisions are never drawn by the property tests (`CoreSut` maps Decision #8 to forget); the hand-written core tests pin them | Known limit; follow-up C4c (draw #8 as exclude / retract / forget in the model). Done in C4c (2026-12-20) |
 | 2 | Each flag stores its full path: about n²/2 ids on a chain of depth n | Known limit, "Cost" above; follow-up C4b |
 | 3 | The replay proptest rarely builds a flag; R12 rests on the two reopen tests | Known limit |
 | 4 | `r3_deep_chain_and_wide_fan_in` does not assert time | Kept: a time assertion would be flaky; the BFS is linear by construction |

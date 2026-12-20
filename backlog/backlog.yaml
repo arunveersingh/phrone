@@ -1,10 +1,10 @@
 now:
   id: C4c
   title: 'Model draws Decision #8 as exclude / retract / forget'
-  step: spec
+  step: 'CI run 1 + independent review'
   round: 1
   since: 2026-12-20 19:56
-  tests: '-'
+  tests: '7 C4c tests (failed first on the skeleton); harness 656 pass; 3 random-seed runs green'
 needs_you:
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'

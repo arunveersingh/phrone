@@ -139,13 +139,24 @@ fn i6_forgotten_means_gone() {
             let forgotten = model.forgotten_plaintexts();
             let just_forgot = forgotten.len() != gone;
             gone = forgotten.len();
-            if !just_forgot && !support::check_after(i, evs.len(), off) {
+            // specs/C4c R6 (review): also right after an exclude or retract.
+            let just_deleted = matches!(e, r#gen::Event::Delete { .. });
+            if !just_forgot && !just_deleted && !support::check_after(i, evs.len(), off) {
                 continue;
             }
             for p in forgotten {
                 if sut.plaintext_contains(&p) {
                     return Err(fail(format!(
                         "I6 after #{i}: forgotten text still present: {p:?}"
+                    )));
+                }
+            }
+            // specs/C4c R6: only a forget destroys content; an excluded or
+            // retracted decision's text is still there.
+            for p in model.kept_deleted_plaintexts() {
+                if !sut.plaintext_contains(&p) {
+                    return Err(fail(format!(
+                        "C4c R6 after #{i}: kept text of an excluded or retracted decision is gone: {p:?}"
                     )));
                 }
             }
@@ -359,16 +370,20 @@ fn core_confirmed_assumes(
 }
 
 /// Whether event `e` is a change in model state `m` (specs/C4 §1): Decision
-/// #6–#8, Fact #5 and #9. (The model has no Deleted → Deleted forget, Q4.)
+/// #6–#8, Fact #5 and #9; not a forget of an excluded or retracted decision (Q4, specs/C4c R3).
 fn is_change(m: &ModelState, e: &Event) -> Option<ObjectId> {
     match e {
+        // specs/C4c (C4 Q4, decision 049): a forget of an already excluded
+        // or retracted decision (Deleted) is not a change.
         Event::Step { id, n } => m.get(*id).and_then(|o| {
-            matches!(
+            (matches!(
                 (o.kind, *n),
                 (ObjectKind::Decision, 6..=8) | (ObjectKind::Fact, 5 | 9)
-            )
-            .then_some(*id)
+            ) && !(o.kind == ObjectKind::Decision && o.state == "Deleted"))
+                .then_some(*id)
         }),
+        // specs/C4c R4 (C4 R1): exclude and retract are changes.
+        Event::Delete { id, .. } => Some(*id),
         _ => None,
     }
 }
@@ -689,12 +704,21 @@ fn probe(m: &ModelState, (op, a, b, c): (u32, u32, u32, u32)) -> Option<Event> {
     let n_obj = m.objects().len() as u32;
     let any_id = |x: u32| ObjectId(x % (n_obj + 2));
     let n = (b % 11) as u8; // 0..=10: includes numbers no machine has
-    match op % 3 {
+    match op % 4 {
         0 => Some(Event::Create {
             kind: KINDS[a as usize % KINDS.len()],
             n,
         }),
         1 => Some(Event::Step { id: any_id(a), n }),
+        // specs/C4c R5: exclude or retract on any id.
+        2 => Some(Event::Delete {
+            id: any_id(a),
+            level: if b % 2 == 0 {
+                r#gen::DeleteLevel::Exclude
+            } else {
+                r#gen::DeleteLevel::Retract
+            },
+        }),
         _ => Some(Event::Link {
             from: any_id(a),
             to: any_id(c),
@@ -1055,4 +1079,101 @@ fn c4_core_supersede_by_a_needs_review_partner() {
     agree(sut.as_mut(), &mut model, &[step(1, 6, true)]);
     assert_eq!(sut.objects()[1].1, "Superseded");
     assert_eq!(sut.flags(), model.flagged());
+}
+
+// ---------------------------------------------------------------- C4c
+
+/// specs/C4c R5 (C3 R18, [Y22.5], C4 R1, Q4): by hand, the core and the
+/// model agree, event by event, on objects, states and flags through an
+/// exclude (or retract) that flags a dependent and keeps the links, a
+/// re-confirm, the forget of the excluded decision (links to Content gone,
+/// nothing flagged) and a refused second forget; the excluded decision's
+/// text is kept until the forget (R6).
+// covers: Decision#8, Link#5, I6, I7
+#[test]
+fn c4c_r5_core_agrees_on_exclude_then_forget() {
+    use phrone_harness::r#gen::{DeleteLevel, LinkKind};
+    for level in [DeleteLevel::Exclude, DeleteLevel::Retract] {
+        let mut sut = sut_or_fail("C4c");
+        let mut model = ModelState::default();
+        let (f, d1, l1, d2, l2) = (
+            ObjectId(0),
+            ObjectId(1),
+            ObjectId(2),
+            ObjectId(3),
+            ObjectId(4),
+        );
+        let evs = [
+            Event::Create {
+                kind: ObjectKind::Fact,
+                n: 2,
+            },
+            Event::Create {
+                kind: ObjectKind::Decision,
+                n: 1,
+            },
+            Event::Step { id: d1, n: 2 },
+            Event::Link {
+                from: d1,
+                to: f,
+                kind: LinkKind::Assumes,
+            },
+            Event::Step { id: l1, n: 2 },
+            Event::Create {
+                kind: ObjectKind::Decision,
+                n: 1,
+            },
+            Event::Step { id: d2, n: 2 },
+            Event::Link {
+                from: d2,
+                to: d1,
+                kind: LinkKind::Assumes,
+            },
+            Event::Step { id: l2, n: 2 },
+            Event::Delete { id: d1, level },
+            Event::Step { id: d2, n: 5 },
+            Event::Step { id: d1, n: 8 },
+        ];
+        let pd = ModelState::plaintext(d1);
+        for (i, e) in evs.iter().enumerate() {
+            model
+                .apply(e)
+                .unwrap_or_else(|err| panic!("{level:?} model #{i} {e:?}: {err}"));
+            sut.apply(e)
+                .unwrap_or_else(|err| panic!("{level:?} core #{i} {e:?}: {err}"));
+            assert_eq!(
+                sut.objects(),
+                model_objects(&model),
+                "{level:?} #{i} {e:?}: objects"
+            );
+            assert_eq!(sut.flags(), model.flagged(), "{level:?} #{i} {e:?}: flags");
+            if i == 9 {
+                assert_eq!(model.flagged(), BTreeSet::from([d2]), "{level:?}: a change");
+                assert_eq!(sut.objects()[2].1, "Confirmed", "{level:?}: [Y22.5]");
+                assert!(sut.plaintext_contains(&pd), "{level:?}: R6 text kept");
+            }
+        }
+        assert_eq!(sut.objects()[1].1, "Deleted");
+        assert_eq!(
+            sut.objects()[2].1,
+            "ContentGone",
+            "{level:?}: Link #5 after forget"
+        );
+        assert_eq!(sut.objects()[4].1, "ContentGone");
+        assert!(
+            sut.flags().is_empty(),
+            "{level:?}: Q4, the forget flags nothing"
+        );
+        assert!(!sut.plaintext_contains(&pd), "{level:?}: forgotten");
+        let again = Event::Step { id: d1, n: 8 };
+        assert!(
+            model.apply(&again).is_err(),
+            "{level:?}: model, forgotten once"
+        );
+        assert!(
+            sut.apply(&again).is_err(),
+            "{level:?}: core, forgotten once"
+        );
+        sut.verify_chain().expect("chain");
+    }
 }

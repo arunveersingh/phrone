@@ -69,6 +69,14 @@ impl LinkKind {
     }
 }
 
+/// The delete levels of Decision #8 that do not forget (specs/C4c R1, R4;
+/// C3 decision 043). A forget is `Event::Step { n: 8 }`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeleteLevel {
+    Exclude,
+    Retract,
+}
+
 /// One event of the log.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -82,6 +90,8 @@ pub enum Event {
         to: ObjectId,
         kind: LinkKind,
     },
+    /// Decision #8 at the exclude or retract level (specs/C4c R4).
+    Delete { id: ObjectId, level: DeleteLevel },
 }
 
 /// The endpoints of a link object.
@@ -103,6 +113,9 @@ pub struct Object {
     pub human_gate: bool,
     /// Present for link objects.
     pub link: Option<LinkEnds>,
+    /// A decision's content was forgotten (specs/C4c R2): a Deleted decision
+    /// that is not forgotten was excluded or retracted.
+    pub forgotten: bool,
 }
 
 /// The fold of an event sequence through the reference machines.
@@ -224,6 +237,7 @@ impl ModelState {
                     t: None,
                     human_gate: false,
                     link: None,
+                    forgotten: false,
                 };
                 Self::enter(&mut o, tr.to, tr.actor, self.clock);
                 self.objects.push(o);
@@ -237,6 +251,20 @@ impl ModelState {
                         "{id:?} {:?} #{n} is derived (decision 043), not an event",
                         o.kind
                     ));
+                }
+                // specs/C4c R3 (C3 R18, C4 Q4): a forget of an excluded or
+                // retracted decision, beside the table (no Deleted → Deleted
+                // row, R18m): it stays Deleted, is forgotten, flags nothing.
+                if (o.kind, n, o.state) == (ObjectKind::Decision, 8, "Deleted") {
+                    if o.forgotten {
+                        return Err(format!("{id:?} Decision #8: already forgotten"));
+                    }
+                    let had = self.used_facts();
+                    self.clock += 1;
+                    self.objects[id.0 as usize].forgotten = true;
+                    self.flags.remove(&id);
+                    self.derive(&had);
+                    return Ok(());
                 }
                 let m = machine(o.kind);
                 let tr = m
@@ -256,6 +284,10 @@ impl ModelState {
                 let clock = self.clock;
                 let o = &mut self.objects[id.0 as usize];
                 Self::enter(o, tr.to, tr.actor, clock);
+                // specs/C4c R2: Step #8 is the forget level.
+                if kind == ObjectKind::Decision && n == 8 {
+                    o.forgotten = true;
+                }
                 // specs/C4 R7, R8: your step that takes a decision out of
                 // Needs review (or out of force) ends its flags. First clear,
                 // then propagate (design "Order inside an event").
@@ -284,9 +316,38 @@ impl ModelState {
                     t: None,
                     human_gate: false,
                     link: Some(LinkEnds { from, to, kind }),
+                    forgotten: false,
                 };
                 Self::enter(&mut o, tr.to, tr.actor, self.clock);
                 self.objects.push(o);
+                self.derive(&had);
+                Ok(())
+            }
+            Event::Delete { id, level } => {
+                // specs/C4c R4: Decision #8 at the exclude or retract level,
+                // only from Active, Needs review and Superseded (C3 R18).
+                let o = self.obj(id)?;
+                if o.kind != ObjectKind::Decision
+                    || !matches!(o.state, "Active" | "NeedsReview" | "Superseded")
+                {
+                    return Err(format!(
+                        "{id:?} {:?} {level:?}: not from {}",
+                        o.kind, o.state
+                    ));
+                }
+                let tr = machine(o.kind)
+                    .transition(o.state, 8)
+                    .ok_or_else(|| format!("{id:?}: no #8 from {}", o.state))?;
+                let had = self.used_facts();
+                self.clock += 1;
+                let clock = self.clock;
+                Self::enter(&mut self.objects[id.0 as usize], tr.to, tr.actor, clock);
+                // As Step #8: clear the decision's flags, then propagate (a
+                // change, C4 R1), then derive.
+                self.flags.remove(&id);
+                for d in flag_bfs(self, id) {
+                    self.flags.entry(d).or_default().insert(id);
+                }
                 self.derive(&had);
                 Ok(())
             }
@@ -323,11 +384,11 @@ impl ModelState {
                     continue;
                 };
                 let ends = [self.get(l.from), self.get(l.to)];
+                // specs/C4c R2: a forgotten decision, not an excluded or
+                // retracted one ([Y22.5]).
                 let gone = ends.iter().flatten().any(|o| {
-                    matches!(
-                        (o.kind, o.state),
-                        (ObjectKind::Wording, "Forgotten") | (ObjectKind::Decision, "Deleted")
-                    )
+                    (o.kind, o.state) == (ObjectKind::Wording, "Forgotten")
+                        || (o.kind == ObjectKind::Decision && o.forgotten)
                 });
                 let superseded = ends
                     .iter()
@@ -466,7 +527,8 @@ impl ModelState {
     /// Transitions that change an object's content (formal-model §6,
     /// specs/C4 §1): decision superseded, reversed or deleted; fact revised
     /// or withdrawn. Fact #8 (removed) is not a change (C4 §10 conflict 6).
-    /// The model has no Deleted → Deleted forget, so C4 Q4 does not reach it.
+    /// A forget of an excluded or retracted decision (C4 Q4) is not a change;
+    /// it is handled beside the table in `apply` (specs/C4c R3).
     fn is_change(kind: ObjectKind, n: u8) -> bool {
         match kind {
             ObjectKind::Decision => matches!(n, 6..=8),
@@ -699,7 +761,21 @@ impl ModelState {
         self.objects
             .iter()
             .enumerate()
-            .filter(|(_, o)| matches!(o.state, "Forgotten" | "ContentGone" | "Deleted"))
+            .filter(|(_, o)| {
+                matches!(o.state, "Forgotten" | "ContentGone")
+                    || (o.kind == ObjectKind::Decision && o.forgotten)
+            })
+            .map(|(i, _)| Self::plaintext(ObjectId(i as u32)))
+            .collect()
+    }
+
+    /// specs/C4c R6: text of every Deleted decision that is not forgotten
+    /// (excluded or retracted), which the store must still hold.
+    pub fn kept_deleted_plaintexts(&self) -> Vec<String> {
+        self.objects
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| (o.kind, o.state) == (ObjectKind::Decision, "Deleted") && !o.forgotten)
             .map(|(i, _)| Self::plaintext(ObjectId(i as u32)))
             .collect()
     }
@@ -816,6 +892,14 @@ impl ModelState {
                     ObjectId(a % n_obj)
                 };
                 let o = &self.objects[id.0 as usize];
+                // specs/C4c R3: an excluded or retracted decision can be
+                // forgotten (beside the table).
+                // Weighted like the forget rows above (review: drawn at once,
+                // excluded decisions with kept links were short-lived).
+                if (o.kind, o.state) == (ObjectKind::Decision, "Deleted") && !o.forgotten {
+                    let forget = c % RARE_FORGET == 0;
+                    return (forget.then_some(Event::Step { id, n: 8 }), fallback());
+                }
                 let ns: Vec<u8> = machine(o.kind)
                     .transitions
                     .iter()
@@ -834,9 +918,26 @@ impl ModelState {
                             && c % RARE_FORGET != 0)
                     })
                     .collect();
-                (!ns.is_empty()).then(|| Event::Step {
-                    id,
-                    n: ns[b as usize % ns.len()],
+                (!ns.is_empty()).then(|| {
+                    let n = ns[b as usize % ns.len()];
+                    // specs/C4c R1: Decision #8 from Active, Needs review or
+                    // Superseded is a forget, an exclude or a retract, by a
+                    // draw independent of the weights above.
+                    let level = (c >> 16) % 3;
+                    if o.kind == ObjectKind::Decision
+                        && n == 8
+                        && matches!(o.state, "Active" | "NeedsReview" | "Superseded")
+                        && level != 0
+                    {
+                        let level = if level == 1 {
+                            DeleteLevel::Exclude
+                        } else {
+                            DeleteLevel::Retract
+                        };
+                        Event::Delete { id, level }
+                    } else {
+                        Event::Step { id, n }
+                    }
                 })
             }
             6 | 7 if n_obj > 0 => {
@@ -1098,6 +1199,7 @@ mod model_tests {
             t,
             human_gate: true,
             link,
+            forgotten: false,
         });
         ObjectId(s.objects.len() as u32 - 1)
     }
