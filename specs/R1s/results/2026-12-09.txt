@@ -1,0 +1,34 @@
+
+== machine
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+arm64
+uid=502 session=Aqua
+
+== 1. plain process in this terminal: no prompt
+la-can OK policy=owner biometry=1 error=none elapsed_ms=9
+la-can OK policy=biometrics biometry=1 error=none elapsed_ms=1
+kc-delete FAIL dp status=-34018 (A required entitlement isn't present.) elapsed_ms=59
+kc-delete OK legacy status=-25300 (The specified item could not be found in the keychain.) elapsed_ms=6
+la-eval OK passed elapsed_ms=2927
+la-eval OK passed elapsed_ms=1477
+
+== 2. keychain items with user presence (no prompt expected when adding)
+kc-add-dp FAIL status=-34018 (A required entitlement isn't present.) elapsed_ms=7
+kc-add-legacy FAIL status=-34018 (A required entitlement isn't present.) elapsed_ms=5
+kc-read-dp FAIL status=-25300 (The specified item could not be found in the keychain.) elapsed_ms=7
+kc-read-legacy FAIL status=-25300 (The specified item could not be found in the keychain.) elapsed_ms=18
+
+== 3. background process: a launchd job in your GUI session, no terminal
+bg stdout:
+la-eval OK passed elapsed_ms=1487
+bg stderr:
+
+== 4. locked screen
+la-eval OK passed elapsed_ms=38350
+owner saw: I saw lock screen waiting for my finger print
+
+== cleanup
+kc-delete FAIL dp status=-34018 (A required entitlement isn't present.) elapsed_ms=6
+kc-delete OK legacy status=-25300 (The specified item could not be found in the keychain.) elapsed_ms=3
