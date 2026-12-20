@@ -78,7 +78,7 @@ fn run(started: Instant) {
         Some("hook") => {
             return run_hook(started, &args[1..], phrone_home.as_deref(), home.as_deref());
         }
-        Some("fixtures") | Some("hooks") | Some("extract") => {
+        Some("fixtures") | Some("hooks") | Some("extract") | Some("decisions") => {
             let r = admin(&args, phrone_home.as_deref(), home.as_deref());
             for l in &r.out {
                 println!("{l}");
@@ -167,7 +167,7 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
 
 /// Flags of the admin commands: values by name, and the switches seen.
 fn flags(
@@ -226,6 +226,55 @@ fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Repo
                 v.get("--host").map(String::as_str),
                 v.get("--session").map(String::as_str),
             ),
+            Err(e) => usage(e),
+        };
+    }
+    if sub.0 == Some("decisions") {
+        // specs/V1 R8.
+        let (v, sw) = match flags(
+            &args[1..],
+            &["--since", "--project", "--host", "--limit", "--home"],
+            &["--all", "--json"],
+        ) {
+            Ok(x) => x,
+            Err(e) => return usage(e),
+        };
+        let limit = match v.get("--limit") {
+            None => None,
+            Some(l) => match l.parse::<u64>() {
+                Ok(n) if (1..=1000).contains(&n) && l.bytes().all(|b| b.is_ascii_digit()) => {
+                    Some(n)
+                }
+                _ => return usage(format!("--limit {l:?}: 1 to 1000")),
+            },
+        };
+        if let Some(s) = v.get("--since")
+            && let Err(e) = phrone_cli::decisions::since_to_from(s, std::time::SystemTime::now())
+        {
+            return usage(e);
+        }
+        let project = match v.get("--project").map(String::as_str) {
+            None => None,
+            Some("global") => Some("global".to_string()),
+            // Review L3: resolved when it exists (symlinks, `..`).
+            Some(p) => match std::fs::canonicalize(p)
+                .map_err(|e| e.to_string())
+                .or_else(|_| absolute(p))
+            {
+                Ok(a) => Some(a.to_string_lossy().into_owned()),
+                Err(e) => return usage(e),
+            },
+        };
+        let a = phrone_cli::decisions::Args {
+            all: sw.iter().any(|s| s == "--all"),
+            since: v.get("--since").cloned(),
+            project,
+            host: v.get("--host").cloned(),
+            limit,
+            json: sw.iter().any(|s| s == "--json"),
+        };
+        return match find_home(v.get("--home").cloned(), phrone_home, home) {
+            Ok(h) => phrone_cli::decisions::run(&h, &a),
             Err(e) => usage(e),
         };
     }

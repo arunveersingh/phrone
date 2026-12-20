@@ -22,7 +22,9 @@ fn reports_counts_by_standing_refusals_by_type_no_text() {
         Some(&serde_json::json!({})),
     ))
     .assert_problem(403, "owner-only");
-    c.get("/v0/decisions").assert_problem(404, "not-in-subset");
+    // V1 R1 ships GET /v0/decisions; GET /v0/decisions/{id} is still not in the subset.
+    c.get("/v0/decisions/d1")
+        .assert_problem(404, "not-in-subset");
     c.turn_seq(Some(9), &turn_body("x", "cc", "s1", "owner", text))
         .assert_problem(409, "bad-sequence");
     c.turn(&turn_body("h1", "cc", "s1", "owner", text))

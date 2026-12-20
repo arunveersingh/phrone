@@ -115,7 +115,20 @@ pub enum Job {
         filter: ExtractFilter,
         reply: Sender<ExtractReply>,
     },
+    /// specs/V1 R4-R7: read the candidates; nothing is written.
+    Decisions {
+        query: crate::decisions::Query,
+        reply: Sender<DecisionsReply>,
+    },
     Stop,
+}
+
+/// The answer to a decisions job (specs/V1 R5).
+pub enum DecisionsReply {
+    /// The `200` body.
+    Done(serde_json::Value),
+    /// An open store could not be listed.
+    Failed(String),
 }
 
 /// Which store a session's candidates go to (R12).
@@ -465,6 +478,9 @@ impl Writer {
                         break;
                     }
                 }
+                Job::Decisions { query, reply } => {
+                    let _ = reply.send(self.decisions(&query));
+                }
                 Job::Stop => break,
             }
         }
@@ -564,6 +580,124 @@ impl Writer {
     /// The extract job (specs/E1a R9–R14, design §2–§6): read the chosen
     /// sessions from `turns.db`, run the rules, and write each new
     /// candidate to its session's store.
+    /// specs/V1 R4-R7: every `rules-v1` candidate of every open store that
+    /// passes the query, newest first; forgotten and unreadable ones are
+    /// counted (R6, C1, C2); stores not open are named. Reads only.
+    fn decisions(&self, q: &crate::decisions::Query) -> DecisionsReply {
+        use crate::decisions::ProjectSel;
+        let from = q.from.as_deref().and_then(extract::utc_millis);
+        // Review L3: compared resolved (symlinks, `..`), else as given.
+        let resolved = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| abs(p));
+        let want_dir = match &q.project {
+            Some(ProjectSel::Dir(d)) => Some(resolved(d)),
+            _ => None,
+        };
+        let mut slots: Vec<(String, &Slot)> = Vec::new();
+        if matches!(q.project, None | Some(ProjectSel::Global)) {
+            slots.push(("global".into(), &self.global));
+        }
+        if !matches!(q.project, Some(ProjectSel::Global)) {
+            for s in &self.projects {
+                let Some(dir) = project_dir(&s.path) else {
+                    continue;
+                };
+                if want_dir.as_ref().is_none_or(|w| resolved(dir) == *w) {
+                    slots.push((dir.display().to_string(), s));
+                }
+            }
+        }
+        // (recorded_at in ms, store rank, seq, item)
+        let mut found: Vec<(i64, usize, u64, serde_json::Value)> = Vec::new();
+        let (mut forgotten, mut unreadable) = (0u64, 0u64);
+        let mut not_open = Vec::new();
+        for (rank, (label, slot)) in slots.into_iter().enumerate() {
+            let Some(ledger) = &slot.ledger else {
+                not_open.push(serde_json::Value::String(label));
+                continue;
+            };
+            let store = ledger.store();
+            let rows = match store.stored() {
+                Ok(r) => r,
+                Err(e) => return DecisionsReply::Failed(format!("{label}: {e:?}")),
+            };
+            for (seq, bytes) in rows {
+                let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+                    continue;
+                };
+                let p = &v["predicate"];
+                if p["header"]["kind"] != "decision.proposed" {
+                    continue;
+                }
+                let origin = p["body"]["origin"].as_str().unwrap_or("");
+                if !q.all && origin != "owner_approved_proposal" {
+                    continue;
+                }
+                let at = p["header"]["recorded_at"].as_str().unwrap_or("");
+                let ms = extract::utc_millis(at);
+                if let Some(f) = from
+                    && ms.is_none_or(|m| m < f)
+                {
+                    continue;
+                }
+                // Review L5, C1: no content at all is not a candidate;
+                // content whose key was destroyed is forgotten.
+                let c = match store.content(seq) {
+                    Ok(None) if p["body"]["content"]["key_id"].is_string() => {
+                        forgotten += 1;
+                        continue;
+                    }
+                    Ok(None) => continue,
+                    Ok(Some(c)) if c.is_object() => c,
+                    _ => {
+                        unreadable += 1;
+                        log(&format!("decisions: {label}: event {seq} cannot be read"));
+                        continue;
+                    }
+                };
+                if c["extractor"] != extract::EXTRACTOR {
+                    continue;
+                }
+                if !c["statement"].is_string() {
+                    unreadable += 1;
+                    log(&format!("decisions: {label}: event {seq} has no statement"));
+                    continue;
+                }
+                if q.host
+                    .as_ref()
+                    .is_some_and(|h| c["source"]["host"] != h.as_str())
+                {
+                    continue;
+                }
+                let id = p["body"]["object_id"].as_str().unwrap_or("");
+                let state = ledger.object(id).map_or("unknown", |o| o.state);
+                found.push((
+                    ms.unwrap_or(i64::MIN),
+                    rank,
+                    seq,
+                    serde_json::json!({
+                        "id": id,
+                        "store": label,
+                        "recorded_at": at,
+                        "origin": origin,
+                        "state": state,
+                        "statement": c["statement"],
+                        "approval": c["approval"],
+                        "source": c["source"],
+                    }),
+                ));
+            }
+        }
+        found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)));
+        let more = found.len() > q.limit;
+        found.truncate(q.limit);
+        DecisionsReply::Done(serde_json::json!({
+            "decisions": found.into_iter().map(|f| f.3).collect::<Vec<_>>(),
+            "more": more,
+            "left_out": {"forgotten": forgotten, "unreadable": unreadable},
+            "stores_not_open": not_open,
+        }))
+    }
+
     fn extract(&mut self, filter: &ExtractFilter) -> ExtractReply {
         let Some(tl) = self.turns.as_ref() else {
             return ExtractReply::Closed(

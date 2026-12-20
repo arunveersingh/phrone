@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod caller;
+pub mod decisions;
 pub mod health;
 pub mod http;
 pub mod limits;
@@ -39,7 +40,9 @@ use api::Group;
 use http::{ReadError, Reader, Refusal, Request};
 use limits::{IDLE, MAX_CONNECTIONS, SeqCheck};
 use peer::ExeHasher;
-use writer::{ExtractFilter, ExtractReply, Job, SharedMaster, TurnJob, TurnReply, Writer};
+use writer::{
+    DecisionsReply, ExtractFilter, ExtractReply, Job, SharedMaster, TurnJob, TurnReply, Writer,
+};
 
 /// Everything the daemon needs; injected so tests use a fixed master key and
 /// a fake peer source.
@@ -618,6 +621,9 @@ fn handle(sh: &Shared, caller: &Caller, seq: &mut SeqCheck, req: &Request) -> Re
             json_resp(200, &health_json(&health_of(sh)))
         }
         Group::Ships if req.method == "POST" && path == "/v0/extract" => extract(sh, caller, req),
+        Group::Ships if req.method == "GET" && path == "/v0/decisions" => {
+            decisions(sh, caller, req)
+        }
         Group::Ships => turn(sh, caller, seq, req),
     }
 }
@@ -933,6 +939,42 @@ fn extract(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
             500,
             "store-error",
             &format!("turns.db was not read: {}", short(&e)),
+            None,
+        ),
+        None => problem(sh, 503, "unavailable", "the writer is not running", None),
+    }
+}
+
+/// `GET /v0/decisions` (specs/V1 R1-R7; decision 067): read-only, only
+/// for the verified `phrone` binary (R2, before the query is read); the
+/// read runs on the writer (R7).
+fn decisions(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
+    if !caller.verified {
+        return problem(
+            sh,
+            403,
+            "forbidden",
+            "only the verified phrone binary may list decisions",
+            None,
+        );
+    }
+    let query = match decisions::parse_query(&req.target) {
+        Ok(q) => q,
+        Err(e) => return problem(sh, 400, "invalid-field", &short(&e), None),
+    };
+    let (tx, rx) = mpsc::channel();
+    let reply = sh
+        .jobs
+        .send(Job::Decisions { query, reply: tx })
+        .ok()
+        .and_then(|()| rx.recv().ok());
+    match reply {
+        Some(DecisionsReply::Done(v)) => json_resp(200, &v),
+        Some(DecisionsReply::Failed(e)) => problem(
+            sh,
+            500,
+            "store-error",
+            &format!("a store was not read: {}", short(&e)),
             None,
         ),
         None => problem(sh, 503, "unavailable", "the writer is not running", None),

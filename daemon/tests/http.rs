@@ -19,7 +19,8 @@ fn api_version_header() {
         c.get("/v0/health"),
         c.turn(&turn_body("t1", "cc", "s1", "owner", "x")),
         c.turn_seq(Some(99), &turn_body("t2", "cc", "s1", "owner", "x")),
-        c.get("/v0/decisions"),
+        // V1 R1 ships GET /v0/decisions; a route still not in the subset.
+        c.get("/v0/decisions/d1"),
         c.send(&request(
             "POST",
             "/v0/principles",

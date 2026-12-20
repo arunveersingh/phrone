@@ -15,6 +15,8 @@ pub const SHIPS: &[Route] = &[
     ("GET", "/v0/health"),
     ("POST", "/v0/turns"),
     ("POST", "/v0/extract"),
+    // specs/V1 R1, decision 067: read-only.
+    ("GET", "/v0/decisions"),
 ];
 
 /// Refused with `owner-only` from any caller (R6, 051 §1, design §5).
@@ -68,7 +70,6 @@ pub const NOT_IN_SUBSET: &[Route] = &[
     ("POST", "/v0/decisions:resolve"),
     ("POST", "/v0/decisions/{id}/outcome"),
     ("GET", "/v0/decisions/{id}"),
-    ("GET", "/v0/decisions"),
     // §4.3
     ("POST", "/v0/predict"),
     ("POST", "/v0/decide"),

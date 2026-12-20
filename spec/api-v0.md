@@ -81,6 +81,8 @@ Grouped by resource. `→` lists the events emitted. All writes return `{ event_
 
 Every edit call returns `affected_principles: [{principle_id, evidence_weight_delta}]` so the UI can offer re-derivation (decision 005).
 
+**V1 subset (decision 067; specs/V1), the only part of `decisions.query` served today.** `GET /v0/decisions`, read-only, only for the verified `phrone` binary (as §4.11; otherwise `403 forbidden`). Query string: `origin` (`owner_approved_proposal`, the default, or `all`), `from` (`YYYY-MM-DDTHH:MM:SS[.f]Z`), `project` (an absolute directory or `global`), `host`, `limit` (1–1000, default 100); each at most once; anything else is `400 invalid-field`. Lists extraction candidates (`decision.proposed`, `extractor: rules-v1`) of every open store, newest first: `200 {decisions: [{id, store, recorded_at, origin, state, statement, approval, source}], more, left_out: {forgotten, unreadable}, stores_not_open}`.
+
 **Query filter** (all optional, AND-combined): `principal`, `observer`, `surface[]`, `domain_tags[]`, `project`, `time {from,to}`, `stakes {reversibility[], reach[], categories[]}`, `decider[]`, `provenance[]`, `overridden: bool` (human choice ≠ prediction), `outcome_status[]`, `principle_id`, `flags {excluded, retracted, forgotten}`, `text` (full-text over decrypted content, local index only). Saved views are UI state, not API objects, in v0.
 
 ### 4.3 Predict and decide (the hot path)

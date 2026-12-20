@@ -110,6 +110,8 @@ fn ships() -> Vec<R> {
         ("POST".into(), "/v0/turns".into()),
         // specs/E1a R11, decision 061 §1: the subset grows by one route.
         ("POST".into(), "/v0/extract".into()),
+        // specs/V1 R1, decision 067: the read-only decisions view.
+        ("GET".into(), "/v0/decisions".into()),
     ]
 }
 

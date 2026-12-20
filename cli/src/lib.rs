@@ -8,6 +8,7 @@
 //! R7, and then never silently: one stderr line and a loss mark.
 #![forbid(unsafe_code)]
 
+pub mod decisions;
 pub mod extract;
 pub mod fixtures;
 pub mod hook;
@@ -158,6 +159,15 @@ fn read_answer<S: Read>(s: &mut S) -> Result<(u16, Option<String>), String> {
 pub(crate) fn read_full_answer<S: Read>(
     s: &mut S,
 ) -> Result<(u16, Option<String>, Vec<u8>), String> {
+    read_answer_capped(s, MAX_ANSWER)
+}
+
+/// As `read_full_answer`, with the body capped at `max` bytes (specs/V1:
+/// a decisions list is larger than any other answer).
+pub(crate) fn read_answer_capped<S: Read>(
+    s: &mut S,
+    max: usize,
+) -> Result<(u16, Option<String>, Vec<u8>), String> {
     let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 4096];
     let head_end = loop {
@@ -198,7 +208,7 @@ pub(crate) fn read_full_answer<S: Read>(
         }
     }
     let len = len.unwrap_or(0);
-    if len > MAX_ANSWER {
+    if len > max {
         return Err("answer body too long".into());
     }
     let mut body = buf[head_end + 4..].to_vec();

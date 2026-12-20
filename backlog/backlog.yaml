@@ -1,4 +1,10 @@
-now: null
+now:
+  id: V1
+  title: 'phrone decisions: read-only list of extracted decisions'
+  step: 'mutation: last 26 of run 1 all caught; re-run of cli/src/decisions.rs, core utc_millis and the 2 decode timeouts (alone) on e57866c'
+  round: 1
+  since: '2026-12-19 19:55'
+  tests: '57/57 (3 owner-run) + 11 mutation-gap tests pass'
 needs_you:
 - id: Y39
   title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
@@ -42,8 +48,15 @@ items:
   title: 'phrone decisions: read-only list of extracted decisions (approved by default, --all), quotes, host, project, session, time'
   spec: decision 067; decisions 061, 065; specs/E1a
   depends: []
-  status: ready
+  status: in_progress
   note: 'Owner asked (2026-12-11) to see what was actually approved. Ordinary socket, read-only; filters --since, --project, --host; --json. No turn text. Tier 1 (reads the ledger).'
+- id: V1b
+  wp: WP4
+  title: 'V1 costs: measure GET /v0/decisions on a large store (it runs on the writer thread, turn writes wait); whole-call deadline in phrone decisions and phrone extract'
+  spec: specs/V1/requirements.md, Review L8, L9
+  depends: [V1]
+  note: 'From the V1 review. Measure first (a store with 10k candidates, a turn sent during the read); if the turn budget (35 ms) is at risk, read on a second connection or keep a bounded top-limit heap. Tier 1.'
+  status: ready
 - id: R1s
   wp: WP4
   title: 'Spike: owner route presence check (decision 065 §2): does macOS show the Touch ID / password prompt from a background phroned (launchd and plain process); no GUI session, locked screen, no Touch ID; keyring flags vs phrone-sys FFI vs security-framework'
@@ -542,6 +555,7 @@ log:
 - '2026-12-09 23:59 D1c to needs_you (Y38): one save per turn needs pending armed while the daemon runs, which lets a kill-then-append-one-event be absorbed (threat trade-off). Recommended: keep two saves (22 ms p99 under 50 ms). Next: D1b.'
 - '2026-12-11 23:12 D1b CI run 1: guard R3 (the review fix rewrote case 4 inside the branch) and test (spool_limits FIFO pair, 5 s guard) FAIL. Branch commits squashed into one (old history backup/wp-D1b-pre-squash); FIFO pair alone 20/20 pass.'
 - '2026-12-12 10:26 D1b merged (57b7db9). CI run 2 on 670a682: all 7 gates PASS. L-B split to D1d (Y39). Owner answers: Y30 objc2 and step 1c closed (decision 066); new item V1, read-only phrone decisions (decision 067). Next: V1.'
+- '2026-12-20 10:03 V1 CI run 2 (19 Dec, on 29bab29 + backlog): fmt, clippy, deny, guard, coverage, harness PASS; test FAIL only on the known spool_limits FIFO pair (load, as D1b), test gate alone PASS. Mutation run 1 (full, fast suite) cut off at 218 of 244: 179 caught, 8 unviable, 29 missed, 2 timeouts; the 26 left re-running. Real gap: the --since test read the CLI string back with its own inverse, which accepted a month of -1; exact-string tests and target() written test-first.'
 health:
   tests: 'D1b (main 57b7db9): all 7 CI gates PASS'
   coverage: 56/57 covered, 1 pending

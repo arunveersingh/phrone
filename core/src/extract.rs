@@ -329,7 +329,12 @@ fn session_ended(turns: &[Turn], now: &str) -> bool {
     now - last >= ENDED_MS
 }
 
-/// Milliseconds since 1970 of `YYYY-MM-DDTHH:MM:SS[.fff…]Z`.
+/// Milliseconds since 1970 of `YYYY-MM-DDTHH:MM:SS[.fff…]Z` (the form the
+/// store writes); `None` for any other form. Public for specs/V1 R3 (`from`).
+pub fn utc_millis(s: &str) -> Option<i64> {
+    millis(s)
+}
+
 fn millis(s: &str) -> Option<i64> {
     let b = s.as_bytes();
     let num = |r: std::ops::Range<usize>| -> Option<i64> {
