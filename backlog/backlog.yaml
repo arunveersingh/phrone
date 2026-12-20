@@ -1,4 +1,10 @@
-now: null
+now:
+  id: C4b
+  title: 'Flag paths stored as parent links, rebuilt on read'
+  step: spec
+  round: 1
+  since: '2026-12-20 17:28'
+  tests: '-'
 needs_you:
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
@@ -245,7 +251,7 @@ items:
   spec: specs/C4/design.md, Cost (review finding 2)
   depends: []
   note: 'A 2,000 chain stores about 2 M ids; r3_deep_chain_and_wide_fan_in takes 30 s and is skipped in mutation runs because of it (.cargo/mutants.toml).'
-  status: ready
+  status: in_progress
 - id: C4c
   wp: WP-T
   title: 'Model draws Decision #8 as exclude / retract / forget, so property tests reach excluded and retracted decisions'
