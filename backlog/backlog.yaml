@@ -1,4 +1,10 @@
-now: null
+now:
+  id: C4c
+  title: 'Model draws Decision #8 as exclude / retract / forget'
+  step: spec
+  round: 1
+  since: 2026-12-20 19:56
+  tests: '-'
 needs_you:
 - id: Y42
   title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
@@ -245,7 +251,7 @@ items:
   spec: specs/C4/design.md, Results (review finding 1)
   depends: []
   note: 'Today CoreSut maps Decision #8 to forget; only hand-written core tests pin excluded and retracted decisions.'
-  status: ready
+  status: in_progress
 - id: D2a
   wp: WP2
   title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
