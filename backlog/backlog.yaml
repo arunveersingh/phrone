@@ -1,5 +1,9 @@
 now: null
 needs_you:
+- id: Y40
+  title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
+  ask: 'Measured (specs/V1b/measure.md on wp/V1b, release build): 1,000 candidates: read 19 ms, a turn during it waits 28 ms; 3,000: 54 / 63 ms; 10,000: 180 / 188 ms (turn alone ~16 ms). Past ~1,000 candidates with --all (~2,000 for the default view) a turn sent during a read is spooled and replayed within 5 s: no loss, but late, and it grows with the store. Most of the cost is decrypting candidates. Options: (A) slice the read on the writer thread: pin the last sequence number at the start, work through about 500 events at a time, and let queued turns go between slices, so a turn waits at most one slice (~9 ms); the answer is still consistent as of the pinned sequence; V1 R7 stays, with the slicing stated (recommended; tier 1, new tests and a mutation run). (B) read on a second read-only SQLite connection off the writer thread; the object states (V1 R5) then need a copy from the writer or a replay per call (~0.4 s at 10k); changes R7. (C) decrypt only the newest `limit` candidates that pass the clear filters; R6''s unreadable count would then cover only those decrypted, which changes R6. (D) accept and state the cost; revisit at real store sizes (today''s owner stores hold few candidates). The whole-call deadline part (L9) needs no decision: split to V1c and built now.'
+  blocks: [V1b]
 - id: Y39
   title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
   ask: 'Registry::is_daemon_own canonicalizes the path and the own-store names (turns.db, global.db) on every call: two or three realpath calls, microseconds against a 19-22 ms turn. Caching them at load would change behaviour when turns.db or global.db is created, removed or replaced by a link after load, in code the threat model relies on (D1 re-review N1). Options: (A) close L-B, no change (recommended); (B) cache at load and re-canonicalize when the cached name no longer exists (tier 1, new tests and a mutation run). Also an owner task, not blocking: on a signed release phroned, check that another program reading its Keychain item gets a macOS prompt (threat T11, C2b R6 follow-up).'
@@ -43,6 +47,13 @@ items:
   spec: specs/V1/requirements.md, Review L8, L9
   depends: [V1]
   note: 'From the V1 review. Measure first (a store with 10k candidates, a turn sent during the read); if the turn budget (35 ms) is at risk, read on a second connection or keep a bounded top-limit heap. Tier 1.'
+  status: needs_you
+- id: V1c
+  wp: WP4
+  title: 'Whole-call deadline in phrone decisions and phrone extract (V1 review L9): 30 s for the call, not per socket read or write'
+  spec: specs/V1/requirements.md R8 and Review L9; specs/E1a (phrone extract)
+  depends: [V1]
+  note: 'Split from V1b (2026-12-20); needs no decision. Each read and write gets the time left of one 30 s budget; past it the call fails with exit 1. Tier 1 (the CLI client of the ledger read).'
   status: ready
 - id: R1s
   wp: WP4
@@ -548,6 +559,7 @@ log:
 - '2026-12-12 10:26 D1b merged (57b7db9). CI run 2 on 670a682: all 7 gates PASS. L-B split to D1d (Y39). Owner answers: Y30 objc2 and step 1c closed (decision 066); new item V1, read-only phrone decisions (decision 067). Next: V1.'
 - '2026-12-20 10:03 V1 CI run 2 (19 Dec, on 29bab29 + backlog): fmt, clippy, deny, guard, coverage, harness PASS; test FAIL only on the known spool_limits FIFO pair (load, as D1b), test gate alone PASS. Mutation run 1 (full, fast suite) cut off at 218 of 244: 179 caught, 8 unviable, 29 missed, 2 timeouts; the 26 left re-running. Real gap: the --since test read the CLI string back with its own inverse, which accepted a month of -1; exact-string tests and target() written test-first.'
 - '2026-12-20 11:42 V1 merged (2d5566d). Mutation: the 26 left of run 1 all caught (25 + 1 unviable); gap tests (exact --since strings, exact text layout, target(), core utc_millis) and a pure target() refactor; run 2: cli 123 caught, pct 3 caught alone, utc_millis 4 caught, decode 2 loop timeouts alone; 2 equivalent and 3 owner-run-only explained (specs/V1/mutation.md). CI run 3 on 6d89abd: all 7 gates PASS (2071 passed, 0 failed, 26 ignored). Post-review diff reviewed: no findings. Slip: a git -C into .worktrees/mut-v1 (not a worktree) detached the main HEAD; 3 commits recovered onto wp/V1 before the squash, nothing lost. New load note for T9d: cli hooks r14_check_changed hung over 60 s under -j 2. Owner-run: cargo test -p phrone --test decisions -- --ignored --test-threads=1. Next: V1b.'
+- '2026-12-20 11:58 V1b step 1 on wp/V1b (54189a1): measured GET /v0/decisions, release build: ~18 ms per 1,000 candidates on the writer thread; a turn sent during a 10k read waits ~188 ms against the 35 ms shim deadline (spooled, not lost). The fix changes V1 R6 or R7: V1b to needs_you (Y40, options A-D, A recommended). Whole-call deadline split to V1c (ready). Next: V1c.'
 health:
   tests: 'V1 (main 2d5566d): all 7 CI gates PASS (2071 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
