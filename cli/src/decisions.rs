@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use phrone_core::extract::utc_millis;
 use serde_json::Value;
@@ -291,16 +291,26 @@ fn pct(s: &str) -> String {
 
 /// One `GET`; the answer's body on 200, else the reason.
 fn call(sock: &Path, target: &str) -> Result<Vec<u8>, String> {
-    let mut s = UnixStream::connect(sock)
+    let s = UnixStream::connect(sock)
         .map_err(|e| format!("the daemon is not reachable at {}: {e}", sock.display()))?;
-    for set in [UnixStream::set_read_timeout, UnixStream::set_write_timeout] {
-        set(&s, Some(DEADLINE)).map_err(|e| format!("socket: {e}"))?;
-    }
+    call_on(s, target, Instant::now() + DEADLINE)
+}
+
+/// specs/V1c R1-R4: the request and the answer over a connected stream,
+/// the whole exchange ending by `until`: each read and write waits at most
+/// the time left.
+pub fn call_on(s: UnixStream, target: &str, until: Instant) -> Result<Vec<u8>, String> {
+    let mut d = crate::Deadlined::new(s, until);
+    let r = exchange(&mut d, target);
+    d.name_timeout(r)
+}
+
+fn exchange(s: &mut crate::Deadlined, target: &str) -> Result<Vec<u8>, String> {
     let head = format!("GET {target} HTTP/1.1\r\nHost: phroned\r\nConnection: close\r\n\r\n");
     s.write_all(head.as_bytes())
         .and_then(|()| s.flush())
         .map_err(|e| format!("send: {e}"))?;
-    let (status, ptype, answer) = crate::read_answer_capped(&mut s, MAX_ANSWER)?;
+    let (status, ptype, answer) = crate::read_answer_capped(s, MAX_ANSWER)?;
     if status != 200 {
         return Err(format!(
             "refused: {status} {}",

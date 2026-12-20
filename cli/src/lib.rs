@@ -247,20 +247,54 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// A stream whose every read and write ends at one deadline (R5).
-struct Deadlined {
+/// A stream whose every read and write ends at one deadline (R5; and
+/// specs/V1c R4 for the admin calls).
+pub(crate) struct Deadlined {
     s: UnixStream,
     until: Instant,
+    /// specs/V1c review L2, L3: a read or write ended by the deadline (the
+    /// budget was spent, or the socket's timeout fired).
+    timed_out: bool,
 }
 
 impl Deadlined {
-    fn left(&self) -> io::Result<Duration> {
+    pub(crate) fn new(s: UnixStream, until: Instant) -> Deadlined {
+        Deadlined {
+            s,
+            until,
+            timed_out: false,
+        }
+    }
+
+    /// specs/V1c R2: a failed exchange that a timeout ended says so; any
+    /// other failure keeps its text.
+    pub(crate) fn name_timeout<T>(&self, r: Result<T, String>) -> Result<T, String> {
+        match r {
+            Err(why) if self.timed_out => Err(format!("timed out: the deadline passed ({why})")),
+            other => other,
+        }
+    }
+
+    fn left(&mut self) -> io::Result<Duration> {
         let left = self.until.saturating_duration_since(Instant::now());
         if left.is_zero() {
+            self.timed_out = true;
             Err(io::Error::new(io::ErrorKind::TimedOut, "deadline"))
         } else {
             Ok(left)
         }
+    }
+
+    fn seen<R>(&mut self, r: io::Result<R>) -> io::Result<R> {
+        if let Err(e) = &r
+            && matches!(
+                e.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            )
+        {
+            self.timed_out = true;
+        }
+        r
     }
 }
 
@@ -268,7 +302,8 @@ impl Read for Deadlined {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let left = self.left()?;
         self.s.set_read_timeout(Some(left))?;
-        self.s.read(buf)
+        let r = self.s.read(buf);
+        self.seen(r)
     }
 }
 
@@ -276,7 +311,8 @@ impl Write for Deadlined {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let left = self.left()?;
         self.s.set_write_timeout(Some(left))?;
-        self.s.write(buf)
+        let r = self.s.write(buf);
+        self.seen(r)
     }
     fn flush(&mut self) -> io::Result<()> {
         self.s.flush()
@@ -322,7 +358,7 @@ pub fn capture(
     if let Some(connect) = connect
         && let Ok(s) = connect()
     {
-        let mut d = Deadlined { s, until };
+        let mut d = Deadlined::new(s, until);
         match deliver(&mut d, &turn.body()) {
             Delivery::Stored => return Outcome::Stored,
             Delivery::Refused(t) => {
@@ -424,3 +460,55 @@ pub fn report_line(o: &Outcome) -> Option<String> {
 }
 
 pub const DEADLINE: Duration = Duration::from_millis(35);
+
+/// specs/V1c review L2, L3: a failure is labelled a timeout by what the
+/// stream saw, not by the clock alone.
+#[cfg(test)]
+mod v1c_review {
+    use super::*;
+
+    /// L3: a failure that is not a timeout, decided after the deadline (no
+    /// read or write timed out), keeps its own text.
+    #[test]
+    fn l3_non_timeout_failure_past_the_deadline_is_not_labelled() {
+        let (a, _b) = UnixStream::pair().expect("pair");
+        let d = Deadlined::new(a, Instant::now());
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(
+            d.name_timeout::<()>(Err("refused: 403 forbidden".into())),
+            Err("refused: 403 forbidden".to_string())
+        );
+    }
+
+    /// L2: a read the socket ends with `WouldBlock` (its timeout fired) is a
+    /// timeout, even when the clock has not reached the deadline.
+    #[test]
+    fn l2_would_block_before_the_deadline_is_labelled() {
+        let (a, _b) = UnixStream::pair().expect("pair");
+        a.set_nonblocking(true).expect("nonblocking");
+        let mut d = Deadlined::new(a, Instant::now() + Duration::from_secs(10));
+        let mut buf = [0u8; 8];
+        let e = d.read(&mut buf).expect_err("nothing to read");
+        assert_eq!(e.kind(), io::ErrorKind::WouldBlock);
+        let r = d.name_timeout::<()>(Err(format!("read: {}", kind(&e))));
+        assert!(
+            r.as_ref().is_err_and(|t| t.starts_with("timed out")),
+            "{r:?}"
+        );
+    }
+
+    /// The budget spent before a read counts as a timeout.
+    #[test]
+    fn spent_budget_is_labelled() {
+        let (a, _b) = UnixStream::pair().expect("pair");
+        let mut d = Deadlined::new(a, Instant::now());
+        std::thread::sleep(Duration::from_millis(2));
+        let e = d.read(&mut [0u8; 1]).expect_err("deadline");
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        let r = d.name_timeout::<()>(Err("read: TimedOut".into()));
+        assert!(
+            r.as_ref().is_err_and(|t| t.starts_with("timed out")),
+            "{r:?}"
+        );
+    }
+}

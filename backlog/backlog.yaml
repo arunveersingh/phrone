@@ -1,10 +1,10 @@
 now:
   id: V1c
   title: 'Whole-call deadline in phrone decisions and phrone extract'
-  step: spec
+  step: 'CI run 2 (review fixes d344ac0 in; mutation done: 2 owner-run only)'
   round: 1
   since: '2026-12-20 11:45'
-  tests: '-'
+  tests: '10/10 V1c + 5 review regression tests; cli all pass'
 needs_you:
 - id: Y40
   title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
@@ -566,6 +566,7 @@ log:
 - '2026-12-20 10:03 V1 CI run 2 (19 Dec, on 29bab29 + backlog): fmt, clippy, deny, guard, coverage, harness PASS; test FAIL only on the known spool_limits FIFO pair (load, as D1b), test gate alone PASS. Mutation run 1 (full, fast suite) cut off at 218 of 244: 179 caught, 8 unviable, 29 missed, 2 timeouts; the 26 left re-running. Real gap: the --since test read the CLI string back with its own inverse, which accepted a month of -1; exact-string tests and target() written test-first.'
 - '2026-12-20 11:42 V1 merged (2d5566d). Mutation: the 26 left of run 1 all caught (25 + 1 unviable); gap tests (exact --since strings, exact text layout, target(), core utc_millis) and a pure target() refactor; run 2: cli 123 caught, pct 3 caught alone, utc_millis 4 caught, decode 2 loop timeouts alone; 2 equivalent and 3 owner-run-only explained (specs/V1/mutation.md). CI run 3 on 6d89abd: all 7 gates PASS (2071 passed, 0 failed, 26 ignored). Post-review diff reviewed: no findings. Slip: a git -C into .worktrees/mut-v1 (not a worktree) detached the main HEAD; 3 commits recovered onto wp/V1 before the squash, nothing lost. New load note for T9d: cli hooks r14_check_changed hung over 60 s under -j 2. Owner-run: cargo test -p phrone --test decisions -- --ignored --test-threads=1. Next: V1b.'
 - '2026-12-20 11:45 V1b step 1 on wp/V1b (54189a1): measured GET /v0/decisions, release build: ~18 ms per 1,000 candidates on the writer thread; a turn sent during a 10k read waits ~188 ms against the 35 ms shim deadline (spooled, not lost). The fix changes V1 R6 or R7: V1b to needs_you (Y40, options A-D, A recommended). Whole-call deadline split to V1c (ready). Next: V1c.'
+- '2026-12-20 12:48 V1c CI run 1 on dec6a12: all 7 gates PASS. Independent review: M1 refusal tests cannot tell a refusal from a timeout (name_timeout guard -> true survives); L2 a timeout can go unlabelled if EAGAIN fires before until; L3 a non-timeout failure at the deadline is labelled timed out; L4 write path untested (record only). Fixes not started: usage limit reached; loop stopped.'
 health:
   tests: 'V1 (main 2d5566d): all 7 CI gates PASS (2071 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending

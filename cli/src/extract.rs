@@ -6,7 +6,7 @@
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -51,11 +51,21 @@ pub fn run(home: &Path, host: Option<&str>, session: Option<&str>) -> Report {
 
 /// One `POST /v0/extract`; the answer's JSON on 200, else the reason.
 fn call(sock: &Path, body: &[u8]) -> Result<Value, String> {
-    let mut s = UnixStream::connect(sock)
+    let s = UnixStream::connect(sock)
         .map_err(|e| format!("the daemon is not reachable at {}: {e}", sock.display()))?;
-    for set in [UnixStream::set_read_timeout, UnixStream::set_write_timeout] {
-        set(&s, Some(DEADLINE)).map_err(|e| format!("socket: {e}"))?;
-    }
+    call_on(s, body, Instant::now() + DEADLINE)
+}
+
+/// specs/V1c R1-R4: the request and the answer over a connected stream,
+/// the whole exchange ending by `until`: each read and write waits at most
+/// the time left.
+pub fn call_on(s: UnixStream, body: &[u8], until: Instant) -> Result<Value, String> {
+    let mut d = crate::Deadlined::new(s, until);
+    let r = exchange(&mut d, body);
+    d.name_timeout(r)
+}
+
+fn exchange(s: &mut crate::Deadlined, body: &[u8]) -> Result<Value, String> {
     let head = format!(
         "POST /v0/extract HTTP/1.1\r\nHost: phroned\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -64,7 +74,7 @@ fn call(sock: &Path, body: &[u8]) -> Result<Value, String> {
         .and_then(|()| s.write_all(body))
         .and_then(|()| s.flush())
         .map_err(|e| format!("send: {e}"))?;
-    let (status, ptype, answer) = crate::read_full_answer(&mut s)?;
+    let (status, ptype, answer) = crate::read_full_answer(s)?;
     if status != 200 {
         return Err(format!(
             "refused: {status} {}",
