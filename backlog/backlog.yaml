@@ -1,17 +1,9 @@
 now: null
 needs_you:
-- id: Y39
-  title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
-  ask: 'Registry::is_daemon_own canonicalizes the path and the own-store names (turns.db, global.db) on every call: two or three realpath calls, microseconds against a 19-22 ms turn. Caching them at load would change behaviour when turns.db or global.db is created, removed or replaced by a link after load, in code the threat model relies on (D1 re-review N1). Options: (A) close L-B, no change (recommended); (B) cache at load and re-canonicalize when the cached name no longer exists (tier 1, new tests and a mutation run). Also an owner task, not blocking: on a signed release phroned, check that another program reading its Keychain item gets a macOS prompt (threat T11, C2b R6 follow-up).'
-  blocks: [D1d]
-- id: Y38
-  title: 'D1c: one projects.toml save per turn widens the kill-and-append window; worth it?'
-  ask: 'Each turn saves the registry twice: pending=1 before the append (review L2 crash guarantee), head after. One save per turn is only possible by keeping pending=1 armed the whole time the daemon runs (set at start, cleared at a clean stop, the head save after each append keeps it). Cost: today an event slipped into turns.db is absorbed at start only if the daemon died inside one write (milliseconds); armed, an agent that kills the daemon (same user can) and appends one chain-valid event gets it accepted silently as the daemon''s. Options: (A) arm while running, one save per turn, R22 p99 maybe back toward 12 ms (the doubling is not yet measured to be the saves); (B) keep two saves and close D1c: p99 22 ms is under the 50 ms budget; (C) measure first (owner-run R22 with one save stubbed out) and decide then. Recommended: B, or C if the 10 ms matters to you; security over 10 ms under budget.'
-  blocks: [D1c]
 - id: Y37
-  title: 'E1b (and E1c): scope questions for LLM extraction before any spec'
-  ask: 'specs/E1b/scope-questions.md on wp/E1b: Q1 HTTP client (A: hand-written, no new crate), Q2 OpenAI-compatible endpoint for Ollama and llama.cpp, Q3 daemon connects, one loopback-only exception to the TCP ban, Q4 the model only proposes; quotes located and origin set by rules, never by the model, Q5 per-run --mode local, Q6 120 s per call, 15 min per run, Q7 fake runtime in tests, owner-recorded cassettes reported not gated until you review, Q8 which model. Recommendations are marked. E1c (cloud) follows the same answers and also needs your monthly spending cap.'
-  blocks: [E1b, E1c]
+  title: 'E1c (cloud extraction): your monthly spending cap'
+  ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
+  blocks: [E1c]
 - id: Y36
   title: 'D3c, D3k, D3g: real host data only you can provide'
   ask: '(D3c) a Claude Code transcript sample for the cross-check: copy one short session file from ~/.claude/projects/<project>/ into .private/eval-inputs/ (the sandbox cannot read ~/.claude), redacted if you wish. (D3k) Kiro and (D3g) Antigravity: run them with phrone hook --record-fixtures, redact, and put the payloads under tests/adapters/fixtures/<host>/. Not urgent; the loop works on other items meanwhile.'
@@ -20,10 +12,6 @@ needs_you:
   title: 'D2b: unlock bench/** to write the two hook benches (spec on wp/D2b)'
   ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched.'
   blocks: [D2b]
-- id: Y34
-  title: 'T9d: how should timing-sensitive tests behave under load (they fail only in nested or mutation runs)?'
-  ask: 'Five tests fail only under load (harness nested run, mutation run, or cargo test beside CI) and pass alone every time: S15 owner_only r18, S13 steps, spool_limits FIFO x2 (5 s guard), turn.rs silence_spools (deadline 35 ms + 15). Options: (A, recommended) the harness gate nested run and mutation runs skip these named tests (they still run in the main test gate of every CI), listed with reasons like the scale tests; no assertion or deadline changes. (B) a test-only delivery deadline (debug builds read an env var, e.g. 500 ms) for the live-store tests; the bound tests unchanged. (C) live-store tests accept stored live OR spooled then replayed (an assertion change in tests/, owner trailer). (D) retry a failed test once. A keeps every check where the machine is quiet; B and C change what the tests prove; D hides real failures.'
-  blocks: [T9d]
 - id: Y33
   title: 'T6c: review the G3 golden-set draft, then the approval file to move it into evals/golden/'
   ask: 'Branch wp/T6c (a25ffb7), all 7 CI gates green. Review specs/T6c/G3.draft.json against specs/T6c/design.md sections 6 and 7: the 18 decision quotes written from the transcript (D1, D8, D10, D13, D14, D16-D18, D23, D40, D41, D49-D55), the wordings of Q59, Q60, Q62, Q63 (red-team findings in S2-41), the facts E1, E2, E2b, the 17 doubts in section 6 of the raw Exp Q1 file, and the compound questions whose wording contains their parts (Q13/Q13c, Q36/Q36a, Q71/Q71a,b). Then create .phrone-dev/owner-approval; the loop moves the draft to evals/golden/G3.json with the trailer and merges.'
@@ -66,8 +54,9 @@ items:
   title: 'Load flakes: S15 and S13 tests assert a live store and fail (turn spooled) under a mutation run''s load; decide a test deadline or accept spooled-then-replayed (specs/D3/mutation.md, end)'
   spec: specs/D3/mutation.md "Load flakes"; D2 R5
   depends: []
-  status: needs_you
+  status: ready
   note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass. Also harness tests/adapters/owner_only.rs (S15 r18): one turn spooled instead of stored in the harness gate''s nested test run (E1a CI run 3, 2026-12-08); passed in the main test gate of the same run and 10/10 alone. Also cli/tests/turn.rs silence_spools_within_the_deadline_plus_15_ms: 128 ms against 50 ms in the harness gate nested run (T6c CI run 2, 2026-12-09); 3/3 alone; harness gate alone PASS.'
+  answer: 'Owner answered Y34 on 2026-12-21 (A): decision 072. Skip the named load-sensitive tests in the harness nested run and mutation runs, each listed with its reason; they still run in the main test gate; no assertion or deadline changes. Examine harness case 11 (Y12): add it only if it fails for load alone, else fix it. Tier 2.'
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -114,8 +103,9 @@ items:
   spec: decisions 014, 060 §2
   depends:
   - E1a
-  status: needs_you
+  status: ready
   note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
+  answer: 'Owner answered Y37 on 2026-12-21 (all A): decision 071. Hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (one no_tcp exception, 127.0.0.1 / ::1 only), the model only proposes, --mode local per run, 120 s per call and 15 min per run, fake runtime in tests, owner-recorded cassettes reported until reviewed. Scope questions on wp/E1b. At merge, S19 Status needs the owner unlock.'
 - id: E1c
   wp: WP3
   title: 'Extractor LLM mode cloud (Claude API, Batch API, cost preview, monthly cap)'
@@ -214,14 +204,16 @@ items:
   spec: specs/D1/design.md §12; specs/D1/requirements.md R22
   depends: []
   note: 'Each turn saves the registry twice (pending write before the append, head after). Keep the crash guarantee of review L2 with one fsync-ed save. Tier 1.'
-  status: needs_you
+  status: done
+  answer: 'Owner answered Y38 on 2026-12-21 (B): decision 073, keep two saves per turn; closed without a code change.'
 - id: D1d
   wp: WP2
   title: 'L-B: canonicalize the own-store names once per check (Registry::is_daemon_own)'
   spec: specs/D1/design.md §12; specs/D1b/requirements.md (Not done here)
   depends: []
   note: 'Split from D1b. Tier 1 (registry). Caching changes behaviour when turns.db or global.db changes after load; owner decides (Y39).'
-  status: needs_you
+  status: done
+  answer: 'Owner answered Y39 on 2026-12-21 (A): decision 073, no cache; closed without a code change. Owner task kept (not blocking): on a signed release phroned, check another program reading its Keychain item gets a macOS prompt (T11).'
 - id: D1w
   wp: WP2
   title: 'phroned on Windows (peer identity, named pipe or AF_UNIX)'
@@ -558,6 +550,7 @@ log:
 - '2026-12-21 15:43 owner ran the V1 owner-run tests (cargo test -p phrone --test decisions -- --ignored --test-threads=1): 3 passed (r8_end_to_end_json_and_text, r8_project_made_absolute, r8_refused_call_exits_1), 0 failed.'
 - '2026-12-21 18:12 idle: nothing ready (still waiting on owner answers Y40, Y41, Y42, Y43)'
 - '2026-12-21 18:14 owner accepted the recommendations for Y40-Y43. Decisions 068 (LocalAuthentication replaces 065 §1''s keychain item), 069 (anchor: root-owned append-only log via a privileged helper, owner-checked fingerprint alongside, remote later), 070 (decisions read sliced on the writer thread). V1b, R1a, D2a ready; D1w deferred until a Windows machine or CI runner can run its tests.'
+- '2026-12-21 21:04 owner accepted the recommendations for Y34, Y37, Y38, Y39. Decisions 071 (E1b scope, all A), 072 (load-sensitive tests skipped by name in nested and mutation runs), 073 (registry: two saves kept, no name cache). E1b and T9d ready; D1c and D1d closed without change; Y37 narrowed to the E1c spending cap.'
 health:
   tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending

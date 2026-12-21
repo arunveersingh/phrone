@@ -209,6 +209,9 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-21 | The owner route's presence check on macOS is LocalAuthentication (Touch ID, password fallback), not a keychain item (amends 065 §1; Y41) | [068](docs/decisions/068-owner-route-check-is-localauthentication.md) |
 | 2026-12-21 | Ledger anchor: a root-owned append-only log via a privileged helper, with an owner-checked head fingerprint alongside; remote later; on start and every 15 min while the head moved (Y43) | [069](docs/decisions/069-anchor-root-owned-log-and-fingerprint.md) |
 | 2026-12-21 | A decisions read is sliced on the writer thread (~500 events per slice, pinned sequence number); V1 R7 restated (Y40). D1w deferred until Windows tests can run (Y42) | [070](docs/decisions/070-sliced-decisions-read.md) |
+| 2026-12-21 | E1b scope: hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (127.0.0.1 / ::1 only), the model only proposes, `--mode local` per run, 120 s / 15 min, fake runtime in tests, cassettes reported until reviewed (Y37) | [071](docs/decisions/071-e1b-local-model-scope.md) |
+| 2026-12-21 | Load-sensitive tests skipped by name in nested and mutation runs, still run in the main test gate; no assertion changes (Y34) | [072](docs/decisions/072-load-sensitive-tests-skipped-in-nested-runs.md) |
+| 2026-12-21 | Registry: two saves per turn kept (D1c), own-store names not cached (D1d); both closed without change (Y38, Y39) | [073](docs/decisions/073-registry-saves-and-names-unchanged.md) |
 
 ## Status
 
@@ -286,5 +289,7 @@ See `docs/decisions/` for one file per decision. Summary:
 
 **2026-12-21:** owner accepted the recommendations for Y40–Y43: decisions 068 (LocalAuthentication, amends 065 §1), 069 (anchor: root-owned log + fingerprint), 070 (sliced decisions read). R1a, D2a, V1b ready; D1w deferred (no Windows test machine).
 
-**Next action:** `/loop /run-backlog` takes V1b, R1a, D2a in file order (V1b has an existing branch wp/V1b with the measurements). Then R1 (review queue; it carries the decision 062 §2 keyed fingerprint for forgotten candidates), then E1b / E1c → K1 / L1 → M1 → X1 → X2. Milestone 1 (daily use) needs R1, E1b and K1 after E1a. Follow-ups ready: E1e, D3c, D3d, T9d, D2b, D1c, D1b, C4b, C4c, C2c, T6c, T9c. Run nothing heavy beside a mutation run, subagents included (050).
+Later the same day: Y34, Y37, Y38, Y39 accepted as recommended: decisions 071 (E1b scope), 072 (load-sensitive tests skipped in nested runs), 073 (D1c, D1d closed without change). E1b and T9d ready; E1c waits for the spending cap (Y37). Still open with the owner: Y31 (C2c format review), Y33 (G3 review + unlock), Y35 (D2b unlock), Y36 (host data), Y37 (E1c cap), Y2 (names); owner task: T11 Keychain prompt check on a signed build.
+
+**Next action:** `/loop /run-backlog` takes V1b, T9d, E1b, R1a, D2a in file order (V1b and E1b have existing branches). Then R1 (review queue; it carries the decision 062 §2 keyed fingerprint for forgotten candidates), then E1b / E1c → K1 / L1 → M1 → X1 → X2. Milestone 1 (daily use) needs R1, E1b and K1 after E1a. Follow-ups ready: E1e, D3c, D3d, T9d, D2b, D1c, D1b, C4b, C4c, C2c, T6c, T9c. Run nothing heavy beside a mutation run, subagents included (050).
 **Blockers:** only Y2 (register names, not blocking) in `needs_you`. The advisory copy for the deny gate was refreshed by the owner on 2026-11-28 (newest entry 2026-11-28); refresh again before 2026-12-28 (the sandbox allows crates.io only). The τ entry in `evals/thresholds.toml` (L1) needs the owner unlock and trailer.
