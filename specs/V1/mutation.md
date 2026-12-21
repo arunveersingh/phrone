@@ -31,3 +31,5 @@ The 26 not reached (25 in `Writer::decisions`, 1 in `decode`) ran on their own (
 - The 2 `decode` timeouts alone (`-j 1`, baseline skipped: the unmutated baseline failed on the known `spool_limits` FIFO pair, T9d / Y34; `V1-mut-4-timeouts.log`): **2 timeouts again.** The tests that hang are the daemon's `decisions` tests that send a percent-encoded query (`r3_from`; `r1_no_write`, `r3_bad_query_is_400_naming_the_parameter`, …): the endless loop is seen, not a slow suite. Counted as caught.
 
 **No unexplained survivor.** Left standing: 2 equivalent (`since_to_from` 47, `lib.rs` 624) and 3 owner-run only (`main.rs` 269, 274; `call` 304), each explained above.
+
+**Owner run (2026-12-21):** `cargo test -p phrone --test decisions -- --ignored --test-threads=1`: 3 passed (`r8_end_to_end_json_and_text`, `r8_project_made_absolute`, `r8_refused_call_exits_1`), 0 failed. These are the tests that kill the 3 owner-run-only mutants above, but the mutants themselves were not run against them.
