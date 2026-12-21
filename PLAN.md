@@ -206,6 +206,9 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-08 | Owner operations go to a separate owner route where `phroned` itself runs the OS presence check (Touch ID or login password), whatever the client; CLI first, UI later; spike first; R1 split into R1s, R1a, R1b; question required at confirm; S14 keep/replace/later; edit as owner_edited proposal; permission flow to K1; forget on the owner route (amends 051 §1; Y29) | [065](docs/decisions/065-owner-route-daemon-presence-check.md) |
 | 2026-12-11 | Touch ID from Rust through the `objc2` crates in `phrone-sys`; R1s probe step 1c closed (a cancel cannot print passed; R1a tests cancel → refused) (Y30) | [066](docs/decisions/066-touch-id-through-objc2.md) |
 | 2026-12-11 | A read-only `phrone decisions` view on the ordinary socket (approved by default), new item V1 ahead of R1a | [067](docs/decisions/067-read-only-decisions-view.md) |
+| 2026-12-21 | The owner route's presence check on macOS is LocalAuthentication (Touch ID, password fallback), not a keychain item (amends 065 §1; Y41) | [068](docs/decisions/068-owner-route-check-is-localauthentication.md) |
+| 2026-12-21 | Ledger anchor: a root-owned append-only log via a privileged helper, with an owner-checked head fingerprint alongside; remote later; on start and every 15 min while the head moved (Y43) | [069](docs/decisions/069-anchor-root-owned-log-and-fingerprint.md) |
+| 2026-12-21 | A decisions read is sliced on the writer thread (~500 events per slice, pinned sequence number); V1 R7 restated (Y40). D1w deferred until Windows tests can run (Y42) | [070](docs/decisions/070-sliced-decisions-read.md) |
 
 ## Status
 
@@ -281,5 +284,7 @@ See `docs/decisions/` for one file per decision. Summary:
 
 **C4c merged (490c8f5):** property tests now draw excluded and retracted decisions (model knows the delete level); the core agreed without change.
 
-**Next action:** the loop is idle. Owner answers unblock it: Y41 (R1a mechanism; R1a unblocks R1b, E1e, P1, K1, L1), Y43 (D2a anchor location), Y40 (V1b), Y42 (D1w). Then R1 (review queue; it carries the decision 062 §2 keyed fingerprint for forgotten candidates), then E1b / E1c → K1 / L1 → M1 → X1 → X2. Milestone 1 (daily use) needs R1, E1b and K1 after E1a. Follow-ups ready: E1e, D3c, D3d, T9d, D2b, D1c, D1b, C4b, C4c, C2c, T6c, T9c. Run nothing heavy beside a mutation run, subagents included (050).
+**2026-12-21:** owner accepted the recommendations for Y40–Y43: decisions 068 (LocalAuthentication, amends 065 §1), 069 (anchor: root-owned log + fingerprint), 070 (sliced decisions read). R1a, D2a, V1b ready; D1w deferred (no Windows test machine).
+
+**Next action:** `/loop /run-backlog` takes V1b, R1a, D2a in file order (V1b has an existing branch wp/V1b with the measurements). Then R1 (review queue; it carries the decision 062 §2 keyed fingerprint for forgotten candidates), then E1b / E1c → K1 / L1 → M1 → X1 → X2. Milestone 1 (daily use) needs R1, E1b and K1 after E1a. Follow-ups ready: E1e, D3c, D3d, T9d, D2b, D1c, D1b, C4b, C4c, C2c, T6c, T9c. Run nothing heavy beside a mutation run, subagents included (050).
 **Blockers:** only Y2 (register names, not blocking) in `needs_you`. The advisory copy for the deny gate was refreshed by the owner on 2026-11-28 (newest entry 2026-11-28); refresh again before 2026-12-28 (the sandbox allows crates.io only). The τ entry in `evals/thresholds.toml` (L1) needs the owner unlock and trailer.

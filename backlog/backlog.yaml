@@ -1,22 +1,5 @@
 now: null
 needs_you:
-- id: Y43
-  title: 'D2a (anchoring, T2): where the head hash is written so the agent cannot rewrite it unnoticed'
-  blocks:
-  - D2a
-  ask: "Decision 051 \xA74 left this to you: where does the head hash go, so a same-user agent that rewrites the ledger and recomputes the chain (T2) is caught? Any file the owner can write, the agent can write too (decision 026), so a plain local file proves nothing. Choices: (A) A root-owned, append-only anchor log written by a small privileged helper that you install once with your admin password (a launchd daemon on macOS writing to /Library/Application Support/Phrone/anchors with the system append-only flag). Local, no network; the agent cannot change it without your admin password. Costs: an install step with admin rights, a second binary, macOS first (Linux by systemd later, Windows with D1w). (B) An opt-in remote you choose (for example a private git repo with force-push blocked, or a server of yours): the head hash is pushed periodically. Strong if the remote keeps history the agent cannot erase; but the agent has your same credentials, the remote needs network, and it is off by default (local-first). (C) You are the anchor: Phrone shows a short head fingerprint (in the CLI now, the UI later) and writes it into the key-backup folder when that folder is mounted (C2c); a rewrite shows as a fingerprint you did not see before. No new parts, but only as good as your checking and whether the folder is away from the agent. Recommendation: (A) as the real guarantee, with (C) shown alongside from the start; (B) later as an option. Also: how often (every N events or every M minutes; suggestion: on every daemon start and every 15 minutes when the head moved)."
-- id: Y42
-  title: 'D1w (phroned on Windows): transport, peer identity, and where it is tested'
-  ask: 'D1 (decision 052 Q9) left Windows to D1w. Three choices before a spec: (1) Transport: (A) named pipes (\\.\pipe\phrone-<user>; the client process id from GetNamedPipeClientProcessId), or (B) AF_UNIX sockets (Windows 10 1803+; std has no Windows AF_UNIX, and the peer pid needs SIO_AF_UNIX_GETPEERPID). (2) Peer identity and the shim hash (decision 052): the client exe path via OpenProcess + QueryFullProcessImageNameW, in phrone-sys behind a safe function; that needs windows-sys (a new crate, Microsoft, MIT OR Apache-2.0) and more unsafe in phrone-sys (gate 6). (3) Testing: this loop runs on macOS only and cannot push, so nothing Windows-specific can be run here; it needs your Windows machine for owner-run tests, or a CI runner you set up. Recommendation: defer D1w until there is a place to run its tests; when there is, (A) named pipes with windows-sys in phrone-sys. The owner route does not exist on Windows either way (decision 065 §1).'
-  blocks: [D1w]
-- id: Y41
-  title: 'R1a: confirm that decision 066 replaces 065 §1''s keychain-item check with LocalAuthentication'
-  ask: 'Decision 065 §1 says the owner route''s presence check is "a keychain item with a user-presence access control". The R1s probe showed that route fails for an unsigned build (-34018, needs a signed, entitled binary), while LocalAuthentication (deviceOwnerAuthentication: Touch ID, password fallback) works from a plain process, a launchd job and on the locked screen. Decision 066 picked the objc2 crates for LocalAuthentication but does not say it amends 065 §1, so R1a would rest on a mechanism no decision states. Options: (A) amend: 066 (or a short new decision) says LocalAuthentication replaces the keychain item in 065 §1 (recommended; the keychain item can be looked at again with a signed build). (B) keep 065 §1 and wait for a signed, entitled phroned before R1a. Also from the R1s review, for R1a''s owner-run tests: on a locked screen it is not shown whether the unlock touch itself answers a pending request without showing Phrone''s reason (findings Q2a, Q5).'
-  blocks: [R1a]
-- id: Y40
-  title: 'V1b: a decisions read holds the writer ~18 ms per 1,000 candidates; turns sent meanwhile pass the 35 ms shim deadline and are spooled. Which fix?'
-  ask: 'Measured (specs/V1b/measure.md on wp/V1b, release build): 1,000 candidates: read 19 ms, a turn during it waits 28 ms; 3,000: 54 / 63 ms; 10,000: 180 / 188 ms (turn alone ~16 ms). Past ~1,000 candidates with --all (~2,000 for the default view) a turn sent during a read is spooled and replayed within 5 s: no loss, but late, and it grows with the store. Most of the cost is decrypting candidates. Options: (A) slice the read on the writer thread: pin the last sequence number at the start, work through about 500 events at a time, and let queued turns go between slices, so a turn waits at most one slice (~9 ms); the answer is still consistent as of the pinned sequence; V1 R7 stays, with the slicing stated (recommended; tier 1, new tests and a mutation run). (B) read on a second read-only SQLite connection off the writer thread; the object states (V1 R5) then need a copy from the writer or a replay per call (~0.4 s at 10k); changes R7. (C) decrypt only the newest `limit` candidates that pass the clear filters; R6''s unreadable count would then cover only those decrypted, which changes R6. (D) accept and state the cost; revisit at real store sizes (today''s owner stores hold few candidates). The whole-call deadline part (L9) needs no decision: split to V1c and built now.'
-  blocks: [V1b]
 - id: Y39
   title: 'D1d (L-B): close without change, or cache the canonical own-store names at load?'
   ask: 'Registry::is_daemon_own canonicalizes the path and the own-store names (turns.db, global.db) on every call: two or three realpath calls, microseconds against a 19-22 ms turn. Caching them at load would change behaviour when turns.db or global.db is created, removed or replaced by a link after load, in code the threat model relies on (D1 re-review N1). Options: (A) close L-B, no change (recommended); (B) cache at load and re-canonicalize when the cached name no longer exists (tier 1, new tests and a mutation run). Also an owner task, not blocking: on a signed release phroned, check that another program reading its Keychain item gets a macOS prompt (threat T11, C2b R6 follow-up).'
@@ -60,7 +43,8 @@ items:
   spec: specs/V1/requirements.md, Review L8, L9
   depends: [V1]
   note: 'From the V1 review. Measure first (a store with 10k candidates, a turn sent during the read); if the turn budget (35 ms) is at risk, read on a second connection or keep a bounded top-limit heap. Tier 1.'
-  status: needs_you
+  status: ready
+  answer: 'Owner answered Y40 on 2026-12-21 (A): decision 070, the read is sliced on the writer thread (about 500 events per slice, pinned sequence number); V1 R7 restated. Measurements on wp/V1b (specs/V1b/measure.md). Tier 1.'
 - id: T6c
   wp: WP-T
   title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
@@ -161,8 +145,9 @@ items:
   spec: decisions 009, 034, 043, 065, 062 §2
   depends:
   - R1s
-  status: needs_you
+  status: ready
   note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
+  answer: 'Owner answered Y41 on 2026-12-21 (A): decision 068, LocalAuthentication (deviceOwnerAuthentication) replaces the keychain item of 065 §1. Owner-run tests include the locked-screen question (R1s findings Q2a, Q5).'
 - id: R1b
   wp: WP4
   title: Minimal review UI on the owner route (decision 065 §3); after daily use
@@ -243,7 +228,8 @@ items:
   spec: decision 052 Q9
   depends: []
   note: 'D1 covers macOS and Linux only.'
-  status: needs_you
+  status: deferred
+  answer: 'Owner answered Y42 on 2026-12-21: deferred until there is a Windows machine or CI runner to run its tests; then named pipes, with windows-sys in phrone-sys (new dependency and unsafe, noted in the spec).'
 - id: D2a
   wp: WP2
   title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
@@ -251,7 +237,8 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: needs_you
+  status: ready
+  answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
 done:
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
@@ -570,6 +557,7 @@ log:
 - '2026-12-20 22:13 idle: nothing ready (every ready item waits on R1a, T6c/E1b, or an owner answer: Y40, Y41, Y42, Y43)'
 - '2026-12-21 15:43 owner ran the V1 owner-run tests (cargo test -p phrone --test decisions -- --ignored --test-threads=1): 3 passed (r8_end_to_end_json_and_text, r8_project_made_absolute, r8_refused_call_exits_1), 0 failed.'
 - '2026-12-21 18:12 idle: nothing ready (still waiting on owner answers Y40, Y41, Y42, Y43)'
+- '2026-12-21 18:14 owner accepted the recommendations for Y40-Y43. Decisions 068 (LocalAuthentication replaces 065 §1''s keychain item), 069 (anchor: root-owned append-only log via a privileged helper, owner-checked fingerprint alongside, remote later), 070 (decisions read sliced on the writer thread). V1b, R1a, D2a ready; D1w deferred until a Windows machine or CI runner can run its tests.'
 health:
   tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
