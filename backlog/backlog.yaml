@@ -569,6 +569,7 @@ log:
 - '2026-12-20 22:13 D2a to needs_you (Y43): where the anchor lives is the owner''s question by decision 051 §4. Options: (A) root-owned append-only log via a privileged helper, (B) opt-in remote, (C) owner-checked fingerprint plus the backup folder. Recommended: A with C alongside. Next: nothing else ready whose dependencies are done.'
 - '2026-12-20 22:13 idle: nothing ready (every ready item waits on R1a, T6c/E1b, or an owner answer: Y40, Y41, Y42, Y43)'
 - '2026-12-21 15:43 owner ran the V1 owner-run tests (cargo test -p phrone --test decisions -- --ignored --test-threads=1): 3 passed (r8_end_to_end_json_and_text, r8_project_made_absolute, r8_refused_call_exits_1), 0 failed.'
+- '2026-12-21 18:12 idle: nothing ready (still waiting on owner answers Y40, Y41, Y42, Y43)'
 health:
   tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
