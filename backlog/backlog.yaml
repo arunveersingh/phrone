@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D2a
+  title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
+  step: spec
+  round: 1
+  since: '2026-12-23 04:31'
+  tests: '-'
 needs_you:
 - id: Y45
   title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
@@ -240,7 +246,7 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: ready
+  status: in_progress
   answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
 done:
 - id: T1
