@@ -1,10 +1,4 @@
-now:
-  id: V1d
-  title: 'A closed peer does not fail a deadlined read (macOS EINVAL)'
-  step: CI
-  round: 1
-  since: '2026-12-22 04:56'
-  tests: '-'
+now: null
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -31,13 +25,6 @@ needs_you:
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
-- id: V1d
-  wp: WP4
-  title: 'phrone decisions / extract: a read after the daemon closed fails with InvalidInput on macOS (setsockopt EINVAL)'
-  spec: specs/V1d/requirements.md; specs/V1c R1-R4
-  depends: []
-  status: in_progress
-  note: 'Found by CI run 3 on wp/V1b (review_v1c m1_extract_refusal_is_not_a_timeout: read: InvalidInput). Confirmed: macOS setsockopt on a socket whose peer closed gives EINVAL, data still readable. Tier 1. V1b merges after V1d.'
 - id: V1b
   wp: WP4
   title: 'V1 costs: measure GET /v0/decisions on a large store (it runs on the writer thread, turn writes wait); whole-call deadline in phrone decisions and phrone extract'
@@ -385,6 +372,10 @@ done:
   title: 'Model draws Decision #8 as exclude / retract / forget'
   commit: 490c8f5
   when: 2026-12-20 22:12
+- id: V1d
+  title: 'phrone decisions / extract: a read after the daemon closed fails with InvalidInput on macOS'
+  commit: 48e7b67
+  when: 2026-12-22 12:58
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -565,9 +556,10 @@ log:
 - '2026-12-21 18:14 owner accepted the recommendations for Y40-Y43. Decisions 068 (LocalAuthentication replaces 065 §1''s keychain item), 069 (anchor: root-owned append-only log via a privileged helper, owner-checked fingerprint alongside, remote later), 070 (decisions read sliced on the writer thread). V1b, R1a, D2a ready; D1w deferred until a Windows machine or CI runner can run its tests.'
 - '2026-12-21 21:04 owner accepted the recommendations for Y34, Y37, Y38, Y39. Decisions 071 (E1b scope, all A), 072 (load-sensitive tests skipped by name in nested and mutation runs), 073 (registry: two saves kept, no name cache). E1b and T9d ready; D1c and D1d closed without change; Y37 narrowed to the E1c spending cap.'
 - '2026-12-22 04:56 V1d opened (bug on main from V1c): on macOS a deadlined read after the daemon closed fails with InvalidInput (setsockopt EINVAL; confirmed with a socketpair). Found by V1b CI run 3. V1b waits for it. V1b CI runs 2 and 3 also hung in the harness gate under a load of 20-60; suspected leftover spinning test processes from the mutation timeouts (not visible from the sandbox).'
+- '2026-12-22 12:58 V1d merged (48e7b67, tier 1). macOS refuses a socket timeout once the peer fully closed (EINVAL; half-close and shutdown without close are accepted, checked); Deadlined read/write go on without one. Tests first (test author, 3 failing + 1 guard); mutation 8: 6 caught, 2 missed (settle), fixed by a direct test, re-run 4/4 caught. Review: no high/medium. CI run 1: all 7 PASS (2112 passed). The test gate ran ~07:14-12:12 (machine likely asleep; not confirmed). Next: V1b rebased on main, CI again.'
 health:
-  tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
+  tests: 'V1d (main 48e7b67): all 7 CI gates PASS (2112 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'V1d cli Deadlined settle (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-20 22:12
+  last_run: 2026-12-22 12:58
