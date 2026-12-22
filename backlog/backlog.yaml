@@ -1,4 +1,10 @@
-now: null
+now:
+  id: R1a
+  title: 'Review queue, CLI: review operations in the core, owner route with the presence check in phroned, phrone review, forget; S14'
+  step: spec
+  round: 1
+  since: '2026-12-22 15:18'
+  tests: '-'
 needs_you:
 - id: Y45
   title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
@@ -139,7 +145,7 @@ items:
   spec: decisions 009, 034, 043, 065, 062 §2
   depends:
   - R1s
-  status: ready
+  status: in_progress
   note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
   answer: 'Owner answered Y41 on 2026-12-21 (A): decision 068, LocalAuthentication (deviceOwnerAuthentication) replaces the keychain item of 065 §1. Owner-run tests include the locked-screen question (R1s findings Q2a, Q5).'
   note2: 'From V1b R3 (decision 070): a decisions read is sliced and pinned at its start; a writer job that changes a decision''s state must not run between its slices (wait it until the read answers, as a second read waits), or the answer''s state field would be newer than its pin.'
