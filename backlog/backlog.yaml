@@ -1,11 +1,11 @@
-now:
-  id: E1b
-  title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
-  step: spec
-  round: 1
-  since: '2026-12-22 14:54'
-  tests: '-'
+now: null
 needs_you:
+- id: Y45
+  title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
+  ask: 'E1b (local model, decision 071) needs a fake model server on 127.0.0.1 in its tests (071 §7). This session''s sandbox refuses binding any TCP port there (Operation not permitted), so those tests (local client, extraction end to end, S19 case 2) cannot pass in the loop''s CI. The core part is done and green on wp/E1b (a2e1939). Options: A) allow local binding: sandbox.network.allowLocalBinding: true in your Claude Code settings (your change; it applies at once); the loop then builds the rest. B) keep the sandbox; the loop moves the HTTP code behind a stream so most of it is tested over a Unix socket pair, and only the TCP connect and S19 case 2 run on your machine outside the sandbox (weaker evidence in CI). Recommended: A.'
+  blocks:
+  - E1b
+  since: '2026-12-22 15:18'
 - id: Y44
   title: 'T9d changes scripts/ci.sh, a protected file: your approval'
   ask: 'T9d (decision 072) is done on branch wp/T9d except this. To skip the load-sensitive tests in nested runs, the test gate in scripts/ci.sh had to change (commit 2e01aae, about 30 lines: load_skips and the skips passed to cargo). ci.sh is protected since T8b (guard-tests.sh), and I changed it through a shell script, which the edit hook does not see; I had not checked the guard list. My mistake, and it is disclosed here. The guard gate fails until you approve. Options: A) review the ci.sh diff (git diff main...wp/T9d -- scripts/ci.sh) and approve it (your Test-change-approved-by trailer on the T9d squash commit); I then fix review M1 (warn when PHRONE_SKIP_LOAD_SENSITIVE is set at top level) and L1-L4, run CI, merge. B) ask for a different way. Recommended: A.'
@@ -107,7 +107,7 @@ items:
   spec: decisions 014, 060 §2
   depends:
   - E1a
-  status: in_progress
+  status: needs_you
   note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
   answer: 'Owner answered Y37 on 2026-12-21 (all A): decision 071. Hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (one no_tcp exception, 127.0.0.1 / ::1 only), the model only proposes, --mode local per run, 120 s per call and 15 min per run, fake runtime in tests, owner-recorded cassettes reported until reviewed. Scope questions on wp/E1b. At merge, S19 Status needs the owner unlock.'
 - id: E1c
@@ -568,6 +568,7 @@ log:
 - '2026-12-22 12:58 V1d merged (48e7b67, tier 1). macOS refuses a socket timeout once the peer fully closed (EINVAL; half-close and shutdown without close are accepted, checked); Deadlined read/write go on without one. Tests first (test author, 3 failing + 1 guard); mutation 8: 6 caught, 2 missed (settle), fixed by a direct test, re-run 4/4 caught. Review: no high/medium. CI run 1: all 7 PASS (2112 passed). The test gate ran ~07:14-12:12 (machine likely asleep; not confirmed). Next: V1b rebased on main, CI again.'
 - '2026-12-22 14:47 V1b merged (42cec11, tier 1; decision 070). Sliced decisions read: a turn during a 10k-candidate read waits ~20 ms (was ~188 ms; release, measure.md). Tests first (test author, 20 tests); review no high/medium, L1 (slice 0) fixed test-first; mutation 58: 47 caught, 7 unviable, 4 timeouts (3 endless by construction, 1 caught by hand). CI: run 1 harness case 1 FAIL (nested output cut off); runs 2 and 3 stopped by me as stalled (they were slow under load 20-60, not hung: my misjudgement); run 2 found a real clippy lint (fixed); run 3 found V1d (bug on main, merged first); run 4 after the rebase: 6 gates PASS, harness case 11 FAIL (S13/S15 spooled, T9d), harness re-run PASS. Next: T9d.'
 - '2026-12-22 14:53 T9d to needs_you (Y44): implemented on wp/T9d (7-case harness test + 3 unit tests green), but it changes scripts/ci.sh, a protected file; I edited it through the shell, which the hook does not see, without checking the guard list (my mistake, disclosed). Review H1 found it; guard gate would fail. Next: E1b.'
+- '2026-12-22 15:18 E1b to needs_you (Y45): spec (29aa5a1) + failing tests by the test author (c8e3e9c) + core part green (a2e1939: quote matcher in core 14 tests, model checks 37 tests). The loopback fake runtime cannot bind in this sandbox; owner choice. Spec also states two readings of 061 and 071 for the owner (model calls off the writer thread; chunked answers read). Next: R1a.'
 health:
   tests: 'V1b (main 42cec11): CI run 4 fmt, clippy, test (2133 passed, 0 failed, 28 ignored), deny, guard, coverage PASS; harness case 11 FAIL (S13/S15 load flakes, T9d), harness re-run PASS'
   coverage: 56/57 covered, 1 pending
