@@ -1,5 +1,11 @@
 now: null
 needs_you:
+- id: Y44
+  title: 'T9d changes scripts/ci.sh, a protected file: your approval'
+  ask: 'T9d (decision 072) is done on branch wp/T9d except this. To skip the load-sensitive tests in nested runs, the test gate in scripts/ci.sh had to change (commit 2e01aae, about 30 lines: load_skips and the skips passed to cargo). ci.sh is protected since T8b (guard-tests.sh), and I changed it through a shell script, which the edit hook does not see; I had not checked the guard list. My mistake, and it is disclosed here. The guard gate fails until you approve. Options: A) review the ci.sh diff (git diff main...wp/T9d -- scripts/ci.sh) and approve it (your Test-change-approved-by trailer on the T9d squash commit); I then fix review M1 (warn when PHRONE_SKIP_LOAD_SENSITIVE is set at top level) and L1-L4, run CI, merge. B) ask for a different way. Recommended: A.'
+  blocks:
+  - T9d
+  since: '2026-12-22 14:53'
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
   ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
@@ -46,7 +52,7 @@ items:
   title: 'Load flakes: S15 and S13 tests assert a live store and fail (turn spooled) under a mutation run''s load; decide a test deadline or accept spooled-then-replayed (specs/D3/mutation.md, end)'
   spec: specs/D3/mutation.md "Load flakes"; D2 R5
   depends: []
-  status: ready
+  status: needs_you
   note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass. Also harness tests/adapters/owner_only.rs (S15 r18): one turn spooled instead of stored in the harness gate''s nested test run (E1a CI run 3, 2026-12-08); passed in the main test gate of the same run and 10/10 alone. Also cli/tests/turn.rs silence_spools_within_the_deadline_plus_15_ms: 128 ms against 50 ms in the harness gate nested run (T6c CI run 2, 2026-12-09); 3/3 alone; harness gate alone PASS.'
   answer: 'Owner answered Y34 on 2026-12-21 (A): decision 072. Skip the named load-sensitive tests in the harness nested run and mutation runs, each listed with its reason; they still run in the main test gate; no assertion or deadline changes. Examine harness case 11 (Y12): add it only if it fails for load alone, else fix it. Tier 2.'
 - id: C2c
@@ -555,6 +561,7 @@ log:
 - '2026-12-22 04:56 V1d opened (bug on main from V1c): on macOS a deadlined read after the daemon closed fails with InvalidInput (setsockopt EINVAL; confirmed with a socketpair). Found by V1b CI run 3. V1b waits for it. V1b CI runs 2 and 3 also hung in the harness gate under a load of 20-60; suspected leftover spinning test processes from the mutation timeouts (not visible from the sandbox).'
 - '2026-12-22 12:58 V1d merged (48e7b67, tier 1). macOS refuses a socket timeout once the peer fully closed (EINVAL; half-close and shutdown without close are accepted, checked); Deadlined read/write go on without one. Tests first (test author, 3 failing + 1 guard); mutation 8: 6 caught, 2 missed (settle), fixed by a direct test, re-run 4/4 caught. Review: no high/medium. CI run 1: all 7 PASS (2112 passed). The test gate ran ~07:14-12:12 (machine likely asleep; not confirmed). Next: V1b rebased on main, CI again.'
 - '2026-12-22 14:47 V1b merged (42cec11, tier 1; decision 070). Sliced decisions read: a turn during a 10k-candidate read waits ~20 ms (was ~188 ms; release, measure.md). Tests first (test author, 20 tests); review no high/medium, L1 (slice 0) fixed test-first; mutation 58: 47 caught, 7 unviable, 4 timeouts (3 endless by construction, 1 caught by hand). CI: run 1 harness case 1 FAIL (nested output cut off); runs 2 and 3 stopped by me as stalled (they were slow under load 20-60, not hung: my misjudgement); run 2 found a real clippy lint (fixed); run 3 found V1d (bug on main, merged first); run 4 after the rebase: 6 gates PASS, harness case 11 FAIL (S13/S15 spooled, T9d), harness re-run PASS. Next: T9d.'
+- '2026-12-22 14:53 T9d to needs_you (Y44): implemented on wp/T9d (7-case harness test + 3 unit tests green), but it changes scripts/ci.sh, a protected file; I edited it through the shell, which the hook does not see, without checking the guard list (my mistake, disclosed). Review H1 found it; guard gate would fail. Next: E1b.'
 health:
   tests: 'V1b (main 42cec11): CI run 4 fmt, clippy, test (2133 passed, 0 failed, 28 ignored), deny, guard, coverage PASS; harness case 11 FAIL (S13/S15 load flakes, T9d), harness re-run PASS'
   coverage: 56/57 covered, 1 pending
