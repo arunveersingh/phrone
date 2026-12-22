@@ -9,10 +9,10 @@
 //! project dbs are written only by the extract job, with rule proposals
 //! (`decision.proposed`, provenance `engine`; specs/E1a R10, R12).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 
 use phrone_core::extract;
@@ -151,6 +151,48 @@ struct Slot {
     proposed: Option<BTreeSet<(String, u64)>>,
 }
 
+/// specs/V1b R1 (decision 070): a decisions read examines at most this
+/// many events between two looks at the job queue.
+pub const DECISIONS_SLICE: usize = 500;
+
+/// specs/V1b R2: at most this many waiting jobs are served between two
+/// slices of a read, so a flood of turns cannot stop it.
+pub const BETWEEN_SLICES: usize = 32;
+
+/// A decisions read in progress (specs/V1b design). It owns its data, so
+/// the jobs served between its slices may change the writer.
+struct Reading {
+    query: crate::decisions::Query,
+    reply: Sender<DecisionsReply>,
+    from: Option<i64>,
+    /// Fixed at the start (R3).
+    stores: Vec<ReadStore>,
+    /// Index into `stores` of the store being read.
+    at: usize,
+    /// (recorded_at in ms, store rank, seq, item)
+    found: Vec<(i64, usize, u64, serde_json::Value)>,
+    forgotten: u64,
+    unreadable: u64,
+    not_open: Vec<serde_json::Value>,
+    failed: Option<String>,
+}
+
+/// One open store of a read: examined up to `next`, pinned at `pin` (R3).
+struct ReadStore {
+    label: String,
+    which: Target,
+    rank: usize,
+    next: u64,
+    pin: u64,
+}
+
+/// What the run loop does after a job.
+#[derive(PartialEq, Eq)]
+enum Flow {
+    Go,
+    Stop,
+}
+
 /// specs/D3d design §3: a start check reads at most 2 files per project.
 pub const HOOK_CHECK_PROJECTS: usize = 200;
 
@@ -177,6 +219,11 @@ pub struct Writer {
     halted: bool,
     /// R16, since the daemon started.
     extract_health: ExtractHealth,
+    /// specs/V1b R1: events per slice of a decisions read.
+    slice_size: usize,
+    /// Test seam (feature `testing`): the order of the work done.
+    #[cfg(feature = "testing")]
+    trace: Option<Arc<Mutex<Vec<String>>>>,
 }
 
 fn log(msg: &str) {
@@ -254,6 +301,9 @@ impl Writer {
             stop_after_append: false,
             halted: false,
             extract_health: ExtractHealth::default(),
+            slice_size: DECISIONS_SLICE,
+            #[cfg(feature = "testing")]
+            trace: None,
         };
         let mut added = false;
 
@@ -459,31 +509,109 @@ impl Writer {
         self.stop_after_append = true;
     }
 
-    /// Serve jobs until `Stop` (or every sender is gone).
+    /// specs/V1b R1: events per slice. Only with the `testing` feature.
+    #[cfg(feature = "testing")]
+    pub fn set_decisions_slice(&mut self, n: usize) {
+        self.slice_size = n;
+    }
+
+    /// From now on, record the work done, in order: `slice`, `decisions`,
+    /// `turn`, `health`, `extract`. Only with the `testing` feature.
+    #[cfg(feature = "testing")]
+    pub fn trace(&mut self) -> Arc<Mutex<Vec<String>>> {
+        let t = Arc::new(Mutex::new(Vec::new()));
+        self.trace = Some(t.clone());
+        t
+    }
+
+    #[cfg(feature = "testing")]
+    fn note(&self, what: &str) {
+        if let Some(t) = &self.trace
+            && let Ok(mut v) = t.lock()
+        {
+            v.push(what.to_string());
+        }
+    }
+
+    #[cfg(not(feature = "testing"))]
+    fn note(&self, _what: &str) {}
+
+    /// Serve jobs until `Stop` (or every sender is gone and every read has
+    /// answered). A decisions read runs in slices; between two slices the
+    /// waiting jobs are served (specs/V1b R1-R3).
     pub fn run(mut self, jobs: Receiver<Job>) {
-        while let Ok(job) = jobs.recv() {
-            match job {
-                Job::Turn(t, reply) => {
-                    let _ = reply.send(self.turn(t));
-                    if self.halted {
-                        break;
+        let mut current: Option<Reading> = None;
+        let mut waiting: VecDeque<(crate::decisions::Query, Sender<DecisionsReply>)> =
+            VecDeque::new();
+        let mut open = true;
+        loop {
+            if current.is_none() {
+                if let Some((query, reply)) = waiting.pop_front() {
+                    current = Some(self.start_read(query, reply));
+                } else if !open {
+                    return;
+                } else {
+                    let Ok(job) = jobs.recv() else {
+                        return;
+                    };
+                    if self.serve(job, &mut waiting) == Flow::Stop {
+                        return;
+                    }
+                    continue;
+                }
+            }
+            if let Some(r) = current.as_mut() {
+                let done = self.slice(r, self.slice_size);
+                self.note("slice");
+                if done && let Some(r) = current.take() {
+                    let reply = r.reply.clone();
+                    let _ = reply.send(finish(r));
+                    self.note("decisions");
+                }
+            }
+            if open {
+                for _ in 0..BETWEEN_SLICES {
+                    match jobs.try_recv() {
+                        Ok(job) => {
+                            if self.serve(job, &mut waiting) == Flow::Stop {
+                                return;
+                            }
+                        }
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Disconnected) => {
+                            open = false;
+                            break;
+                        }
                     }
                 }
-                Job::Health(reply) => {
-                    let _ = reply.send(self.health());
-                }
-                Job::Extract { filter, reply } => {
-                    let _ = reply.send(self.extract(&filter));
-                    if self.halted {
-                        break;
-                    }
-                }
-                Job::Decisions { query, reply } => {
-                    let _ = reply.send(self.decisions(&query));
-                }
-                Job::Stop => break,
             }
         }
+    }
+
+    /// One job other than a running read's slice (R2): a decisions job
+    /// waits its turn; `Stop` and a halt end the writer.
+    fn serve(
+        &mut self,
+        job: Job,
+        waiting: &mut VecDeque<(crate::decisions::Query, Sender<DecisionsReply>)>,
+    ) -> Flow {
+        match job {
+            Job::Turn(t, reply) => {
+                let _ = reply.send(self.turn(t));
+                self.note("turn");
+            }
+            Job::Health(reply) => {
+                let _ = reply.send(self.health());
+                self.note("health");
+            }
+            Job::Extract { filter, reply } => {
+                let _ = reply.send(self.extract(&filter));
+                self.note("extract");
+            }
+            Job::Decisions { query, reply } => waiting.push_back((query, reply)),
+            Job::Stop => return Flow::Stop,
+        }
+        if self.halted { Flow::Stop } else { Flow::Go }
     }
 
     fn turn(&mut self, job: TurnJob) -> TurnReply {
@@ -577,127 +705,113 @@ impl Writer {
         }
     }
 
-    /// The extract job (specs/E1a R9–R14, design §2–§6): read the chosen
-    /// sessions from `turns.db`, run the rules, and write each new
-    /// candidate to its session's store.
-    /// specs/V1 R4-R7: every `rules-v1` candidate of every open store that
-    /// passes the query, newest first; forgotten and unreadable ones are
-    /// counted (R6, C1, C2); stores not open are named. Reads only.
-    fn decisions(&self, q: &crate::decisions::Query) -> DecisionsReply {
+    /// specs/V1 R4-R7, V1b R3: start a read. The stores it reads, whether
+    /// each is open, and each open store's last sequence number are fixed
+    /// here; nothing is examined yet.
+    fn start_read(&self, query: crate::decisions::Query, reply: Sender<DecisionsReply>) -> Reading {
         use crate::decisions::ProjectSel;
-        let from = q.from.as_deref().and_then(extract::utc_millis);
+        let from = query.from.as_deref().and_then(extract::utc_millis);
         // Review L3: compared resolved (symlinks, `..`), else as given.
         let resolved = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| abs(p));
-        let want_dir = match &q.project {
+        let want_dir = match &query.project {
             Some(ProjectSel::Dir(d)) => Some(resolved(d)),
             _ => None,
         };
-        let mut slots: Vec<(String, &Slot)> = Vec::new();
-        if matches!(q.project, None | Some(ProjectSel::Global)) {
-            slots.push(("global".into(), &self.global));
+        let mut slots: Vec<(String, Target)> = Vec::new();
+        if matches!(query.project, None | Some(ProjectSel::Global)) {
+            slots.push(("global".into(), Target::Global));
         }
-        if !matches!(q.project, Some(ProjectSel::Global)) {
-            for s in &self.projects {
+        if !matches!(query.project, Some(ProjectSel::Global)) {
+            for (i, s) in self.projects.iter().enumerate() {
                 let Some(dir) = project_dir(&s.path) else {
                     continue;
                 };
                 if want_dir.as_ref().is_none_or(|w| resolved(dir) == *w) {
-                    slots.push((dir.display().to_string(), s));
+                    slots.push((dir.display().to_string(), Target::Project(i)));
                 }
             }
         }
-        // (recorded_at in ms, store rank, seq, item)
-        let mut found: Vec<(i64, usize, u64, serde_json::Value)> = Vec::new();
-        let (mut forgotten, mut unreadable) = (0u64, 0u64);
-        let mut not_open = Vec::new();
-        for (rank, (label, slot)) in slots.into_iter().enumerate() {
-            let Some(ledger) = &slot.ledger else {
-                not_open.push(serde_json::Value::String(label));
+        let mut r = Reading {
+            query,
+            reply,
+            from,
+            stores: Vec::new(),
+            at: 0,
+            found: Vec::new(),
+            forgotten: 0,
+            unreadable: 0,
+            not_open: Vec::new(),
+            failed: None,
+        };
+        for (rank, (label, which)) in slots.into_iter().enumerate() {
+            let Some(ledger) = &self.slot(which).ledger else {
+                r.not_open.push(serde_json::Value::String(label));
                 continue;
             };
-            let store = ledger.store();
-            let rows = match store.stored() {
-                Ok(r) => r,
-                Err(e) => return DecisionsReply::Failed(format!("{label}: {e:?}")),
-            };
-            for (seq, bytes) in rows {
-                let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
-                    continue;
-                };
-                let p = &v["predicate"];
-                if p["header"]["kind"] != "decision.proposed" {
-                    continue;
-                }
-                let origin = p["body"]["origin"].as_str().unwrap_or("");
-                if !q.all && origin != "owner_approved_proposal" {
-                    continue;
-                }
-                let at = p["header"]["recorded_at"].as_str().unwrap_or("");
-                let ms = extract::utc_millis(at);
-                if let Some(f) = from
-                    && ms.is_none_or(|m| m < f)
-                {
-                    continue;
-                }
-                // Review L5, C1: no content at all is not a candidate;
-                // content whose key was destroyed is forgotten.
-                let c = match store.content(seq) {
-                    Ok(None) if p["body"]["content"]["key_id"].is_string() => {
-                        forgotten += 1;
-                        continue;
-                    }
-                    Ok(None) => continue,
-                    Ok(Some(c)) if c.is_object() => c,
-                    _ => {
-                        unreadable += 1;
-                        log(&format!("decisions: {label}: event {seq} cannot be read"));
-                        continue;
-                    }
-                };
-                if c["extractor"] != extract::EXTRACTOR {
-                    continue;
-                }
-                if !c["statement"].is_string() {
-                    unreadable += 1;
-                    log(&format!("decisions: {label}: event {seq} has no statement"));
-                    continue;
-                }
-                if q.host
-                    .as_ref()
-                    .is_some_and(|h| c["source"]["host"] != h.as_str())
-                {
-                    continue;
-                }
-                let id = p["body"]["object_id"].as_str().unwrap_or("");
-                let state = ledger.object(id).map_or("unknown", |o| o.state);
-                found.push((
-                    ms.unwrap_or(i64::MIN),
+            match ledger.store().last_seq() {
+                Ok(pin) => r.stores.push(ReadStore {
+                    label,
+                    which,
                     rank,
-                    seq,
-                    serde_json::json!({
-                        "id": id,
-                        "store": label,
-                        "recorded_at": at,
-                        "origin": origin,
-                        "state": state,
-                        "statement": c["statement"],
-                        "approval": c["approval"],
-                        "source": c["source"],
-                    }),
-                ));
+                    next: 0,
+                    pin,
+                }),
+                Err(e) => {
+                    r.failed = Some(format!("{label}: {e:?}"));
+                    break;
+                }
             }
         }
-        found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)));
-        let more = found.len() > q.limit;
-        found.truncate(q.limit);
-        DecisionsReply::Done(serde_json::json!({
-            "decisions": found.into_iter().map(|f| f.3).collect::<Vec<_>>(),
-            "more": more,
-            "left_out": {"forgotten": forgotten, "unreadable": unreadable},
-            "stores_not_open": not_open,
-        }))
+        r
     }
 
+    /// specs/V1b R1, R3: examine at most `budget` events of the read, up to
+    /// each store's pin. True when the read is done (every store examined
+    /// to its pin, or a store could not be read). A budget of 0 counts as
+    /// 1, so a read always ends (review L1).
+    fn slice(&self, r: &mut Reading, budget: usize) -> bool {
+        let mut left = budget.max(1);
+        loop {
+            while r.stores.get(r.at).is_some_and(|s| s.next >= s.pin) {
+                r.at += 1;
+            }
+            if r.failed.is_some() || r.at >= r.stores.len() {
+                return true;
+            }
+            if left == 0 {
+                return false;
+            }
+            let (which, next, pin) = {
+                let s = &r.stores[r.at];
+                (s.which, s.next, s.pin)
+            };
+            let Some(ledger) = &self.slot(which).ledger else {
+                r.failed = Some(format!("{}: closed during the read", r.stores[r.at].label));
+                return true;
+            };
+            let rows = match ledger.store().stored_range(next, pin, left) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    r.failed = Some(format!("{}: {e:?}", r.stores[r.at].label));
+                    return true;
+                }
+            };
+            if rows.is_empty() {
+                // No event left below the pin: this store is done.
+                r.stores[r.at].next = pin;
+                continue;
+            }
+            left = left.saturating_sub(rows.len());
+            for (seq, bytes) in rows {
+                examine(ledger, r, seq, &bytes);
+                r.stores[r.at].next = seq;
+            }
+        }
+    }
+
+    /// The extract job (specs/E1a R9–R14, design §2–§6): read the chosen
+    /// sessions from `turns.db`, run the rules, and write each new
+    /// candidate to its session's store.
     fn extract(&mut self, filter: &ExtractFilter) -> ExtractReply {
         let Some(tl) = self.turns.as_ref() else {
             return ExtractReply::Closed(
@@ -988,6 +1102,99 @@ impl Writer {
 }
 
 /// The project directory of a store at `<dir>/.phrone/<file>`.
+/// specs/V1 R4, R6, C1, C2: one examined event of the read's current
+/// store; a listed candidate goes to `found`, a forgotten or unreadable one
+/// is counted.
+fn examine(ledger: &Ledger, r: &mut Reading, seq: u64, bytes: &[u8]) {
+    let (label, rank) = {
+        let s = &r.stores[r.at];
+        (s.label.clone(), s.rank)
+    };
+    let q = &r.query;
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+        return;
+    };
+    let p = &v["predicate"];
+    if p["header"]["kind"] != "decision.proposed" {
+        return;
+    }
+    let origin = p["body"]["origin"].as_str().unwrap_or("");
+    if !q.all && origin != "owner_approved_proposal" {
+        return;
+    }
+    let at = p["header"]["recorded_at"].as_str().unwrap_or("");
+    let ms = extract::utc_millis(at);
+    if let Some(f) = r.from
+        && ms.is_none_or(|m| m < f)
+    {
+        return;
+    }
+    // Review L5, C1: no content at all is not a candidate; content whose
+    // key was destroyed is forgotten.
+    let c = match ledger.store().content(seq) {
+        Ok(None) if p["body"]["content"]["key_id"].is_string() => {
+            r.forgotten += 1;
+            return;
+        }
+        Ok(None) => return,
+        Ok(Some(c)) if c.is_object() => c,
+        _ => {
+            r.unreadable += 1;
+            log(&format!("decisions: {label}: event {seq} cannot be read"));
+            return;
+        }
+    };
+    if c["extractor"] != extract::EXTRACTOR {
+        return;
+    }
+    if !c["statement"].is_string() {
+        r.unreadable += 1;
+        log(&format!("decisions: {label}: event {seq} has no statement"));
+        return;
+    }
+    if q.host
+        .as_ref()
+        .is_some_and(|h| c["source"]["host"] != h.as_str())
+    {
+        return;
+    }
+    let id = p["body"]["object_id"].as_str().unwrap_or("");
+    let state = ledger.object(id).map_or("unknown", |o| o.state);
+    r.found.push((
+        ms.unwrap_or(i64::MIN),
+        rank,
+        seq,
+        serde_json::json!({
+            "id": id,
+            "store": label,
+            "recorded_at": at,
+            "origin": origin,
+            "state": state,
+            "statement": c["statement"],
+            "approval": c["approval"],
+            "source": c["source"],
+        }),
+    ));
+}
+
+/// specs/V1 R5: the answer of a finished read, newest first, at most
+/// `limit`.
+fn finish(r: Reading) -> DecisionsReply {
+    if let Some(e) = r.failed {
+        return DecisionsReply::Failed(e);
+    }
+    let mut found = r.found;
+    found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)));
+    let more = found.len() > r.query.limit;
+    found.truncate(r.query.limit);
+    DecisionsReply::Done(serde_json::json!({
+        "decisions": found.into_iter().map(|f| f.3).collect::<Vec<_>>(),
+        "more": more,
+        "left_out": {"forgotten": r.forgotten, "unreadable": r.unreadable},
+        "stores_not_open": r.not_open,
+    }))
+}
+
 fn project_dir(db: &Path) -> Option<&Path> {
     let dot = db.parent()?;
     if dot.file_name()? != ".phrone" {

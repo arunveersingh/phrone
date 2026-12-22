@@ -656,6 +656,29 @@ impl Store {
             .collect()
     }
 
+    /// `(seq, stored bytes)` of the events with `after < seq <= upto`, in
+    /// order, at most `max` of them (specs/V1b R5). Reads only those rows.
+    pub fn stored_range(
+        &self,
+        after: u64,
+        upto: u64,
+        max: usize,
+    ) -> Result<Vec<(u64, Vec<u8>)>, StoreError> {
+        let to_i = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
+        let max_i = i64::try_from(max).unwrap_or(i64::MAX);
+        let mut st = self.conn.prepare(
+            "SELECT seq, bytes FROM events WHERE seq > ?1 AND seq <= ?2 ORDER BY seq LIMIT ?3",
+        )?;
+        let rows = st
+            .query_map(params![to_i(after), to_i(upto), max_i], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter()
+            .map(|(s, b)| Ok((seq_u64(s)?, b)))
+            .collect()
+    }
+
     fn rows(&self) -> Result<Vec<Row>, StoreError> {
         let mut st = self
             .conn

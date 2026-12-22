@@ -1,4 +1,10 @@
-now: null
+now:
+  id: V1b
+  title: 'V1 costs: sliced decisions read (decision 070)'
+  step: CI run 4 (after rebase on V1d)
+  round: 1
+  since: '2026-12-21 21:05'
+  tests: '-'
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -31,7 +37,7 @@ items:
   spec: specs/V1/requirements.md, Review L8, L9
   depends: [V1]
   note: 'From the V1 review. Measure first (a store with 10k candidates, a turn sent during the read); if the turn budget (35 ms) is at risk, read on a second connection or keep a bounded top-limit heap. Tier 1.'
-  status: ready
+  status: in_progress
   answer: 'Owner answered Y40 on 2026-12-21 (A): decision 070, the read is sliced on the writer thread (about 500 events per slice, pinned sequence number); V1 R7 restated. Measurements on wp/V1b (specs/V1b/measure.md). Tier 1.'
 - id: T6c
   wp: WP-T
@@ -138,6 +144,7 @@ items:
   status: ready
   note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
   answer: 'Owner answered Y41 on 2026-12-21 (A): decision 068, LocalAuthentication (deviceOwnerAuthentication) replaces the keychain item of 065 §1. Owner-run tests include the locked-screen question (R1s findings Q2a, Q5).'
+  note2: 'From V1b R3 (decision 070): a decisions read is sliced and pinned at its start; a writer job that changes a decision''s state must not run between its slices (wait it until the read answers, as a second read waits), or the answer''s state field would be newer than its pin.'
 - id: R1b
   wp: WP4
   title: Minimal review UI on the owner route (decision 065 §3); after daily use

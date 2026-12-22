@@ -46,7 +46,7 @@
 - A candidate whose content cannot be decrypted or parsed, or lacks `statement`, is not listed; it is counted in `left_out.unreadable` likewise. The daemon logs its sequence number.
 - A store that is not open is named in `stores_not_open` (when the `project` filter does not exclude it); the answer is still `200`.
 
-**R7, the writer thread.** The read runs as a job on the writer thread, as extraction does, so it never sees half of a write.
+**R7, the writer thread.** The read runs as a job on the writer thread, as extraction does, so it never sees half of a write. Since V1b (decision 070) it runs in slices of at most 500 examined events; the jobs waiting in the queue are served between slices, and its answer is as of the sequence numbers pinned at its start (specs/V1b R1–R3).
 
 ## 2. The CLI
 **R8, `phrone decisions`.** `phrone decisions [--all] [--since <when>] [--project <dir>] [--host <h>] [--limit <n>] [--json] [--home <dir>]`:
