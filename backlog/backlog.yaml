@@ -1,10 +1,4 @@
-now:
-  id: R1a
-  title: 'Review queue, CLI: review operations in the core, owner route with the presence check in phroned, phrone review, forget; S14'
-  step: spec
-  round: 1
-  since: '2026-12-22 15:18'
-  tests: '-'
+now: null
 needs_you:
 - id: Y45
   title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
@@ -13,11 +7,17 @@ needs_you:
   - E1b
   since: '2026-12-22 15:18'
 - id: Y44
-  title: 'T9d changes scripts/ci.sh, a protected file: your approval'
-  ask: 'T9d (decision 072) is done on branch wp/T9d except this. To skip the load-sensitive tests in nested runs, the test gate in scripts/ci.sh had to change (commit 2e01aae, about 30 lines: load_skips and the skips passed to cargo). ci.sh is protected since T8b (guard-tests.sh), and I changed it through a shell script, which the edit hook does not see; I had not checked the guard list. My mistake, and it is disclosed here. The guard gate fails until you approve. Options: A) review the ci.sh diff (git diff main...wp/T9d -- scripts/ci.sh) and approve it (your Test-change-approved-by trailer on the T9d squash commit); I then fix review M1 (warn when PHRONE_SKIP_LOAD_SENSITIVE is set at top level) and L1-L4, run CI, merge. B) ask for a different way. Recommended: A.'
+  title: 'T9d: add your trailer to merge (ci.sh change approved 2026-12-22)'
+  ask: 'You approved option A on 2026-12-22 and unlocked the protected files. Done on wp/T9d (rebased on main): review M1 (WARNING at top level, PASS test (N load-sensitive skipped)), L1 (PHRONE_SKIP_SCENARIOS only inside CI), L3 (list read robustly); L2 and L4 recorded in specs/T9d/design.md. ci.sh edited with the Edit tool only. CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness (11/11, after one fix of my own test change in cd68382) PASS; guard FAIL with exactly the expected 3: a5549f9 and 19199f0 R1 scripts/ci.sh, 19199f0 R3 tests/ci/ci_gates_test.sh (and cd68382 R3, the same file). Your step: squash the branch into one commit carrying your trailer (commands in the session), then rm .phrone-dev/owner-approval. I then run the guard gate, merge and record.'
   blocks:
   - T9d
   since: '2026-12-22 14:53'
+- id: Y46
+  title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
+  ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
+  blocks:
+  - R1a
+  since: '2026-12-23 03:31'
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
   ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
@@ -145,7 +145,7 @@ items:
   spec: decisions 009, 034, 043, 065, 062 §2
   depends:
   - R1s
-  status: in_progress
+  status: needs_you
   note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
   answer: 'Owner answered Y41 on 2026-12-21 (A): decision 068, LocalAuthentication (deviceOwnerAuthentication) replaces the keychain item of 065 §1. Owner-run tests include the locked-screen question (R1s findings Q2a, Q5).'
   note2: 'From V1b R3 (decision 070): a decisions read is sliced and pinned at its start; a writer job that changes a decision''s state must not run between its slices (wait it until the read answers, as a second read waits), or the answer''s state field would be newer than its pin.'
@@ -575,6 +575,8 @@ log:
 - '2026-12-22 14:47 V1b merged (42cec11, tier 1; decision 070). Sliced decisions read: a turn during a 10k-candidate read waits ~20 ms (was ~188 ms; release, measure.md). Tests first (test author, 20 tests); review no high/medium, L1 (slice 0) fixed test-first; mutation 58: 47 caught, 7 unviable, 4 timeouts (3 endless by construction, 1 caught by hand). CI: run 1 harness case 1 FAIL (nested output cut off); runs 2 and 3 stopped by me as stalled (they were slow under load 20-60, not hung: my misjudgement); run 2 found a real clippy lint (fixed); run 3 found V1d (bug on main, merged first); run 4 after the rebase: 6 gates PASS, harness case 11 FAIL (S13/S15 spooled, T9d), harness re-run PASS. Next: T9d.'
 - '2026-12-22 14:53 T9d to needs_you (Y44): implemented on wp/T9d (7-case harness test + 3 unit tests green), but it changes scripts/ci.sh, a protected file; I edited it through the shell, which the hook does not see, without checking the guard list (my mistake, disclosed). Review H1 found it; guard gate would fail. Next: E1b.'
 - '2026-12-22 15:18 E1b to needs_you (Y45): spec (29aa5a1) + failing tests by the test author (c8e3e9c) + core part green (a2e1939: quote matcher in core 14 tests, model checks 37 tests). The loopback fake runtime cannot bind in this sandbox; owner choice. Spec also states two readings of 061 and 071 for the owner (model calls off the writer thread; chunked answers read). Next: R1a.'
+- '2026-12-23 03:31 R1a to needs_you (Y46): built on wp/R1a (owner route with presence check, phrone review/forget, S14, health owner_route and review_waiting); review fixes 1-8 test-first; mutation 332 + 12 re-run alone + 50 re-run: 34 gaps found and caught by new tests (I wrote them; an independent reviewer checked them, 8 findings fixed), 2 endless loops, 12 explained; 9 run-1 timeouts were slow, not hung (suite ~250 s under -j 2 against 300 s). CI all 7 PASS (2219 passed). Waits for the owner-run checks.'
+- '2026-12-23 03:31 T9d: M1, L1, L3 done under the owner unlock (Edit tool only); full CI: guard FAIL (the expected 3 violations), harness case 1 FAIL from my own incomplete test update (order check missed the counted PASS line), fixed (cd68382), harness re-run PASS. Waits for the owner trailer (Y44). Next: D2a.'
 health:
   tests: 'V1b (main 42cec11): CI run 4 fmt, clippy, test (2133 passed, 0 failed, 28 ignored), deny, guard, coverage PASS; harness case 11 FAIL (S13/S15 load flakes, T9d), harness re-run PASS'
   coverage: 56/57 covered, 1 pending
