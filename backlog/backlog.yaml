@@ -1,11 +1,11 @@
-now:
-  id: D2a
-  title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
-  step: spec
-  round: 1
-  since: '2026-12-23 04:31'
-  tests: '-'
+now: null
 needs_you:
+- id: Y47
+  title: 'D2a: three questions on the anchor before tests (events, route, a stated limit)'
+  ask: 'D2a spec draft on wp/D2a (specs/D2a/design.md section 0). Decision 069 leaves three things open. Q1: write anchor.published events (decision-record 6.9) into each store after an anchor? A (recommended) no: the root log is the record; an event would move the head every 15 min forever. B yes, type file, ignored when deciding whether the head moved. Q2: phrone anchor verify needs the fingerprint at an older seq: A (recommended) one new read-only route GET /v0/anchor on the ordinary socket (state, per-store head and fingerprint, ?store&seq), added to api-v0 4.8; B health only, and the CLI opens the db read-only. Q3: the agent can replace your user-owned phrone binaries to report ok; the root log stays right and an independent check still catches a rewrite. A (recommended) record it as a stated limit in threat-model T2; B the root helper also parses the db (more root code, against 069 "append a hash, nothing else"). Answer A/A/A or what to change. Also note: the fingerprint into the backup folder (069 section 2) waits for C2c (Y31); I propose a follow-up D2c.'
+  blocks:
+  - D2a
+  since: '2026-12-23 04:35'
 - id: Y45
   title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
   ask: 'E1b (local model, decision 071) needs a fake model server on 127.0.0.1 in its tests (071 §7). This session''s sandbox refuses binding any TCP port there (Operation not permitted), so those tests (local client, extraction end to end, S19 case 2) cannot pass in the loop''s CI. The core part is done and green on wp/E1b (a2e1939). Options: A) allow local binding: sandbox.network.allowLocalBinding: true in your Claude Code settings (your change; it applies at once); the loop then builds the rest. B) keep the sandbox; the loop moves the HTTP code behind a stream so most of it is tested over a Unix socket pair, and only the TCP connect and S19 case 2 run on your machine outside the sandbox (weaker evidence in CI). Recommended: A.'
@@ -246,7 +246,7 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: in_progress
+  status: needs_you
   answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
 done:
 - id: T1
@@ -583,6 +583,9 @@ log:
 - '2026-12-22 15:18 E1b to needs_you (Y45): spec (29aa5a1) + failing tests by the test author (c8e3e9c) + core part green (a2e1939: quote matcher in core 14 tests, model checks 37 tests). The loopback fake runtime cannot bind in this sandbox; owner choice. Spec also states two readings of 061 and 071 for the owner (model calls off the writer thread; chunked answers read). Next: R1a.'
 - '2026-12-23 03:31 R1a to needs_you (Y46): built on wp/R1a (owner route with presence check, phrone review/forget, S14, health owner_route and review_waiting); review fixes 1-8 test-first; mutation 332 + 12 re-run alone + 50 re-run: 34 gaps found and caught by new tests (I wrote them; an independent reviewer checked them, 8 findings fixed), 2 endless loops, 12 explained; 9 run-1 timeouts were slow, not hung (suite ~250 s under -j 2 against 300 s). CI all 7 PASS (2219 passed). Waits for the owner-run checks.'
 - '2026-12-23 03:31 T9d: M1, L1, L3 done under the owner unlock (Edit tool only); full CI: guard FAIL (the expected 3 violations), harness case 1 FAIL from my own incomplete test update (order check missed the counted PASS line), fixed (cd68382), harness re-run PASS. Waits for the owner trailer (Y44). Next: D2a.'
+- 2026-12-23 04:31 D2a started (spec)
+- '2026-12-23 04:35 D2a to needs_you (Y47): anchor.published events, a read route, a stated limit; spec draft on wp/D2a'
+- '2026-12-23 04:35 idle: nothing ready (T9d waits Y44, R1a Y46, D2a Y47; the rest depend on them)'
 health:
   tests: 'V1b (main 42cec11): CI run 4 fmt, clippy, test (2133 passed, 0 failed, 28 ignored), deny, guard, coverage PASS; harness case 11 FAIL (S13/S15 load flakes, T9d), harness re-run PASS'
   coverage: 56/57 covered, 1 pending
