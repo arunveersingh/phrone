@@ -1,4 +1,10 @@
-now: null
+now:
+  id: E1b
+  title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
+  step: spec
+  round: 1
+  since: '2026-12-22 14:54'
+  tests: '-'
 needs_you:
 - id: Y44
   title: 'T9d changes scripts/ci.sh, a protected file: your approval'
@@ -101,7 +107,7 @@ items:
   spec: decisions 014, 060 §2
   depends:
   - E1a
-  status: ready
+  status: in_progress
   note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
   answer: 'Owner answered Y37 on 2026-12-21 (all A): decision 071. Hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (one no_tcp exception, 127.0.0.1 / ::1 only), the model only proposes, --mode local per run, 120 s per call and 15 min per run, fake runtime in tests, owner-recorded cassettes reported until reviewed. Scope questions on wp/E1b. At merge, S19 Status needs the owner unlock.'
 - id: E1c
