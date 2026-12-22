@@ -298,10 +298,20 @@ impl Deadlined {
     }
 }
 
+/// specs/V1d R1, R2: a socket whose peer closed refuses a timeout (macOS
+/// gives EINVAL, `InvalidInput`); it cannot block, so the read or write goes
+/// on without one. Any other error is returned (R3).
+fn settle(r: io::Result<()>) -> io::Result<()> {
+    match r {
+        Err(e) if e.kind() == io::ErrorKind::InvalidInput => Ok(()),
+        other => other,
+    }
+}
+
 impl Read for Deadlined {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let left = self.left()?;
-        self.s.set_read_timeout(Some(left))?;
+        settle(self.s.set_read_timeout(Some(left)))?;
         let r = self.s.read(buf);
         self.seen(r)
     }
@@ -310,7 +320,7 @@ impl Read for Deadlined {
 impl Write for Deadlined {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let left = self.left()?;
-        self.s.set_write_timeout(Some(left))?;
+        settle(self.s.set_write_timeout(Some(left)))?;
         let r = self.s.write(buf);
         self.seen(r)
     }
@@ -510,5 +520,130 @@ mod v1c_review {
             r.as_ref().is_err_and(|t| t.starts_with("timed out")),
             "{r:?}"
         );
+    }
+}
+
+/// specs/V1d: a peer that wrote its answer and closed does not fail a
+/// deadlined read or write with `InvalidInput` (macOS refuses a socket
+/// timeout once the peer has closed). Deterministic: the peer writes and is
+/// dropped before the call under test; no sleeps.
+#[cfg(test)]
+mod v1d_tests {
+    use super::*;
+
+    const FAR: Duration = Duration::from_secs(10);
+
+    /// R1: one read with the peer open (the timeout is set); then the peer
+    /// writes the rest of its answer and closes; the reads return every
+    /// buffered byte, then `Ok(0)`.
+    #[test]
+    fn v1d_r1_read_after_peer_closed_returns_the_buffered_answer() {
+        let (a, mut b) = UnixStream::pair().expect("pair");
+        let mut d = Deadlined::new(a, Instant::now() + FAR);
+        b.write_all(b"HTTP/1.1 ")
+            .expect("peer writes the first part");
+        let mut first = [0u8; 9];
+        d.read_exact(&mut first)
+            .expect("read with the peer open sets the timeout and reads");
+        assert_eq!(&first, b"HTTP/1.1 ");
+        b.write_all(b"403 Forbidden\r\n\r\n")
+            .expect("peer writes the rest");
+        drop(b);
+        let mut rest = Vec::new();
+        let mut chunk = [0u8; 4];
+        loop {
+            match d.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => rest.extend_from_slice(&chunk[..n]),
+                Err(e) => panic!("read after the peer closed: {:?} ({e})", e.kind()),
+            }
+        }
+        assert_eq!(rest, b"403 Forbidden\r\n\r\n");
+        assert_eq!(d.read(&mut chunk).expect("end of stream stays Ok(0)"), 0);
+        assert!(!d.timed_out, "no read timed out");
+    }
+
+    /// R1 through `read_full_answer`: the peer writes a whole `403` answer
+    /// and closes before the first read; the answer is parsed.
+    #[test]
+    fn v1d_r1_read_full_answer_after_peer_closed() {
+        let (a, mut b) = UnixStream::pair().expect("pair");
+        let body =
+            r#"{"type":"https://phrone.dev/problems/forbidden","title":"forbidden","status":403}"#;
+        let answer = format!(
+            "HTTP/1.1 403 Forbidden\r\nContent-Type: application/problem+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        b.write_all(answer.as_bytes()).expect("peer writes");
+        drop(b);
+        let mut d = Deadlined::new(a, Instant::now() + FAR);
+        let r = read_full_answer(&mut d);
+        let (status, _ptype, got) = r.unwrap_or_else(|e| panic!("answer not read: {e}"));
+        assert_eq!(status, 403);
+        assert_eq!(got, body.as_bytes());
+        assert!(!d.timed_out, "no read timed out");
+    }
+
+    /// R2: one write with the peer open (the timeout is set); the peer
+    /// closes; a write gives `BrokenPipe`, not `InvalidInput`.
+    #[test]
+    fn v1d_r2_write_after_peer_closed_is_broken_pipe() {
+        let (a, b) = UnixStream::pair().expect("pair");
+        let mut d = Deadlined::new(a, Instant::now() + FAR);
+        d.write_all(b"GET / HTTP/1.1\r\n")
+            .expect("write with the peer open");
+        drop(b);
+        let e = d
+            .write(b"Host: phrone\r\n\r\n")
+            .expect_err("the peer is gone");
+        assert_eq!(e.kind(), io::ErrorKind::BrokenPipe, "{e}");
+        assert!(!d.timed_out, "a broken pipe is not a timeout");
+    }
+
+    /// R3: a deadline already in the past still gives `TimedOut` and marks
+    /// the stream as timed out, for a read and for a write.
+    #[test]
+    fn v1d_r3_spent_deadline_still_times_out() {
+        let past = Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("a past instant");
+        let (a, _b) = UnixStream::pair().expect("pair");
+        let mut d = Deadlined::new(a, past);
+        let e = d.read(&mut [0u8; 1]).expect_err("deadline spent");
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        assert!(d.timed_out);
+        let r = d.name_timeout::<()>(Err("read: TimedOut".into()));
+        assert!(
+            r.as_ref().is_err_and(|t| t.starts_with("timed out")),
+            "{r:?}"
+        );
+
+        let (a, _b) = UnixStream::pair().expect("pair");
+        let mut d = Deadlined::new(a, past);
+        let e = d.write(b"x").expect_err("deadline spent");
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        assert!(d.timed_out);
+    }
+
+    /// R3 (mutation survivors 305, 306): only `InvalidInput` from setting
+    /// the timeout is let through; any other error is returned as it is.
+    #[test]
+    fn v1d_r3_settle_returns_other_errors() {
+        assert!(super::settle(Ok(())).is_ok());
+        assert!(
+            super::settle(Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "shut down"
+            )))
+            .is_ok()
+        );
+        for kind in [
+            io::ErrorKind::PermissionDenied,
+            io::ErrorKind::Other,
+            io::ErrorKind::TimedOut,
+        ] {
+            let e = super::settle(Err(io::Error::new(kind, "x"))).expect_err("returned");
+            assert_eq!(e.kind(), kind);
+        }
     }
 }

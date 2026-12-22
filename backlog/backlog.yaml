@@ -1,4 +1,10 @@
-now: null
+now:
+  id: V1d
+  title: 'A closed peer does not fail a deadlined read (macOS EINVAL)'
+  step: CI
+  round: 1
+  since: '2026-12-22 04:56'
+  tests: '-'
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -25,6 +31,13 @@ needs_you:
   ask: Your action, any time. Not blocking.
   blocks: []
 items:
+- id: V1d
+  wp: WP4
+  title: 'phrone decisions / extract: a read after the daemon closed fails with InvalidInput on macOS (setsockopt EINVAL)'
+  spec: specs/V1d/requirements.md; specs/V1c R1-R4
+  depends: []
+  status: in_progress
+  note: 'Found by CI run 3 on wp/V1b (review_v1c m1_extract_refusal_is_not_a_timeout: read: InvalidInput). Confirmed: macOS setsockopt on a socket whose peer closed gives EINVAL, data still readable. Tier 1. V1b merges after V1d.'
 - id: V1b
   wp: WP4
   title: 'V1 costs: measure GET /v0/decisions on a large store (it runs on the writer thread, turn writes wait); whole-call deadline in phrone decisions and phrone extract'
@@ -551,6 +564,7 @@ log:
 - '2026-12-21 18:12 idle: nothing ready (still waiting on owner answers Y40, Y41, Y42, Y43)'
 - '2026-12-21 18:14 owner accepted the recommendations for Y40-Y43. Decisions 068 (LocalAuthentication replaces 065 §1''s keychain item), 069 (anchor: root-owned append-only log via a privileged helper, owner-checked fingerprint alongside, remote later), 070 (decisions read sliced on the writer thread). V1b, R1a, D2a ready; D1w deferred until a Windows machine or CI runner can run its tests.'
 - '2026-12-21 21:04 owner accepted the recommendations for Y34, Y37, Y38, Y39. Decisions 071 (E1b scope, all A), 072 (load-sensitive tests skipped by name in nested and mutation runs), 073 (registry: two saves kept, no name cache). E1b and T9d ready; D1c and D1d closed without change; Y37 narrowed to the E1c spending cap.'
+- '2026-12-22 04:56 V1d opened (bug on main from V1c): on macOS a deadlined read after the daemon closed fails with InvalidInput (setsockopt EINVAL; confirmed with a socketpair). Found by V1b CI run 3. V1b waits for it. V1b CI runs 2 and 3 also hung in the harness gate under a load of 20-60; suspected leftover spinning test processes from the mutation timeouts (not visible from the sandbox).'
 health:
   tests: 'C4c (main 490c8f5): all 7 CI gates PASS (2107 passed, 0 failed, 26 ignored)'
   coverage: 56/57 covered, 1 pending
