@@ -6,12 +6,6 @@ needs_you:
   blocks:
   - D2a
   since: '2026-12-23 04:35'
-- id: Y45
-  title: 'E1b: the sandbox refuses a test server on 127.0.0.1'
-  ask: 'E1b (local model, decision 071) needs a fake model server on 127.0.0.1 in its tests (071 §7). This session''s sandbox refuses binding any TCP port there (Operation not permitted), so those tests (local client, extraction end to end, S19 case 2) cannot pass in the loop''s CI. The core part is done and green on wp/E1b (a2e1939). Options: A) allow local binding: sandbox.network.allowLocalBinding: true in your Claude Code settings (your change; it applies at once); the loop then builds the rest. B) keep the sandbox; the loop moves the HTTP code behind a stream so most of it is tested over a Unix socket pair, and only the TCP connect and S19 case 2 run on your machine outside the sandbox (weaker evidence in CI). Recommended: A.'
-  blocks:
-  - E1b
-  since: '2026-12-22 15:18'
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
   ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
@@ -105,8 +99,9 @@ items:
   spec: decisions 014, 060 §2
   depends:
   - E1a
-  status: needs_you
+  status: ready
   note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
+  answer2: 'Owner answered Y45 on 2026-12-23 (A): sandbox.network.allowLocalBinding on. Checked: TCP bind on 127.0.0.1 works in the sandbox; Unix-socket bind is still refused (bind tests over Unix sockets stay owner-run). Add a test that every E1b test server binds 127.0.0.1 only (owner asked about network exposure).'
   answer: 'Owner answered Y37 on 2026-12-21 (all A): decision 071. Hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (one no_tcp exception, 127.0.0.1 / ::1 only), the model only proposes, --mode local per run, 120 s per call and 15 min per run, fake runtime in tests, owner-recorded cassettes reported until reviewed. Scope questions on wp/E1b. At merge, S19 Status needs the owner unlock.'
 - id: E1c
   wp: WP3
@@ -577,6 +572,7 @@ log:
 - '2026-12-23 04:35 D2a to needs_you (Y47): anchor.published events, a read route, a stated limit; spec draft on wp/D2a'
 - '2026-12-23 04:35 idle: nothing ready (T9d waits Y44, R1a Y46, D2a Y47; the rest depend on them)'
 - '2026-12-23 12:14 T9d merged (3770f6b) with the owner''s trailer (Y44 done); guard PASS on the squash; earlier branch CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness 11/11 PASS'
+- '2026-12-23 12:40 owner answered Y45 (A): local binding on; TCP 127.0.0.1 bind works, Unix bind still refused; E1b ready'
 health:
   tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
