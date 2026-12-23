@@ -30,7 +30,7 @@ needs_you:
   blocks: [T6c]
 - id: Y31
   title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
-  answer: 'Owner confirmed the BIP-39 list hash on 2026-12-23 (curl: matches 2f5eed53...24dbda). Format review (R2, R3, design §2) still open; an independent format review was offered first.'
+  answer: 'Owner confirmed the BIP-39 list hash on 2026-12-23 (curl: matches 2f5eed53...24dbda). Independent format review done 2026-12-23 (specs/C2c/format-review-2026-12-23.md on main): cipher and 81-byte header sound; H1 the recovery public key in keys.db is unprotected (A1 can swap it and get every later backup sealed to itself); M1-M4, L1-L6. Recommended: do not approve format 1 yet; the loop revises the C2c spec for H1 and M1-M4 and brings it back.'
   ask: 'On branch wp/C2c: specs/C2c/requirements.md R2, R3 and specs/C2c/design.md §2 (81-byte header: magic, format 1, recovery id, ephemeral X25519 key, nonce; XChaCha20-Poly1305 with the header as AAD; HKDF-SHA256 key schedule; JCS payload with keys, secrets, forgotten). Also: the BIP-39 list came from the bip39 crate 2.2.0 on crates.io (github is not reachable from the sandbox); its SHA-256 2f5eed53...24dbda matches the upstream english.txt as remembered; confirm once with the curl line in core/data/README.md. Answer: OK, or what to change.'
   blocks: [C2c]
 - id: Y2
@@ -585,6 +585,7 @@ log:
 - '2026-12-23 12:20 owner answered Y45 (A): local binding on; TCP 127.0.0.1 bind works, Unix bind still refused; E1b ready'
 - '2026-12-23 12:21 owner answered Y47 (A/A/A): decision 074; D2a ready; D2c added (after D2a, C2c)'
 - '2026-12-23 12:23 owner confirmed the BIP-39 list hash (Y31 part 1); format review still open'
+- '2026-12-23 12:25 C2c format review (independent): one high (H1 recovery public key unprotected in keys.db), four medium; Y31 approval not recommended yet'
 health:
   tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
