@@ -590,8 +590,8 @@ fn r4_sentence_statement_keeps_its_end_mark() {
 
 #[test]
 fn provider_error_displays_its_message() {
-    assert_eq!(ProviderError("boom".into()).to_string(), "boom");
-    assert_eq!(ProviderError(String::new()).to_string(), "");
+    assert_eq!(ProviderError::new("boom").to_string(), "boom");
+    assert_eq!(ProviderError::new(String::new()).to_string(), "");
 }
 
 // ---------------------------------------------------------------- iterate run 2

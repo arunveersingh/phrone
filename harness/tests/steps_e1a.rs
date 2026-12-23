@@ -110,22 +110,24 @@ fn r23_s19_case1_passes() {
     }
 }
 
-/// R23: S19's file stays pending (one `Status:` line for both cases), and
-/// the whole file, read as active, does not pass before E1b binds case 2.
+/// R23: S19's file was pending through E1a (one `Status:` line for both
+/// cases). E1b R16 binds case 2, and at E1b's merge the owner's unlock set
+/// the line to `active`; the whole file passes (also asserted in
+/// `steps_e1b.rs`).
 #[test]
-fn r23_s19_stays_pending() {
+fn r23_s19_is_active_after_e1b() {
     let _serial = one_at_a_time();
     let s = parse(S19, &read(S19)).expect("S19 parses");
     assert!(
-        matches!(s.status, Status::Pending(_)),
-        "S19's Status: line stays pending: {:?}",
+        matches!(s.status, Status::Active),
+        "S19's Status: line is active since E1b's merge: {:?}",
         s.status
     );
     let whole = as_active(S19);
-    assert_ne!(
+    assert_eq!(
         phrone_harness::steps::registry().run(&whole),
         Outcome::Pass,
-        "S19 case 2 (mode local) is E1b's; it must not pass yet"
+        "S19 read as active passes once E1b binds case 2 (E1b R16)"
     );
 }
 

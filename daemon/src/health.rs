@@ -55,6 +55,13 @@ pub struct ExtractHealth {
     /// Turn events the last run could not read and left out (R14b,
     /// decision 064); not a total since the start.
     pub unreadable_turns: u64,
+    /// specs/E1b R12: model calls made since the start.
+    pub model_calls: u64,
+    /// specs/E1b R12: sessions whose model call failed or timed out, or
+    /// whose answer did not parse, since the start.
+    pub model_failed: u64,
+    /// specs/E1b R12: the mode of the last run (`none` or `local`).
+    pub last_mode: Option<&'static str>,
 }
 
 /// One install record and event, as checked at start (specs/D3 R15).

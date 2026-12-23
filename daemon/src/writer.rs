@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 
@@ -98,10 +99,58 @@ pub struct ExtractCounts {
     pub assistant_only: u64,
     pub already: u64,
     pub waiting: u64,
+    /// specs/E1b R12: the model part of a local run; `None` in mode none.
+    pub model: Option<ModelCounts>,
+}
+
+/// specs/E1b R12: what the model part of a local run did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModelCounts {
+    /// Model candidates written.
+    pub candidates: u64,
+    /// Items dropped by R9.1 (and past R9's 20 per window).
+    pub dropped: u64,
+    /// Items on a turn the rules treat as a proposal (R9.2).
+    pub left_to_rules: u64,
+    /// Sessions whose call failed or timed out, or whose answer did not
+    /// parse (R8, R14).
+    pub failed: u64,
+    /// Sessions not asked because the run's last start time passed (R8).
+    pub not_reached: u64,
+}
+
+/// specs/E1b R1: a local run's settings.
+#[derive(Clone, Debug)]
+pub struct LocalSpec {
+    pub model: String,
+    pub port: u16,
+}
+
+/// specs/E1b R11: one ended session's checked model candidates, from the
+/// model thread to the writer. The store it goes to is the writer's.
+pub struct ModelSession {
+    target: Target,
+    host: String,
+    session_id: String,
+}
+
+/// One ended session for the model thread: where its candidates go, and
+/// its turns.
+type ModelWork = (ModelSession, Vec<extract::Turn>);
+
+/// What the writer did with one session's model candidates.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModelAck {
+    pub written: u64,
+    pub approved: u64,
+    pub assistant_only: u64,
+    pub already: u64,
 }
 
 pub enum ExtractReply {
     Done(ExtractCounts),
+    /// specs/E1b R3: a local run is going.
+    Busy,
     /// `turns.db` is closed: nothing read or written.
     Closed(String),
     /// `turns.db` could not be read: nothing written.
@@ -114,6 +163,38 @@ pub enum Job {
     Extract {
         filter: ExtractFilter,
         reply: Sender<ExtractReply>,
+    },
+    /// specs/E1b: a local run. The rules run on the writer; the model
+    /// calls run on a model thread that sends its results back through
+    /// `jobs` (R4).
+    ExtractLocal {
+        filter: ExtractFilter,
+        local: LocalSpec,
+        jobs: Sender<Job>,
+        reply: Sender<ExtractReply>,
+    },
+    /// From the model thread: write one session's model candidates (R11).
+    ExtractModel {
+        session: ModelSession,
+        candidates: Vec<extract::Candidate>,
+        model: String,
+        ack: Sender<ModelAck>,
+    },
+    /// From the model thread: the local run is over (R12).
+    ExtractEnd {
+        counts: ExtractCounts,
+        calls: u64,
+        reply: Sender<ExtractReply>,
+    },
+    /// From the model thread: it ended without `ExtractEnd` (unwinding);
+    /// the run is no longer going (R3).
+    ExtractAborted,
+    /// Test seam (feature `testing`): R8's per-call limit and last start
+    /// time for the runs that follow.
+    #[cfg(feature = "testing")]
+    ModelLimits {
+        call: std::time::Duration,
+        last_start: std::time::Duration,
     },
     /// specs/V1 R4-R7: read the candidates; nothing is written.
     Decisions {
@@ -149,6 +230,9 @@ struct Slot {
     /// R13: `(proposal_turn, item)` of every rules candidate in the store,
     /// built from the store at the first extraction.
     proposed: Option<BTreeSet<(String, u64)>>,
+    /// specs/E1b R11: the proposal turns that have a model candidate in
+    /// the store, built at the first local run.
+    model_proposed: Option<BTreeSet<String>>,
 }
 
 /// specs/V1b R1 (decision 070): a decisions read examines at most this
@@ -219,6 +303,13 @@ pub struct Writer {
     halted: bool,
     /// R16, since the daemon started.
     extract_health: ExtractHealth,
+    /// specs/E1b R3: a local run is going.
+    busy: bool,
+    /// specs/E1b R8: the per-call limit and the run's last start time.
+    model_limits: (std::time::Duration, std::time::Duration),
+    /// specs/E1b R5: set when the writer ends; the model thread checks it
+    /// before every step.
+    stopped: Arc<AtomicBool>,
     /// specs/V1b R1: events per slice of a decisions read.
     slice_size: usize,
     /// Test seam (feature `testing`): the order of the work done.
@@ -292,6 +383,7 @@ impl Writer {
                 start_check: None,
                 store_id: None,
                 proposed: None,
+                model_proposed: None,
             },
             projects: Vec::new(),
             registry: None,
@@ -301,6 +393,9 @@ impl Writer {
             stop_after_append: false,
             halted: false,
             extract_health: ExtractHealth::default(),
+            busy: false,
+            model_limits: (crate::local::CALL_LIMIT, crate::local::LAST_START),
+            stopped: Arc::new(AtomicBool::new(false)),
             slice_size: DECISIONS_SLICE,
             #[cfg(feature = "testing")]
             trace: None,
@@ -409,6 +504,7 @@ impl Writer {
                         start_check: None,
                         store_id: None,
                         proposed: None,
+                        model_proposed: None,
                     }
                 } else {
                     w.open_ledger(&p, Some(r), false)
@@ -471,6 +567,7 @@ impl Writer {
             start_check: None,
             store_id: None,
             proposed: None,
+            model_proposed: None,
         };
         if !create && !path.exists() {
             slot.start_check = check_of(registry, path, None);
@@ -540,6 +637,9 @@ impl Writer {
     /// answered). A decisions read runs in slices; between two slices the
     /// waiting jobs are served (specs/V1b R1-R3).
     pub fn run(mut self, jobs: Receiver<Job>) {
+        // E1b R5: however the writer ends (Stop, a halt, every sender gone),
+        // a model thread sees it at its next step.
+        let _stopped = SetOnDrop(Arc::clone(&self.stopped));
         let mut current: Option<Reading> = None;
         let mut waiting: VecDeque<(crate::decisions::Query, Sender<DecisionsReply>)> =
             VecDeque::new();
@@ -608,6 +708,38 @@ impl Writer {
                 let _ = reply.send(self.extract(&filter));
                 self.note("extract");
             }
+            Job::ExtractLocal {
+                filter,
+                local,
+                jobs,
+                reply,
+            } => {
+                self.extract_local(&filter, local, jobs, reply);
+                self.note("extract");
+            }
+            Job::ExtractModel {
+                session,
+                candidates,
+                model,
+                ack,
+            } => {
+                let _ = ack.send(self.model_write(&session, candidates, &model));
+            }
+            Job::ExtractEnd {
+                counts,
+                calls,
+                reply,
+            } => {
+                self.extract_health.model_calls += calls;
+                if let Some(m) = &counts.model {
+                    self.extract_health.model_failed += m.failed;
+                }
+                self.busy = false;
+                let _ = reply.send(ExtractReply::Done(counts));
+            }
+            Job::ExtractAborted => self.busy = false,
+            #[cfg(feature = "testing")]
+            Job::ModelLimits { call, last_start } => self.model_limits = (call, last_start),
             Job::Decisions { query, reply } => waiting.push_back((query, reply)),
             Job::Stop => return Flow::Stop,
         }
@@ -811,23 +943,96 @@ impl Writer {
 
     /// The extract job (specs/E1a R9–R14, design §2–§6): read the chosen
     /// sessions from `turns.db`, run the rules, and write each new
-    /// candidate to its session's store.
+    /// candidate to its session's store. Mode none (specs/E1b R1).
     fn extract(&mut self, filter: &ExtractFilter) -> ExtractReply {
+        let now = SystemClock.now();
+        match self.run_rules(filter, &now, false) {
+            Ok((n, _)) => {
+                self.extract_health.last_run_at = Some(now);
+                self.extract_health.last_mode = Some("none");
+                ExtractReply::Done(n)
+            }
+            Err(r) => r,
+        }
+    }
+
+    /// specs/E1b R3, R4, R10: a local run. The rules run here, as in mode
+    /// none; the ended sessions then go to a model thread, which holds no
+    /// store and sends its results back as `ExtractModel` and
+    /// `ExtractEnd` jobs. The reply is sent at `ExtractEnd`.
+    fn extract_local(
+        &mut self,
+        filter: &ExtractFilter,
+        local: LocalSpec,
+        jobs: Sender<Job>,
+        reply: Sender<ExtractReply>,
+    ) {
+        if self.busy {
+            let _ = reply.send(ExtractReply::Busy);
+            return;
+        }
+        // R8: the run's clock starts here, before the rules.
+        let started = std::time::Instant::now();
+        let now = SystemClock.now();
+        let (mut n, work) = match self.run_rules(filter, &now, true) {
+            Ok(x) => x,
+            Err(r) => {
+                let _ = reply.send(r);
+                return;
+            }
+        };
+        self.extract_health.last_run_at = Some(now.clone());
+        self.extract_health.last_mode = Some("local");
+        n.model = Some(ModelCounts::default());
+        if work.is_empty() {
+            let _ = reply.send(ExtractReply::Done(n));
+            return;
+        }
+        let (call, last_start) = self.model_limits;
+        let run = ModelRun {
+            work,
+            counts: n,
+            local,
+            call,
+            last_start,
+            started,
+            stopped: Arc::clone(&self.stopped),
+            now,
+        };
+        self.busy = true;
+        let spawned = std::thread::Builder::new()
+            .name("phroned-model".into())
+            .spawn(move || run.go(&jobs, reply));
+        if let Err(e) = spawned {
+            // The reply went with the closure: the request gets 503.
+            log(&format!("extract: model thread not started: {e}"));
+            self.busy = false;
+        }
+    }
+
+    /// The rules part of a run (specs/E1a R9–R14), shared by both modes.
+    /// With `model`, also the ended sessions (E1b R10) whose store is open
+    /// and indexed, for the model thread.
+    fn run_rules(
+        &mut self,
+        filter: &ExtractFilter,
+        now: &str,
+        model: bool,
+    ) -> Result<(ExtractCounts, Vec<ModelWork>), ExtractReply> {
         let Some(tl) = self.turns.as_ref() else {
-            return ExtractReply::Closed(
+            return Err(ExtractReply::Closed(
                 self.turns_error
                     .clone()
                     .unwrap_or_else(|| "turns.db is closed".into()),
-            );
+            ));
         };
-        let now = SystemClock.now();
         // One pass over the log (review finding 3); R14: forgotten text is
         // left out, so a forgotten session does not exist.
         let live = match tl.live_turns() {
             Ok(t) => t,
             Err(e) => {
                 log(&format!("extract: turns.db not read: {e:?}"));
-                return ExtractReply::Failed(format!("{e:?}"));
+                return Err(ExtractReply::Failed(format!("{e:?}")));
             }
         };
         // R14b (decision 064): an unreadable turn is left out and counted.
@@ -855,6 +1060,7 @@ impl Writer {
                 .push(t);
         }
         let mut n = ExtractCounts::default();
+        let mut work = Vec::new();
         for ((host, sid), turns) in sessions {
             let target = self.target_of(&turns[0].project);
             if self.slot(target).ledger.is_none() || self.index(target).is_none() {
@@ -863,10 +1069,20 @@ impl Writer {
                 continue;
             }
             let input: Vec<extract::Turn> = turns.into_iter().map(rule_turn).collect();
-            let x = extract::rules(&input, &now);
+            let x = extract::rules(&input, now);
             n.sessions += 1;
             n.proposals += x.proposals as u64;
             n.waiting += x.waiting as u64;
+            if model && extract::session_ended(&input, now) && self.model_index(target).is_some() {
+                work.push((
+                    ModelSession {
+                        target,
+                        host: host.clone(),
+                        session_id: sid.clone(),
+                    },
+                    input,
+                ));
+            }
             for c in x.candidates {
                 let key = (c.proposal_turn.clone(), c.item as u64);
                 if self.index(target).is_some_and(|i| i.contains(&key)) {
@@ -885,7 +1101,7 @@ impl Writer {
                 if let Err(e) = self.write_ledger(target, w) {
                     if self.halted {
                         // Test seam: as if killed after the append.
-                        return ExtractReply::Failed(e);
+                        return Err(ExtractReply::Failed(e));
                     }
                     // Design §6: the rest of this session waits for a
                     // later run (R13 fills it).
@@ -902,8 +1118,61 @@ impl Writer {
                 }
             }
         }
-        self.extract_health.last_run_at = Some(now);
-        ExtractReply::Done(n)
+        Ok((n, work))
+    }
+
+    /// specs/E1b R11, R13: write one session's model candidates to its
+    /// store. A proposal turn that had a model candidate before this batch
+    /// gets none (`already`); several items of one new proposal turn are
+    /// all written.
+    fn model_write(
+        &mut self,
+        s: &ModelSession,
+        candidates: Vec<extract::Candidate>,
+        model: &str,
+    ) -> ModelAck {
+        let mut a = ModelAck::default();
+        let t = s.target;
+        let Some(before) = self.model_index(t).cloned() else {
+            // E1a R12: the store closed since the rules ran; retried later.
+            self.extract_health.skipped_sessions += 1;
+            return a;
+        };
+        for c in candidates {
+            if before.contains(&c.proposal_turn) {
+                a.already += 1;
+                continue;
+            }
+            let mut content = c.content;
+            if let Some(src) = content["source"].as_object_mut() {
+                src.insert("host".into(), s.host.clone().into());
+                src.insert("session_id".into(), s.session_id.clone().into());
+            }
+            if let Some(o) = content.as_object_mut() {
+                o.insert("model".into(), model.into());
+            }
+            let w = Write::DecisionProposed {
+                content,
+                origin: c.origin.as_str().to_string(),
+            };
+            if let Err(e) = self.write_ledger(t, w) {
+                log(&format!(
+                    "extract: model candidates of {}/{}: {e}",
+                    s.host, s.session_id
+                ));
+                break;
+            }
+            if let Some(i) = self.model_index(t) {
+                i.insert(c.proposal_turn.clone());
+            }
+            self.extract_health.candidates += 1;
+            a.written += 1;
+            match c.origin {
+                extract::Origin::OwnerApprovedProposal => a.approved += 1,
+                extract::Origin::AssistantOnly => a.assistant_only += 1,
+            }
+        }
+        a
     }
 
     /// R12: the store of a registered project, else `global.db`.
@@ -949,6 +1218,25 @@ impl Writer {
             slot.proposed = built;
         }
         slot.proposed.as_mut()
+    }
+
+    /// specs/E1b R11's index of an open store (proposal turns with a model
+    /// candidate), built from it on first use. `None` when the store is
+    /// closed or cannot be read.
+    fn model_index(&mut self, t: Target) -> Option<&mut BTreeSet<String>> {
+        let slot = self.slot_mut(t);
+        if slot.model_proposed.is_none() {
+            let built = proposed_by(slot.ledger.as_ref()?.store(), phrone_core::model::EXTRACTOR)
+                .map(|v| v.into_iter().map(|(turn, _)| turn).collect());
+            if built.is_none() {
+                log(&format!(
+                    "extract: {} not read; its sessions are skipped",
+                    slot.path.display()
+                ));
+            }
+            slot.model_proposed = built;
+        }
+        slot.model_proposed.as_mut()
     }
 
     /// One ledger write as actor Phrone, provenance `engine` (R10), with
@@ -1224,7 +1512,19 @@ fn rule_turn(t: StoredTurn) -> extract::Turn {
 /// says `extractor: rules-v1` (forgotten content is skipped). `None` when
 /// the store cannot be read.
 fn rules_index(store: &Store) -> Option<BTreeSet<(String, u64)>> {
-    let mut set = BTreeSet::new();
+    Some(
+        proposed_by(store, extract::EXTRACTOR)?
+            .into_iter()
+            .filter_map(|(t, i)| Some((t, i?)))
+            .collect(),
+    )
+}
+
+/// `(proposal_turn, item)` of every `decision.proposed` whose content says
+/// `extractor: <extractor>` (forgotten content is skipped). `None` when the
+/// store cannot be read.
+fn proposed_by(store: &Store, extractor: &str) -> Option<Vec<(String, Option<u64>)>> {
+    let mut out = Vec::new();
     let rows = store.stored().ok()?;
     for (seq, bytes) in rows {
         let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
@@ -1236,17 +1536,150 @@ fn rules_index(store: &Store) -> Option<BTreeSet<(String, u64)>> {
         let Ok(Some(c)) = store.content(seq) else {
             continue;
         };
-        if c["extractor"] != extract::EXTRACTOR {
+        if c["extractor"] != extractor {
             continue;
         }
-        if let (Some(t), Some(i)) = (
-            c["source"]["proposal_turn"].as_str(),
-            c["source"]["item"].as_u64(),
-        ) {
-            set.insert((t.to_string(), i));
+        if let Some(t) = c["source"]["proposal_turn"].as_str() {
+            out.push((t.to_string(), c["source"]["item"].as_u64()));
         }
     }
-    Some(set)
+    Some(out)
+}
+
+/// specs/E1b R4, R5, R8: the model part of a local run, on its own thread.
+/// It holds no store and writes nothing: each session's checked candidates
+/// go to the writer as `ExtractModel`, and the end as `ExtractEnd`. When
+/// the writer is gone it ends at once (R5); the reply is then dropped and
+/// the request gets 503.
+struct ModelRun {
+    work: Vec<ModelWork>,
+    counts: ExtractCounts,
+    local: LocalSpec,
+    call: std::time::Duration,
+    last_start: std::time::Duration,
+    /// When the run began (before the rules), for `last_start` (R8).
+    started: std::time::Instant,
+    /// Set when the writer has ended (R5).
+    stopped: Arc<AtomicBool>,
+    now: String,
+}
+
+/// Sets its flag when dropped.
+struct SetOnDrop(Arc<AtomicBool>);
+
+impl Drop for SetOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Until disarmed, sends `ExtractAborted` when dropped, so a model thread
+/// that unwinds still clears `busy` (R3).
+struct AbortOnDrop<'a> {
+    jobs: &'a Sender<Job>,
+    armed: bool,
+}
+
+impl Drop for AbortOnDrop<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = self.jobs.send(Job::ExtractAborted);
+        }
+    }
+}
+
+impl ModelRun {
+    fn go(self, jobs: &Sender<Job>, reply: Sender<ExtractReply>) {
+        use phrone_core::model;
+        use phrone_core::provider::Provider;
+        let mut guard = AbortOnDrop { jobs, armed: true };
+        let started = self.started;
+        let provider = crate::local::LocalProvider {
+            addr: "127.0.0.1".into(),
+            port: self.local.port,
+            model: self.local.model.clone(),
+            limit: self.call,
+        };
+        let mut n = self.counts;
+        let mut m = n.model.take().unwrap_or_default();
+        let mut calls = 0u64;
+        for (session, turns) in self.work {
+            let mut candidates = Vec::new();
+            let (mut dropped, mut left) = (0u64, 0u64);
+            let mut outcome = Ok(());
+            for w in model::windows(&turns) {
+                // R5: the writer ended: stop here, writing nothing; the
+                // reply is dropped and the request gets 503.
+                if self.stopped.load(Ordering::SeqCst) {
+                    return;
+                }
+                if started.elapsed() >= self.last_start {
+                    outcome = Err(false);
+                    break;
+                }
+                calls += 1;
+                let answer = provider
+                    .complete(&model::prompt(&w))
+                    .map_err(|e| e.to_string())
+                    .and_then(|text| model::parse_answer(&text));
+                let items = match answer {
+                    Ok(items) => items,
+                    Err(e) => {
+                        log(&format!(
+                            "extract: model call for {}/{}: {e}",
+                            session.host, session.session_id
+                        ));
+                        outcome = Err(true);
+                        break;
+                    }
+                };
+                let c = model::check(&turns, &w, &items, &self.now);
+                dropped += c.dropped as u64;
+                left += c.left_to_rules as u64;
+                candidates.extend(c.candidates);
+            }
+            match outcome {
+                Err(true) => {
+                    m.failed += 1;
+                    continue;
+                }
+                Err(false) => {
+                    m.not_reached += 1;
+                    continue;
+                }
+                Ok(()) => {}
+            }
+            m.dropped += dropped;
+            m.left_to_rules += left;
+            if candidates.is_empty() {
+                continue;
+            }
+            let (ack, acked) = std::sync::mpsc::channel();
+            let sent = jobs.send(Job::ExtractModel {
+                session,
+                candidates,
+                model: self.local.model.clone(),
+                ack,
+            });
+            let Some(a) = sent.ok().and_then(|()| acked.recv().ok()) else {
+                return;
+            };
+            m.candidates += a.written;
+            n.approved += a.approved;
+            n.assistant_only += a.assistant_only;
+            n.already += a.already;
+        }
+        n.model = Some(m);
+        if self.stopped.load(Ordering::SeqCst) {
+            return;
+        }
+        guard.armed = false;
+        let _ = jobs.send(Job::ExtractEnd {
+            counts: n,
+            calls,
+            reply,
+        });
+    }
 }
 
 fn abs(p: &Path) -> PathBuf {

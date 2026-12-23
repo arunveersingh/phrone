@@ -53,102 +53,8 @@ pub fn parse_transcript(text: &str) -> Vec<Turn> {
     turns
 }
 
-/// Lowercase; every non-alphanumeric character becomes a space; whitespace collapsed.
-pub fn normalize(s: &str) -> String {
-    let mapped: String = s
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_lowercase().collect::<String>()
-            } else {
-                " ".to_string()
-            }
-        })
-        .collect();
-    mapped.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// A quote split at ellipses (`...`, `…`) into normalised fragments (R4).
-fn fragments(q: &str) -> Vec<String> {
-    q.replace('…', "...")
-        .split("...")
-        .map(normalize)
-        .filter(|f| !f.is_empty())
-        .collect()
-}
-
-/// Whether two normalised words match (decision 044 amendment 2): equal, or
-/// within 1 edit (shorter word 4–7 letters) or 2 edits (8 or more); a word of
-/// 3 letters or fewer must be equal.
-fn words_match(a: &str, b: &str) -> bool {
-    if a == b {
-        return true;
-    }
-    // The SHORTER word sets the allowance, so a word of 3 letters or fewer
-    // never fuzzy-matches a longer one ("can" vs "cant"; review F1).
-    let n = a.chars().count().min(b.chars().count());
-    let allowed = match n {
-        0..=3 => 0,
-        4..=7 => 1,
-        _ => 2,
-    };
-    // Unequal words are at least 1 edit apart, so `allowed == 0` rejects them.
-    levenshtein(a, b) <= allowed
-}
-
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut cur = vec![i + 1; b.len() + 1];
-        for (j, cb) in b.iter().enumerate() {
-            let sub = prev[j] + usize::from(ca != cb);
-            cur[j + 1] = sub.min(prev[j + 1] + 1).min(cur[j] + 1);
-        }
-        prev = cur;
-    }
-    prev[b.len()]
-}
-
-/// Whether every fragment occurs in `hay`, in order, as a run of matching
-/// whole words. Fragments of a quote are joined with " | " (see
-/// `quote_hay`); "|" never matches a word, so no fragment spans a gap.
-fn in_order(hay: &str, frags: &[String]) -> bool {
-    if frags.is_empty() {
-        return false;
-    }
-    let words: Vec<&str> = hay.split(' ').filter(|w| !w.is_empty()).collect();
-    let mut from = 0;
-    for f in frags {
-        let fw: Vec<&str> = f.split(' ').filter(|w| !w.is_empty()).collect();
-        if fw.is_empty() {
-            return false;
-        }
-        let found = (from..words.len()).find(|&start| {
-            start + fw.len() <= words.len()
-                && fw
-                    .iter()
-                    .zip(&words[start..start + fw.len()])
-                    .all(|(x, y)| *y != "|" && words_match(x, y))
-        });
-        match found {
-            Some(start) => from = start + fw.len(),
-            None => return false,
-        }
-    }
-    true
-}
-
-/// Number of words across a quote's fragments.
-fn word_count(frags: &[String]) -> usize {
-    frags.iter().map(|f| f.split(' ').count()).sum()
-}
-
-/// Text of a quote for containment checks: fragments joined across gaps.
-fn quote_hay(frags: &[String]) -> String {
-    frags.join(" | ")
-}
+pub use phrone_core::quote::normalize;
+use phrone_core::quote::{fragments, in_order, quote_hay, word_count};
 
 pub struct Evidence {
     pub turn: usize,
@@ -598,28 +504,9 @@ pub fn check(report: &Report, t: &Thresholds) -> BTreeMap<String, Verdict> {
 /// later, so every session counts as ended (R9). Only owner-approved items
 /// go in; each item's quotes are its statement and the reply.
 pub fn none_cassette(set: &str, transcript: &[Turn]) -> String {
-    use phrone_core::extract::{EXTRACTOR, Origin, Turn as RuleTurn, rules};
-    use phrone_core::turnlog::{Role, Standing};
-    const AT: &str = "2026-01-01T00:00:00.000Z";
-    const NOW: &str = "2026-01-01T00:30:00.000Z";
-    let turns: Vec<RuleTurn> = transcript
-        .iter()
-        .map(|t| {
-            let owner = t.role == "USER";
-            RuleTurn {
-                turn_id: format!("t{}", t.n),
-                role: if owner { Role::Owner } else { Role::Agent },
-                standing: if owner {
-                    Standing::HumanObserved
-                } else {
-                    Standing::Agent
-                },
-                text: t.text.clone(),
-                recorded_at: AT.into(),
-            }
-        })
-        .collect();
-    let items: Vec<Value> = rules(&turns, NOW)
+    use phrone_core::extract::{EXTRACTOR, Origin, rules};
+    let turns = rule_turns(transcript);
+    let items: Vec<Value> = rules(&turns, CASSETTE_NOW)
         .candidates
         .into_iter()
         .filter(|c| c.origin == Origin::OwnerApprovedProposal)
@@ -642,4 +529,168 @@ pub fn none_cassette(set: &str, transcript: &[Turn]) -> String {
     let mut out = serde_json::to_string_pretty(&v).unwrap_or_default();
     out.push('\n');
     out
+}
+
+/// Transcripts carry no times: every turn is at one fixed time, and `now`
+/// is 30 minutes later, so every session counts as ended (E1a R9).
+const CASSETTE_AT: &str = "2026-01-01T00:00:00.000Z";
+const CASSETTE_NOW: &str = "2026-01-01T00:30:00.000Z";
+
+/// A transcript as the rules' turns: owner turns `human_observed`.
+fn rule_turns(transcript: &[Turn]) -> Vec<phrone_core::extract::Turn> {
+    use phrone_core::turnlog::{Role, Standing};
+    transcript
+        .iter()
+        .map(|t| {
+            let owner = t.role == "USER";
+            phrone_core::extract::Turn {
+                turn_id: format!("t{}", t.n),
+                role: if owner { Role::Owner } else { Role::Agent },
+                standing: if owner {
+                    Standing::HumanObserved
+                } else {
+                    Standing::Agent
+                },
+                text: t.text.clone(),
+                recorded_at: CASSETTE_AT.into(),
+            }
+        })
+        .collect()
+}
+
+/// specs/E1b R18: the file name of a local cassette, `local-<model>-<set>.json`;
+/// every character of `model` outside `[A-Za-z0-9._-]` becomes `_`
+/// (model names may hold `:` and `/`, R1).
+pub fn local_cassette_name(model: &str, set: &str) -> String {
+    let safe: String = model
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("local-{safe}-{set}.json")
+}
+
+/// specs/E1b R18: local mode's output on a transcript as a T6 cassette, the
+/// file's exact text: the rules first (as `none_cassette`), then each
+/// window's prompt to `provider`, its answer parsed and checked (R9, R14).
+/// Only owner-approved items go in; each item's quotes are its statement
+/// and the owner's reply (R13's approval quote). A failed call or an answer
+/// that does not parse is an error: a recording is whole or not written.
+pub fn local_cassette(
+    set: &str,
+    transcript: &[Turn],
+    model: &str,
+    provider: &dyn phrone_core::provider::Provider,
+) -> Result<String, String> {
+    use phrone_core::extract::{EXTRACTOR, Origin, rules};
+    use phrone_core::model;
+    let turns = rule_turns(transcript);
+    let mut found = rules(&turns, CASSETTE_NOW).candidates;
+    for w in model::windows(&turns) {
+        let text = provider
+            .complete(&model::prompt(&w))
+            .map_err(|e| format!("model call: {e}"))?;
+        let items = model::parse_answer(&text).map_err(|e| format!("model answer: {e}"))?;
+        found.extend(model::check(&turns, &w, &items, CASSETTE_NOW).candidates);
+    }
+    let items: Vec<Value> = found
+        .into_iter()
+        .filter(|c| c.origin == Origin::OwnerApprovedProposal)
+        .enumerate()
+        .map(|(k, c)| {
+            let statement = c.content["statement"].clone();
+            serde_json::json!({
+                "id": format!("{set}-local-{}", k + 1),
+                "statement": statement,
+                "origin": c.origin.as_str(),
+                "quotes": [statement, c.content["approval"]["quote"]],
+            })
+        })
+        .collect();
+    let v = serde_json::json!({
+        "set": set,
+        "extractor": format!("{EXTRACTOR}+{}:{model}", model::EXTRACTOR),
+        "items": items,
+    });
+    let mut out = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
+    out.push('\n');
+    Ok(out)
+}
+
+/// specs/E1b R18: one local cassette's score.
+pub struct CassetteScore {
+    /// The file name.
+    pub file: String,
+    pub set: String,
+    pub report: Report,
+    pub verdicts: BTreeMap<String, Verdict>,
+    /// Whether the verified private transcript was there to locate quotes.
+    pub located: bool,
+}
+
+/// specs/E1b R18: every `local-*.json` in `dir`, by name, scored against
+/// `root/evals/golden/<set>.json` and checked against
+/// `root/evals/thresholds.toml`, with the transcript from
+/// `root/.private/eval-inputs/` when it is there and verified. A missing
+/// `dir` gives no scores. A file that does not parse, or whose set has no
+/// golden set, is an error naming it. It never fails on a bar (071 §7).
+pub fn score_cassettes(
+    dir: &std::path::Path,
+    root: &std::path::Path,
+) -> Result<Vec<CassetteScore>, String> {
+    let mut names: Vec<String> = match std::fs::read_dir(dir) {
+        Ok(rd) => rd
+            .filter_map(Result::ok)
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.starts_with("local-") && n.ends_with(".json"))
+            .collect(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+    };
+    names.sort();
+    let t_path = root.join("evals/thresholds.toml");
+    let t_text =
+        std::fs::read_to_string(&t_path).map_err(|e| format!("{}: {e}", t_path.display()))?;
+    let thresholds = parse_thresholds(&t_text)?;
+    let mut out = Vec::new();
+    for file in names {
+        let text = std::fs::read_to_string(dir.join(&file)).map_err(|e| format!("{file}: {e}"))?;
+        let cassette = load_cassette(&text).map_err(|e| format!("{file}: {e}"))?;
+        let plain = !cassette.set.is_empty()
+            && cassette
+                .set
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !plain {
+            return Err(format!(
+                "{file}: set {:?} is not a plain name ([A-Za-z0-9_-])",
+                cassette.set
+            ));
+        }
+        let g_path = root.join(format!("evals/golden/{}.json", cassette.set));
+        let g_text = std::fs::read_to_string(&g_path)
+            .map_err(|e| format!("{file}: no golden set {}: {e}", g_path.display()))?;
+        let gold = load_gold(&g_text).map_err(|e| format!("{file}: golden set: {e}"))?;
+        let transcript = std::fs::read(root.join(".private/eval-inputs").join(&gold.input_name))
+            .ok()
+            .filter(|b| verify_input(&gold, b).is_ok())
+            .and_then(|b| String::from_utf8(b).ok())
+            .map(|t| parse_transcript(&t));
+        let located = transcript.is_some();
+        let report = score(&gold, &cassette, transcript.as_deref().unwrap_or(&[]));
+        let verdicts = check(&report, &thresholds);
+        out.push(CassetteScore {
+            file,
+            set: cassette.set.clone(),
+            report,
+            verdicts,
+            located,
+        });
+    }
+    Ok(out)
 }

@@ -507,6 +507,7 @@ fn v1b_r2_health_and_extract_between_slices() {
         Ok(ExtractReply::Done(_)) => {}
         Ok(ExtractReply::Closed(e)) => panic!("extract: closed: {e}"),
         Ok(ExtractReply::Failed(e)) => panic!("extract: failed: {e}"),
+        Ok(ExtractReply::Busy) => panic!("extract: busy"),
         Err(e) => panic!("extract: no reply: {e:?}"),
     }
     assert_eq!(list(&answer(&a)).len(), 3);
@@ -708,6 +709,7 @@ fn v1b_r3_extract_between_slices_not_in_answer() {
         Ok(ExtractReply::Done(n)) => assert_eq!(n.approved, 1, "{n:?}"),
         Ok(ExtractReply::Closed(e)) => panic!("extract: closed: {e}"),
         Ok(ExtractReply::Failed(e)) => panic!("extract: failed: {e}"),
+        Ok(ExtractReply::Busy) => panic!("extract: busy"),
         Err(e) => panic!("extract: no reply: {e:?}"),
     }
     assert!(events(&db) > before, "precondition: the extract appended");

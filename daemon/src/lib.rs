@@ -13,6 +13,7 @@ pub mod decisions;
 pub mod health;
 pub mod http;
 pub mod limits;
+pub mod local;
 pub mod peer;
 mod spool;
 pub mod writer;
@@ -41,7 +42,8 @@ use http::{ReadError, Reader, Refusal, Request};
 use limits::{IDLE, MAX_CONNECTIONS, SeqCheck};
 use peer::ExeHasher;
 use writer::{
-    DecisionsReply, ExtractFilter, ExtractReply, Job, SharedMaster, TurnJob, TurnReply, Writer,
+    DecisionsReply, ExtractFilter, ExtractReply, Job, LocalSpec, SharedMaster, TurnJob, TurnReply,
+    Writer,
 };
 
 /// Everything the daemon needs; injected so tests use a fixed master key and
@@ -338,6 +340,20 @@ impl Running {
     /// The health report (R19).
     pub fn health(&self) -> Health {
         health_of(&self.shared)
+    }
+
+    /// Test seam (feature `testing`; specs/E1b R8): R8's per-call limit and
+    /// last start time for the runs that follow.
+    #[cfg(feature = "testing")]
+    pub fn set_model_limits(&self, call: std::time::Duration, last_start: std::time::Duration) {
+        let _ = self.shared.jobs.send(Job::ModelLimits { call, last_start });
+    }
+
+    /// Test seam (feature `testing`; specs/E1b R5): send the writer its
+    /// `Stop` job, as `stop` does, without consuming the `Running`.
+    #[cfg(feature = "testing")]
+    pub fn stop_writer(&self) {
+        let _ = self.shared.jobs.send(Job::Stop);
     }
 
     /// specs/D2 design §1.3: one spool scan now (as the 5 s timer does).
@@ -891,10 +907,14 @@ fn extract(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
     let invalid = |d: &str| problem(sh, 400, "invalid-field", d, None);
     if let Some(k) = body
         .keys()
-        .find(|k| k.as_str() != "host" && k.as_str() != "session_id")
+        .find(|k| !["host", "session_id", "mode", "model", "port"].contains(&k.as_str()))
     {
         return invalid(&format!("unknown field {k:?}"));
     }
+    let local = match local_fields(&body) {
+        Ok(l) => l,
+        Err(d) => return invalid(d),
+    };
     let mut filter = ExtractFilter::default();
     for (k, slot) in [
         ("host", &mut filter.host),
@@ -910,22 +930,42 @@ fn extract(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
         return invalid("session_id needs host");
     }
     let (tx, rx) = mpsc::channel();
-    let reply = sh
-        .jobs
-        .send(Job::Extract { filter, reply: tx })
-        .ok()
-        .and_then(|()| rx.recv().ok());
+    let job = match local {
+        None => Job::Extract { filter, reply: tx },
+        Some(local) => Job::ExtractLocal {
+            filter,
+            local,
+            jobs: sh.jobs.clone(),
+            reply: tx,
+        },
+    };
+    let reply = sh.jobs.send(job).ok().and_then(|()| rx.recv().ok());
     match reply {
-        Some(ExtractReply::Done(n)) => json_resp(
-            200,
-            &json!({
+        Some(ExtractReply::Done(n)) => {
+            let mut a = json!({
                 "sessions": n.sessions,
                 "proposals": n.proposals,
                 "approved": n.approved,
                 "assistant_only": n.assistant_only,
                 "already": n.already,
                 "waiting": n.waiting,
-            }),
+            });
+            // specs/E1b R12: the model fields, in a local run only.
+            if let (Some(m), Some(o)) = (n.model, a.as_object_mut()) {
+                o.insert("model_candidates".into(), m.candidates.into());
+                o.insert("model_dropped".into(), m.dropped.into());
+                o.insert("left_to_rules".into(), m.left_to_rules.into());
+                o.insert("model_failed".into(), m.failed.into());
+                o.insert("not_reached".into(), m.not_reached.into());
+            }
+            json_resp(200, &a)
+        }
+        Some(ExtractReply::Busy) => problem(
+            sh,
+            409,
+            "busy",
+            "a local extraction is already running",
+            None,
         ),
         Some(ExtractReply::Closed(e)) => problem(
             sh,
@@ -943,6 +983,46 @@ fn extract(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
         ),
         None => problem(sh, 503, "unavailable", "the writer is not running", None),
     }
+}
+
+/// specs/E1b R1: the default port of a local runtime (Ollama's).
+const DEFAULT_PORT: u16 = 11434;
+
+/// specs/E1b R1: `mode`, `model` and `port` of an extract body. `None` is
+/// mode none; an error is the `invalid-field` detail.
+fn local_fields(body: &Map<String, Value>) -> Result<Option<LocalSpec>, &'static str> {
+    let local = match body.get("mode") {
+        None => false,
+        Some(Value::String(m)) if m == "none" => false,
+        Some(Value::String(m)) if m == "local" => true,
+        Some(_) => return Err("mode must be \"none\" or \"local\""),
+    };
+    if !local {
+        if body.contains_key("model") || body.contains_key("port") {
+            return Err("model and port are only for mode local");
+        }
+        return Ok(None);
+    }
+    let model = match body.get("model") {
+        Some(Value::String(m))
+            if (1..=200).contains(&m.chars().count())
+                && m.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "._:/-".contains(c)) =>
+        {
+            m.clone()
+        }
+        Some(_) => return Err("model must be 1 to 200 characters of [A-Za-z0-9._:/-]"),
+        None => return Err("mode local needs a model"),
+    };
+    let port = match body.get("port") {
+        None => DEFAULT_PORT,
+        Some(v) => v
+            .as_u64()
+            .filter(|p| (1..=65535).contains(p))
+            .and_then(|p| u16::try_from(p).ok())
+            .ok_or("port must be an integer from 1 to 65535")?,
+    };
+    Ok(Some(LocalSpec { model, port }))
 }
 
 /// `GET /v0/decisions` (specs/V1 R1-R7; decision 067): read-only, only
@@ -1098,6 +1178,9 @@ fn health_json(h: &Health) -> Value {
             "candidates": h.extract.candidates,
             "skipped_sessions": h.extract.skipped_sessions,
             "unreadable_turns": h.extract.unreadable_turns,
+            "model_calls": h.extract.model_calls,
+            "model_failed": h.extract.model_failed,
+            "last_mode": h.extract.last_mode,
         },
     })
 }

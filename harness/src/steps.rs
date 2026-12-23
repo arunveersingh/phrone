@@ -70,7 +70,7 @@ pub fn registry() -> Registry {
         s15_labelled_owner_only,
     );
     r.register("your approval is still captured", s15_approval_captured);
-    // S8, S9 and S19 case 1 (specs/E1a R23)
+    // S8, S9 and S19 (specs/E1a R23; S19 case 2: specs/E1b R16)
     use crate::extract_steps as e;
     r.register("the assistant proposes", e::assistant_proposes);
     r.register("the session ends without your approval", e::session_ends);

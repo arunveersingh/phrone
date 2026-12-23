@@ -1,0 +1,13 @@
+# E1b — Tasks
+- [x] Tests first (separate test author, sees only the spec): core quote + model, daemon local client + extract, cli flags, no_tcp, S19 steps, eval_local
+- [x] Move T6's matcher to core/src/quote.rs (harness uses it)
+- [x] core/src/model.rs (windows, prompt, parse, check)
+- [x] daemon/src/local.rs (loopback client)
+- [x] writer: model thread, ExtractModel / ExtractEnd, busy, index for local-v1
+- [x] API + CLI (mode, model, port; 409; 15 min)
+- [x] no_tcp exemption; S19 steps; eval_local
+- [x] scripts/ci.sh green
+- [x] Mutation (full run before merge): specs/E1b/mutation.md
+- [x] Independent review; findings fixed test-first
+- [ ] At merge: owner unlock for S19 Status (protected) → needs_you
+- [ ] Backlog + board + PLAN

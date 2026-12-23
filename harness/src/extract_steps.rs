@@ -1,4 +1,5 @@
-//! Steps for S8, S9 and S19 case 1 (specs/E1a R23).
+//! Steps for S8, S9 and S19 (specs/E1a R23; case 2, mode local: specs/E1b
+//! R16).
 //!
 //! Each run uses the real daemon in process and the real rules: the steps
 //! collect a session's turns, write them to `turns.db`, ask the daemon for
@@ -9,7 +10,10 @@
 //! old). The daemon stamps turns with the real clock, so the S8 and S9
 //! turns are appended to `turns.db` directly, with a fixed clock (31 minutes
 //! back when the session must have ended), while the daemon is stopped.
-//! S19 case 1 captures its simulated week live through `POST /v0/turns`.
+//! S19 captures its simulated week live through `POST /v0/turns`. In mode
+//! local (case 2) one session that ended is added first, so the model is
+//! asked (E1b R10), and the daemon calls the harness's fake runtime on
+//! loopback (`fake_runtime`, R17).
 
 use std::io::{Read, Write as _};
 use std::os::unix::net::UnixStream;
@@ -50,8 +54,10 @@ pub struct ExtractWorld {
     /// S19: the LLM mode named by the Given step.
     mode: Option<String>,
     /// Calls made to an LLM provider. Mode none builds none (R17), so
-    /// nothing can raise it; E1b's local mode will.
+    /// nothing can raise it; in mode local, the fake runtime's requests.
     provider_calls: usize,
+    /// S19 case 2 (E1b R16, R17): the fake runtime of mode local.
+    runtime: Option<crate::fake_runtime::FakeRuntime>,
     /// The extract answer and the rule candidates written, once run.
     answer: Option<Value>,
     candidates: Vec<Candidate>,
@@ -126,6 +132,7 @@ impl ExtractWorld {
             ended: false,
             mode: None,
             provider_calls: 0,
+            runtime: None,
             answer: None,
             candidates: Vec::new(),
         })
@@ -190,6 +197,23 @@ impl ExtractWorld {
         Ok(())
     }
 
+    /// E1b R16, R17: the fake runtime's address in mode local.
+    pub fn runtime_addr(&self) -> Option<std::net::SocketAddr> {
+        self.runtime
+            .as_ref()
+            .map(crate::fake_runtime::FakeRuntime::addr)
+    }
+
+    /// E1b R16: requests the fake runtime received (0 in mode none).
+    pub fn model_calls(&self) -> usize {
+        self.provider_calls
+    }
+
+    /// The extract answer once the run is done.
+    pub fn answer(&self) -> Option<&Value> {
+        self.answer.as_ref()
+    }
+
     /// S8, S9: store the session, extract once, read the candidates.
     fn run(&mut self) -> Result<(), String> {
         if self.answer.is_some() {
@@ -199,7 +223,7 @@ impl ExtractWorld {
         stop(self.start()?)?;
         self.append_turns()?;
         let running = self.start()?;
-        let answer = extract(&running)?;
+        let answer = extract(&running, &json!({}))?;
         stop(running)?;
         self.answer = Some(answer);
         self.candidates = self.read_candidates()?;
@@ -267,10 +291,11 @@ fn connect(r: &Arc<phroned::Running>) -> Result<(UnixStream, std::thread::JoinHa
     Ok((client, t))
 }
 
-/// `POST /v0/extract {}` as the verified binary; the answer on 200.
-fn extract(r: &Arc<phroned::Running>) -> Result<Value, String> {
+/// `POST /v0/extract <body>` as the verified binary; the answer on 200.
+fn extract(r: &Arc<phroned::Running>, body: &Value) -> Result<Value, String> {
     let (mut s, t) = connect(r)?;
-    let body = b"{}";
+    let body = body.to_string();
+    let body = body.as_bytes();
     let head = format!(
         "POST /v0/extract HTTP/1.1\r\nHost: phroned\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -472,16 +497,16 @@ pub fn added_listed(w: &mut World, _text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// S19: Given LLM mode is <mode>. Only `none` exists (R17); `local` is
-/// E1b's.
+/// S19: Given LLM mode is <mode>: `none` (E1a R17) or `local` (E1b R16);
+/// cloud is E1c's.
 pub fn llm_mode(w: &mut World, text: &str) -> Result<(), String> {
     let mode = text
         .strip_prefix("LLM mode is")
         .map(str::trim)
         .unwrap_or("");
-    if mode != "none" {
+    if mode != "none" && mode != "local" {
         return Err(format!(
-            "LLM mode {mode:?} is not built yet (E1b, E1c): only none (R17)"
+            "LLM mode {mode:?} is not built yet (E1c): only none and local"
         ));
     }
     let mut x = ExtractWorld::new()?;
@@ -490,13 +515,36 @@ pub fn llm_mode(w: &mut World, text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// S19 case 1: When a whole simulated week runs: a week of the
-/// simulator's sessions, captured live, with proposals and replies, then
-/// extraction in mode none (R18).
+/// The model name S19 case 2 asks the fake runtime for.
+const S19_MODEL: &str = "s19-fake";
+
+/// S19: When a whole simulated week runs: a week of the simulator's
+/// sessions, captured live, with proposals and replies, then extraction in
+/// the mode set (E1a R18). Mode local (E1b R16) first adds one session
+/// that ended, so the model is asked, and extracts against a fake runtime
+/// on loopback.
 pub fn simulated_week(w: &mut World, _text: &str) -> Result<(), String> {
     let x = world(w)?;
-    if x.mode.as_deref() != Some("none") {
-        return Err("no LLM mode was set".into());
+    let local = match x.mode.as_deref() {
+        Some("none") => false,
+        Some("local") => true,
+        _ => return Err("no LLM mode was set".into()),
+    };
+    if local {
+        // A first start creates the stores; then one ended session.
+        stop(x.start()?)?;
+        x.turns = vec![
+            (
+                Role::Agent,
+                "We could use SQLite for the store, since it is simple and local.".into(),
+            ),
+            (Role::Owner, "yes".into()),
+        ];
+        x.ended = true;
+        x.append_turns()?;
+        let rt = crate::fake_runtime::FakeRuntime::start(|_| "{\"decisions\": []}".to_string())
+            .map_err(|e| format!("fake runtime: {e}"))?;
+        x.runtime = Some(rt);
     }
     // 3 hosts × 2 sessions, a turn every 1 to 6 hours of virtual time:
     // 360 turns span more than a week (checked below).
@@ -549,28 +597,54 @@ pub fn simulated_week(w: &mut World, _text: &str) -> Result<(), String> {
             return Err(format!("turn {}: {d:?}", t.seq));
         }
     }
-    let answer = extract(&running)?;
+    let body = match x.runtime_addr() {
+        Some(a) => json!({"mode": "local", "model": S19_MODEL, "port": a.port()}),
+        None => json!({}),
+    };
+    let answer = extract(&running, &body)?;
     stop(running)?;
     if answer["proposals"].as_u64().unwrap_or(0) == 0 {
         return Err(format!("the week held no proposal to extract: {answer}"));
     }
+    x.provider_calls = x.runtime.as_ref().map_or(0, |r| r.requests());
     x.answer = Some(answer);
     Ok(())
 }
 
-/// S19: Then zero network calls are made: extraction ran in mode none and
-/// no provider was built or called (R17, R18; the source checks hold the
-/// rest: no TCP or UDP socket in cli, core or daemon).
+/// S19: Then zero network calls are made.
+/// - Mode none (E1a R17, R18): extraction ran and no provider was built or
+///   called.
+/// - Mode local (E1b R16): extraction ran as a local run, every model call
+///   went to the fake runtime on loopback and succeeded, and at least one
+///   was made. The daemon's client connects only to `127.0.0.1` or `::1`
+///   (R6); the source checks hold the rest (no other TCP or UDP socket in
+///   cli, core or daemon, `daemon/tests/no_tcp.rs`).
 pub fn zero_network_calls(w: &mut World, _text: &str) -> Result<(), String> {
     let x = world(w)?;
-    if x.mode.as_deref() != Some("none") {
-        return Err(format!("mode {:?}", x.mode));
-    }
-    if x.answer.is_none() {
+    let Some(answer) = x.answer.as_ref() else {
         return Err("nothing ran".into());
-    }
-    if x.provider_calls != 0 {
-        return Err(format!("{} provider calls", x.provider_calls));
+    };
+    match x.mode.as_deref() {
+        Some("none") => {
+            if x.provider_calls != 0 {
+                return Err(format!("{} provider calls", x.provider_calls));
+            }
+            if answer.get("model_candidates").is_some() {
+                return Err(format!("mode none ran a local run: {answer}"));
+            }
+        }
+        Some("local") => {
+            if x.runtime_addr().is_none_or(|a| !a.ip().is_loopback()) {
+                return Err(format!("no loopback runtime: {:?}", x.runtime_addr()));
+            }
+            if x.provider_calls == 0 {
+                return Err("mode local made no model call".into());
+            }
+            if answer["model_failed"] != json!(0) {
+                return Err(format!("a model call failed: {answer}"));
+            }
+        }
+        other => return Err(format!("mode {other:?}")),
     }
     Ok(())
 }

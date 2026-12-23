@@ -1256,8 +1256,10 @@ fn r17_provider_trait_and_mode_none_only() {
     let dynp: &dyn Provider = &p;
     assert!(dynp.complete("x").is_ok());
     assert_eq!(p.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    // specs/E1b R1 (decision 071 §5) adds mode `local`; the match stays
+    // exhaustive, so a further mode (E1c) must be added here knowingly.
     match Mode::None {
-        Mode::None => {}
+        Mode::None | Mode::Local => {}
     }
 }
 

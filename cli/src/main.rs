@@ -167,7 +167,7 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
 
 /// Flags of the admin commands: values by name, and the switches seen.
 fn flags(
@@ -212,19 +212,53 @@ fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Repo
         args.get(1).map(String::as_str),
     );
     if sub.0 == Some("extract") {
-        // specs/E1a R15.
-        let (v, _) = match flags(&args[1..], &["--host", "--session", "--home"], &[]) {
+        // specs/E1a R15, E1b R2.
+        let (v, _) = match flags(
+            &args[1..],
+            &[
+                "--host",
+                "--session",
+                "--home",
+                "--mode",
+                "--model",
+                "--port",
+            ],
+            &[],
+        ) {
             Ok(x) => x,
             Err(e) => return usage(e),
         };
         if v.contains_key("--session") && !v.contains_key("--host") {
             return usage("--session needs --host".into());
         }
+        let mode = match v.get("--mode").map(String::as_str) {
+            None | Some("none") => phrone_core::provider::Mode::None,
+            Some("local") => phrone_core::provider::Mode::Local,
+            Some(m) => return usage(format!("--mode is none or local, not {m:?}")),
+        };
+        if mode != phrone_core::provider::Mode::Local
+            && (v.contains_key("--model") || v.contains_key("--port"))
+        {
+            return usage("--model and --port need --mode local".into());
+        }
+        if mode == phrone_core::provider::Mode::Local && !v.contains_key("--model") {
+            return usage("--mode local needs --model".into());
+        }
+        let port = match v.get("--port") {
+            None => None,
+            Some(p) => match p.parse::<u16>() {
+                Ok(n) if n > 0 => Some(n),
+                _ => return usage(format!("--port is 1 to 65535, not {p:?}")),
+            },
+        };
         return match find_home(v.get("--home").cloned(), phrone_home, home) {
             Ok(h) => phrone_cli::extract::run(
                 &h,
                 v.get("--host").map(String::as_str),
                 v.get("--session").map(String::as_str),
+                mode,
+                v.get("--model").map(String::as_str),
+                port,
             ),
             Err(e) => usage(e),
         };

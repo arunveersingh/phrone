@@ -28,6 +28,12 @@ phroned = { path = "../daemon" }
 # tests/sim/daemon.rs.
 phrone = { path = "../cli" }
 
+[dev-dependencies]
+# specs/E1b R16: the tests read `phroned::local::connected()` (feature
+# `testing`); a dev-dependency, so a normal build of the harness library
+# does not enable it.
+phroned = { path = "../daemon", features = ["testing"] }
+
 [[test]]
 name = "lifecycle"
 path = "../tests/properties/lifecycle.rs"

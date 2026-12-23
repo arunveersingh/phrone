@@ -319,7 +319,7 @@ fn assistant_only(proposal_turn: &str, item: usize, statement: &str) -> Candidat
 
 /// R9: the last turn is at least 30 minutes older than `now`. A time that
 /// does not parse never ends a session (waiting is safe).
-fn session_ended(turns: &[Turn], now: &str) -> bool {
+pub fn session_ended(turns: &[Turn], now: &str) -> bool {
     let (Some(last), Some(now)) = (
         turns.last().and_then(|t| millis(&t.recorded_at)),
         millis(now),
@@ -428,6 +428,22 @@ fn find_marker(s: &str) -> Option<(usize, usize)> {
 }
 
 /// R3.
+/// specs/E1b R9.2: whether the rules treat `text` as a proposal (R3).
+pub fn is_proposal_turn(text: &str) -> bool {
+    is_proposal(text)
+}
+
+/// specs/E1b R9.3: how R6's classifier reads `reply_text` as the answer
+/// to `proposal_text`: `None` for a rejection, else `Some("clear")` (clear
+/// or a chosen letter) or `Some("uncertain")` (uncertain, or not classed).
+pub fn reply_certainty(proposal_text: &str, reply_text: &str) -> Option<&'static str> {
+    match classify(reply_text, &parse(proposal_text)) {
+        Reply::Reject => None,
+        Reply::Clear | Reply::Letter(_) => Some("clear"),
+        Reply::Uncertain | Reply::Nothing => Some("uncertain"),
+    }
+}
+
 fn is_proposal(text: &str) -> bool {
     prose_lines(text).iter().any(|l| find_marker(l).is_some())
 }
@@ -476,7 +492,7 @@ fn statement(text: &str) -> String {
 }
 
 /// The first `n` characters of `s`.
-fn cut(s: &str, n: usize) -> String {
+pub(crate) fn cut(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
@@ -593,7 +609,7 @@ fn classify(raw: &str, p: &Parsed) -> Reply {
 }
 
 /// R7: a change marker outside code blocks.
-fn has_change_marker(text: &str) -> bool {
+pub fn has_change_marker(text: &str) -> bool {
     prose_lines(text).iter().any(|l| {
         let low = l.to_ascii_lowercase();
         CHANGE_MARKERS.iter().any(|m| low.contains(m))

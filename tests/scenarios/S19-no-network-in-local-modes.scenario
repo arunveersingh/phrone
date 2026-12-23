@@ -1,6 +1,6 @@
 Scenario: S19 LLM mode none or local
 Serves: decision 014 (LLM modes, local first)
-Status: pending(E1 extractor and LLM modes)
+Status: active
 
 # Case 1: mode none
 Given LLM mode is none

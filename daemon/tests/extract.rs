@@ -650,8 +650,9 @@ fn r16_health_extract() {
     let mut c = fx.conn();
     assert_eq!(
         health_extract(&mut c),
-        json!({"last_run_at": null, "candidates": 0, "skipped_sessions": 0, "unreadable_turns": 0}),
-        "before any run"
+        json!({"last_run_at": null, "candidates": 0, "skipped_sessions": 0, "unreadable_turns": 0,
+               "model_calls": 0, "model_failed": 0, "last_mode": null}),
+        "before any run (specs/E1b R12 adds the three model keys)"
     );
     three_sessions(&mut c);
     extract_ok(&mut c, &json!({}));
@@ -665,13 +666,20 @@ fn r16_health_extract() {
     assert_eq!(h["skipped_sessions"], json!(0), "{h}");
     // Decision 064 (R16): the last run left nothing out.
     assert_eq!(h["unreadable_turns"], json!(0), "{h}");
+    // specs/E1b R12: a rules-only run is mode none and calls no model.
+    assert_eq!(h["last_mode"], json!("none"), "{h}");
+    assert_eq!(h["model_calls"], json!(0), "{h}");
+    assert_eq!(h["model_failed"], json!(0), "{h}");
     let mut keys: Vec<&String> = h.as_object().expect("object").keys().collect();
     keys.sort();
     assert_eq!(
         keys,
         vec![
             "candidates",
+            "last_mode",
             "last_run_at",
+            "model_calls",
+            "model_failed",
             "skipped_sessions",
             "unreadable_turns"
         ]
