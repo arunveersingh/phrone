@@ -12,12 +12,6 @@ needs_you:
   blocks:
   - E1b
   since: '2026-12-22 15:18'
-- id: Y44
-  title: 'T9d: add your trailer to merge (ci.sh change approved 2026-12-22)'
-  ask: 'You approved option A on 2026-12-22 and unlocked the protected files. Done on wp/T9d (rebased on main): review M1 (WARNING at top level, PASS test (N load-sensitive skipped)), L1 (PHRONE_SKIP_SCENARIOS only inside CI), L3 (list read robustly); L2 and L4 recorded in specs/T9d/design.md. ci.sh edited with the Edit tool only. CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness (11/11, after one fix of my own test change in cd68382) PASS; guard FAIL with exactly the expected 3: a5549f9 and 19199f0 R1 scripts/ci.sh, 19199f0 R3 tests/ci/ci_gates_test.sh (and cd68382 R3, the same file). Your step: squash the branch into one commit carrying your trailer (commands in the session), then rm .phrone-dev/owner-approval. I then run the guard gate, merge and record.'
-  blocks:
-  - T9d
-  since: '2026-12-22 14:53'
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
   ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
@@ -65,14 +59,6 @@ items:
   - T6c
   status: ready
   note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
-- id: T9d
-  wp: WP-T
-  title: 'Load flakes: S15 and S13 tests assert a live store and fail (turn spooled) under a mutation run''s load; decide a test deadline or accept spooled-then-replayed (specs/D3/mutation.md, end)'
-  spec: specs/D3/mutation.md "Load flakes"; D2 R5
-  depends: []
-  status: needs_you
-  note: 'Decision 062 §4: also daemon spool_limits replay_never_blocks_when_an_entry_is_swapped_for_a_fifo and health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo: one call each over the 5 s guard in E1a CI run 1 (owner cargo test beside CI); alone 5/5 pass. Also harness tests/adapters/owner_only.rs (S15 r18): one turn spooled instead of stored in the harness gate''s nested test run (E1a CI run 3, 2026-12-08); passed in the main test gate of the same run and 10/10 alone. Also cli/tests/turn.rs silence_spools_within_the_deadline_plus_15_ms: 128 ms against 50 ms in the harness gate nested run (T6c CI run 2, 2026-12-09); 3/3 alone; harness gate alone PASS.'
-  answer: 'Owner answered Y34 on 2026-12-21 (A): decision 072. Skip the named load-sensitive tests in the harness nested run and mutation runs, each listed with its reason; they still run in the main test gate; no assertion or deadline changes. Examine harness case 11 (Y12): add it only if it fails for load alone, else fix it. Tier 2.'
 - id: C2c
   wp: WP1
   title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
@@ -397,6 +383,10 @@ done:
   title: 'V1 costs: a decisions read is sliced on the writer thread (decision 070)'
   commit: 42cec11
   when: 2026-12-22 14:47
+- id: T9d
+  title: 'Load-sensitive tests skipped by name in nested and mutation runs (decision 072)'
+  commit: 3770f6b
+  when: 2026-12-23 12:14
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -586,9 +576,10 @@ log:
 - 2026-12-23 04:31 D2a started (spec)
 - '2026-12-23 04:35 D2a to needs_you (Y47): anchor.published events, a read route, a stated limit; spec draft on wp/D2a'
 - '2026-12-23 04:35 idle: nothing ready (T9d waits Y44, R1a Y46, D2a Y47; the rest depend on them)'
+- '2026-12-23 12:14 T9d merged (3770f6b) with the owner''s trailer (Y44 done); guard PASS on the squash; earlier branch CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness 11/11 PASS'
 health:
-  tests: 'V1b (main 42cec11): CI run 4 fmt, clippy, test (2133 passed, 0 failed, 28 ignored), deny, guard, coverage PASS; harness case 11 FAIL (S13/S15 load flakes, T9d), harness re-run PASS'
+  tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
   mutants_caught: 'V1b store stored_range + daemon writer slices (58 in-diff): 47 caught, 7 unviable, 0 missed, 4 timeouts explained (specs/V1b/mutation.md); V1d cli Deadlined settle (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-22 14:47
+  last_run: 2026-12-23 12:14
