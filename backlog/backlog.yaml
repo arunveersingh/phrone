@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D2a
+  title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
+  step: spec (to decision 074)
+  round: 1
+  since: '2026-12-24 01:42'
+  tests: '-'
 needs_you:
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
@@ -212,7 +218,7 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: ready
+  status: in_progress
   answer2: 'Owner answered Y47 on 2026-12-23 (A/A/A): decision 074. No anchor.published events; read route GET /v0/anchor; replaced binaries a stated limit in T2. Spec draft on wp/D2a: drop the draft status before tests.'
   answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
 done:
