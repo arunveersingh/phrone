@@ -10,4 +10,11 @@ minimum_test_timeout = 20.0
 #   concurrent_writes_one_order_chain_verifies: D1, 16 x 50 turns, about 15 s;
 #     catches no writer.rs mutant the other tests miss
 #     (specs/D1/mutation.md, "Writer test out of the mutation suite").
-additional_cargo_test_args = ["--", "--skip", "r3_deep_chain_and_wide_fan_in", "--skip", "concurrent_writes_one_order_chain_verifies"]
+#   Load-sensitive tests (decision 072, specs/T9d; the list and reasons are
+#   in scripts/load-sensitive.txt): they pass alone and in CI's main test
+#   gate, and fail only under load, as in a mutation run.
+#   r18_s15_owner_only_host_turns_are_stored_and_labelled_owner_only,
+#   replay_never_blocks_when_an_entry_is_swapped_for_a_fifo,
+#   health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo,
+#   silence_spools_within_the_deadline_plus_15_ms.
+additional_cargo_test_args = ["--", "--skip", "r3_deep_chain_and_wide_fan_in", "--skip", "concurrent_writes_one_order_chain_verifies", "--skip", "r18_s15_owner_only_host_turns_are_stored_and_labelled_owner_only", "--skip", "replay_never_blocks_when_an_entry_is_swapped_for_a_fifo", "--skip", "health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo", "--skip", "silence_spools_within_the_deadline_plus_15_ms"]

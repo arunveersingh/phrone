@@ -32,7 +32,7 @@ done
 [ -n "$selected" ] || selected="$ALL_GATES"
 
 REASON_FILE="$(mktemp "${TMPDIR:-/tmp}/phrone-ci.XXXXXX")" || exit 2
-trap 'rm -f "$REASON_FILE" "$REASON_FILE.rc"' EXIT INT TERM
+trap 'rm -f "$REASON_FILE" "$REASON_FILE.rc" "$REASON_FILE.skips"' EXIT INT TERM
 
 # need <binary>: on a missing tool, record the reason (outside the gate's output,
 # so nothing a gate prints can fake or replace it) and fail.
@@ -45,8 +45,46 @@ need() {
 
 gate_fmt()    { need cargo && need cargo-fmt && cargo fmt --all --check; }
 gate_clippy() { need cargo && need cargo-clippy && cargo clippy --workspace --all-targets --all-features -- -D warnings; }
+# specs/T9d (decision 072): in a nested run, or with
+# PHRONE_SKIP_LOAD_SENSITIVE=1 (the harness copies), the tests listed in
+# scripts/load-sensitive.txt are skipped, each with a SKIP line. A top-level
+# run skips nothing.
+load_skips() {
+  skip_args=""
+  skip_scen=""
+  skip_n=0
+  if [ "$nested" = 1 ] || [ "${PHRONE_SKIP_LOAD_SENSITIVE:-}" = 1 ]; then
+    [ -f scripts/load-sensitive.txt ] || return 0
+    # T9d review L3: the last line is read without a trailing newline, and
+    # an entry with no name is ignored.
+    while read -r kind name _rest || [ -n "$kind" ]; do
+      [ -n "$name" ] || continue
+      case "$kind" in
+        test) skip_args="$skip_args --skip $name" ;;
+        scenario) skip_scen="${skip_scen:+$skip_scen }$name" ;;
+        *) continue ;;
+      esac
+      skip_n=$((skip_n + 1))
+      echo "SKIP $name (load-sensitive, decision 072)"
+    done <scripts/load-sensitive.txt
+    # T9d review M1: at top level the variable is never a quiet skip.
+    if [ "$nested" != 1 ] && [ "$skip_n" -gt 0 ]; then
+      echo "WARNING: PHRONE_SKIP_LOAD_SENSITIVE=1 outside a nested run: $skip_n load-sensitive tests are skipped (decision 072 §2 expects none at top level)"
+    fi
+  fi
+  # The gate loop puts the count on the PASS line (M1).
+  echo "$skip_n" >"$REASON_FILE.skips"
+}
 gate_test()   {
-  need cargo && cargo test --workspace --all-features -- --show-output || return 1
+  need cargo || return 1
+  load_skips
+  if [ -n "$skip_scen" ]; then
+    export PHRONE_SKIP_SCENARIOS="$skip_scen"
+  else
+    unset PHRONE_SKIP_SCENARIOS
+  fi
+  # shellcheck disable=SC2086 # skip_args is a word list by design
+  cargo test --workspace --all-features -- --show-output $skip_args || return 1
   # specs/T4 R9: property tests again with a random seed. The seed is printed
   # (proptest seed: PHRONE_PROPTEST_SEED=...) so a failure can be replayed.
   # Y12 (owner OK 2026-11-10): a nested run (a copy made by the harness tests)
@@ -56,8 +94,9 @@ gate_test()   {
   elif [ -f tests/properties/generator.rs ]; then
     echo "property tests, random seed:"
     # Decision 056 §4 (T9b): the T9 simulated-owner tests read the same seed.
+    # shellcheck disable=SC2086
     PHRONE_PROPTEST_RANDOM=1 cargo test -p phrone-harness --all-features --test generator --test sim_chaos --test invariants \
-      --test owner_policy --test owner_plan --test owner_run -- --show-output
+      --test owner_policy --test owner_plan --test owner_run -- --show-output $skip_args
   fi
 }
 # Y20 C (owner OK 2026-11-22): deny runs offline against the local copy of the
@@ -129,10 +168,13 @@ for g in $selected; do
   : >"$REASON_FILE"
   # POSIX sh has no pipefail: the gate writes its own exit status to a file.
   # A missing status file (gate killed) counts as failure, never as a pass.
-  rm -f "$REASON_FILE.rc"
+  rm -f "$REASON_FILE.rc" "$REASON_FILE.skips"
   { gate_"$g" 2>&1; echo $? >"$REASON_FILE.rc"; } | sed 's/^/  /'
   rc=$(cat "$REASON_FILE.rc" 2>/dev/null || echo 1)
-  if [ "$rc" -eq 0 ]; then
+  skips=$(cat "$REASON_FILE.skips" 2>/dev/null || echo 0)
+  if [ "$rc" -eq 0 ] && [ "$skips" -gt 0 ] 2>/dev/null; then
+    echo "PASS $g ($skips load-sensitive skipped)"
+  elif [ "$rc" -eq 0 ]; then
     echo "PASS $g"
   else
     failed=1

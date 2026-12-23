@@ -2,7 +2,8 @@
 //!
 //! Loads every `tests/scenarios/*.scenario` in the workspace, prints one line
 //! per scenario (`PASS S<n>`, `PENDING S<n> (<reason>)`, `FAIL S<n>: ...`)
-//! and the summary `scenarios: P passed, N pending, F failed`, then fails if
+//! and the summary `scenarios: P passed, N pending, K skipped, F failed`
+//! (`SKIP S<n>` and K: specs/T9d, decision 072), then fails if
 //! any scenario failed or did not parse, or the ids are not exactly 1..=22.
 //!
 //! Step definitions come from `phrone_harness::steps::registry()` (C3 binds
@@ -11,7 +12,7 @@
 
 use std::path::Path;
 
-use phrone_harness::scenario::{Outcome, check_ids, load_dir};
+use phrone_harness::scenario::{Outcome, check_ids, load_dir, skipped_in};
 
 #[test]
 fn scenarios() {
@@ -21,7 +22,15 @@ fn scenarios() {
     let registry = phrone_harness::steps::registry();
     let loaded = load_dir(&dir);
 
-    let (mut passed, mut pending, mut failed) = (0usize, 0usize, 0usize);
+    // specs/T9d R3, R4 (decision 072): load-sensitive scenarios named by a
+    // nested CI run; each is reported, never dropped silently.
+    let var = |k: &str| std::env::var(k).ok();
+    let skip = skipped_in(
+        var("PHRONE_SKIP_SCENARIOS").as_deref(),
+        var("PHRONE_CI_NESTED").as_deref(),
+        var("PHRONE_SKIP_LOAD_SENSITIVE").as_deref(),
+    );
+    let (mut passed, mut pending, mut failed, mut skipped) = (0usize, 0usize, 0usize, 0usize);
     let mut ids: Vec<u8> = Vec::new();
     let mut failures: Vec<String> = Vec::new();
 
@@ -35,6 +44,11 @@ fn scenarios() {
             }
             Ok(scenario) => {
                 ids.push(scenario.id);
+                if skip.contains(&scenario.id) {
+                    skipped += 1;
+                    println!("SKIP S{} (load-sensitive, decision 072)", scenario.id);
+                    continue;
+                }
                 match registry.run(scenario) {
                     Outcome::Pass => {
                         passed += 1;
@@ -55,7 +69,7 @@ fn scenarios() {
         }
     }
 
-    println!("scenarios: {passed} passed, {pending} pending, {failed} failed");
+    println!("scenarios: {passed} passed, {pending} pending, {skipped} skipped, {failed} failed");
 
     assert!(
         failures.is_empty(),

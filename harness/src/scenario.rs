@@ -245,6 +245,34 @@ pub fn parse(file_name: &str, text: &str) -> Result<Scenario, ParseError> {
 }
 
 /// R7: the ids must be exactly the approved set, each once.
+/// specs/T9d R4 (decision 072): the scenario ids named in
+/// `PHRONE_SKIP_SCENARIOS` (`S13 S15`). Tokens that are not `S<n>` with
+/// `n` in 1..=255 are ignored, so they never skip anything by accident.
+pub fn skipped_ids(var: Option<&str>) -> std::collections::BTreeSet<u8> {
+    var.unwrap_or("")
+        .split_whitespace()
+        .filter_map(|t| t.strip_prefix('S'))
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .filter_map(|n| n.parse::<u8>().ok())
+        .filter(|&n| n > 0)
+        .collect()
+}
+
+/// T9d review L1: `skipped_ids` of the list, but only inside CI
+/// (`nested` is `PHRONE_CI_NESTED`, which ci.sh exports as `1` to its
+/// children) or when asked (`load` is `PHRONE_SKIP_LOAD_SENSITIVE`, `1`).
+pub fn skipped_in(
+    list: Option<&str>,
+    nested: Option<&str>,
+    load: Option<&str>,
+) -> std::collections::BTreeSet<u8> {
+    if nested == Some("1") || load == Some("1") {
+        skipped_ids(list)
+    } else {
+        std::collections::BTreeSet::new()
+    }
+}
+
 pub fn check_ids(ids: &[u8]) -> Result<(), String> {
     let mut sorted = ids.to_vec();
     sorted.sort_unstable();
@@ -391,5 +419,49 @@ impl Registry {
             }
         }
         Outcome::Pass
+    }
+}
+
+#[cfg(test)]
+mod t9d_tests {
+    use super::skipped_ids;
+
+    /// specs/T9d R4: no variable, nothing skipped.
+    #[test]
+    fn t9d_r4_no_variable_skips_nothing() {
+        assert!(skipped_ids(None).is_empty());
+        assert!(skipped_ids(Some("")).is_empty());
+    }
+
+    /// specs/T9d R4: `S13 S15` → {13, 15}; spacing does not matter.
+    #[test]
+    fn t9d_r4_ids_are_parsed() {
+        let s = skipped_ids(Some("S13 S15"));
+        assert_eq!(s.into_iter().collect::<Vec<_>>(), vec![13, 15]);
+        let s = skipped_ids(Some("  S1\tS22  "));
+        assert_eq!(s.into_iter().collect::<Vec<_>>(), vec![1, 22]);
+    }
+
+    /// T9d review L1: the list counts only inside CI (`PHRONE_CI_NESTED=1`,
+    /// which ci.sh exports to its children) or with
+    /// `PHRONE_SKIP_LOAD_SENSITIVE=1`; a stray export in a shell skips
+    /// nothing in a plain `cargo test` or `cargo mutants` run.
+    #[test]
+    fn t9d_l1_list_counts_only_inside_ci() {
+        use super::skipped_in;
+        assert!(skipped_in(Some("S13"), None, None).is_empty());
+        assert!(skipped_in(Some("S13"), Some("yes"), Some("0")).is_empty());
+        let in_ci = skipped_in(Some("S13"), Some("1"), None);
+        assert_eq!(in_ci.into_iter().collect::<Vec<_>>(), vec![13]);
+        let asked = skipped_in(Some("S13"), None, Some("1"));
+        assert_eq!(asked.into_iter().collect::<Vec<_>>(), vec![13]);
+    }
+
+    /// specs/T9d R4: tokens that are not `S<n>` are ignored, never skip
+    /// anything by accident.
+    #[test]
+    fn t9d_r4_junk_is_ignored() {
+        let s = skipped_ids(Some("13 s14 S S1x S300 S-1 S15"));
+        assert_eq!(s.into_iter().collect::<Vec<_>>(), vec![15]);
     }
 }

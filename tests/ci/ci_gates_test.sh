@@ -45,7 +45,8 @@ run_ci() {
     fi
     # Review finding 3: a ci.sh run from this harness is nested; it must not
     # re-run the harness gate (which would recurse into this file).
-    (cd "$dir" && PHRONE_CI_NESTED=1 sh scripts/ci.sh "$@") >"$OUT" 2>&1
+    # specs/T9d R5 (decision 072): the copies skip the load-sensitive tests.
+    (cd "$dir" && PHRONE_CI_NESTED=1 PHRONE_SKIP_LOAD_SENSITIVE=1 sh scripts/ci.sh "$@") >"$OUT" 2>&1
     RC=$?
 }
 
@@ -96,12 +97,17 @@ case_clean() {
         not_ok "$name" "expected exit 0"
         return
     fi
-    for g in fmt clippy test deny; do
+    for g in fmt clippy deny; do
         if ! has_line "^PASS $g\$"; then
             not_ok "$name" "missing line: PASS $g"
             return
         fi
     done
+    # T9d review M1: a nested run's test gate names its load-sensitive skips.
+    if ! has_line '^PASS test \([1-9][0-9]* load-sensitive skipped\)$'; then
+        not_ok "$name" "missing line: PASS test (N load-sensitive skipped)"
+        return
+    fi
     if has_line '^FAIL'; then
         not_ok "$name" "unexpected FAIL line"
         return
@@ -111,8 +117,9 @@ case_clean() {
         not_ok "$name" "nested run did not report SKIP harness"
         return
     fi
-    # Order fmt -> clippy -> test -> deny.
-    order=$(grep -E '^PASS (fmt|clippy|test|deny)$' "$OUT" | awk '{print $2}' | tr '\n' ' ')
+    # Order fmt -> clippy -> test -> deny. T9d M1: the test gate's line
+    # carries its load-sensitive skip count, checked above.
+    order=$(grep -E '^PASS (fmt|clippy|deny)$|^PASS test( \([1-9][0-9]* load-sensitive skipped\))?$' "$OUT" | awk '{print $2}' | tr '\n' ' ')
     if [ "$order" != "fmt clippy test deny " ]; then
         not_ok "$name" "gates not in order fmt clippy test deny (got: $order)"
         return
@@ -313,8 +320,9 @@ case_nested_skips_random_seed() {
     name="nested --gate test skips the random-seed property pass, visibly (Y12)"
     d=$(fresh_copy nestedseed)
     run_ci "$d" --gate test
-    if [ "$RC" -ne 0 ] || ! has_line '^PASS test$'; then
-        not_ok "$name" "expected exit 0 and PASS test"
+    # T9d review M1: the skips are counted on the PASS line.
+    if [ "$RC" -ne 0 ] || ! has_line '^PASS test \([1-9][0-9]* load-sensitive skipped\)$'; then
+        not_ok "$name" "expected exit 0 and PASS test (N load-sensitive skipped)"
     elif ! has_line '^[[:space:]]*SKIP property tests, random seed \(nested run\)$'; then
         not_ok "$name" "missing line: SKIP property tests, random seed (nested run)"
     elif has_line '^[[:space:]]*property tests, random seed:'; then
@@ -332,10 +340,11 @@ case_toplevel_runs_random_seed() {
     d="$WORK/nestedseed/repo"
     [ -d "$d" ] || d=$(fresh_copy toplevelseed)
     OUT="$d/../ci-output-toplevel.txt"
-    (cd "$d" && env -u PHRONE_CI_NESTED sh scripts/ci.sh --gate test) >"$OUT" 2>&1
+    (cd "$d" && env -u PHRONE_CI_NESTED PHRONE_SKIP_LOAD_SENSITIVE=1 sh scripts/ci.sh --gate test) >"$OUT" 2>&1
     RC=$?
-    if [ "$RC" -ne 0 ] || ! has_line '^PASS test$'; then
-        not_ok "$name" "expected exit 0 and PASS test"
+    # T9d review M1: the skips are counted on the PASS line.
+    if [ "$RC" -ne 0 ] || ! has_line '^PASS test \([1-9][0-9]* load-sensitive skipped\)$'; then
+        not_ok "$name" "expected exit 0 and PASS test (N load-sensitive skipped)"
     elif ! has_line '^[[:space:]]*property tests, random seed:'; then
         not_ok "$name" "missing line: property tests, random seed:"
     elif ! sed -n '/^[[:space:]]*property tests, random seed:/,$p' "$OUT" | grep -q 'proptest seed: PHRONE_PROPTEST_SEED='; then

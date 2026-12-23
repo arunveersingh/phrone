@@ -1,0 +1,12 @@
+# Load-sensitive tests (decision 072, specs/T9d). They pass alone and in the
+# main test gate of every CI run, and fail only when the machine is loaded.
+# Skipped, with a SKIP line each, in nested CI runs (the harness gate's
+# copies, PHRONE_CI_NESTED=1 or PHRONE_SKIP_LOAD_SENSITIVE=1) and, for the
+# `test` entries, in mutation runs (.cargo/mutants.toml). Never weakened.
+# Format: test <full test fn name> <reason> | scenario S<n> <reason>
+test r18_s15_owner_only_host_turns_are_stored_and_labelled_owner_only turn spooled instead of stored live in the harness nested run (E1a CI run 3); 10/10 alone
+test replay_never_blocks_when_an_entry_is_swapped_for_a_fifo one call over the 5 s guard beside CI (E1a CI run 1); 5/5 alone
+test health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo one call over the 5 s guard beside CI (E1a CI run 1); 5/5 alone
+test silence_spools_within_the_deadline_plus_15_ms 128 ms against 50 ms in the harness nested run (T6c CI run 2); 3/3 alone
+scenario S13 three hosts at once: no turn stored live, all spooled, in nested runs (V1b CI run 4, harness case 11)
+scenario S15 owner-only host turn spooled instead of stored in nested runs (V1b CI run 4, harness case 11)
