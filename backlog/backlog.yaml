@@ -572,7 +572,7 @@ log:
 - '2026-12-23 04:35 D2a to needs_you (Y47): anchor.published events, a read route, a stated limit; spec draft on wp/D2a'
 - '2026-12-23 04:35 idle: nothing ready (T9d waits Y44, R1a Y46, D2a Y47; the rest depend on them)'
 - '2026-12-23 12:14 T9d merged (3770f6b) with the owner''s trailer (Y44 done); guard PASS on the squash; earlier branch CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness 11/11 PASS'
-- '2026-12-23 12:40 owner answered Y45 (A): local binding on; TCP 127.0.0.1 bind works, Unix bind still refused; E1b ready'
+- '2026-12-23 12:20 owner answered Y45 (A): local binding on; TCP 127.0.0.1 bind works, Unix bind still refused; E1b ready'
 health:
   tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
