@@ -1,16 +1,5 @@
-now:
-  id: E1b
-  title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
-  step: merge (waits Y48)
-  round: 1
-  since: '2026-12-23 12:24'
-  tests: 'all gates green; final CI on b117808 running'
+now: null
 needs_you:
-- id: Y48
-  title: 'E1b: unlock tests/scenarios/ once, to set S19 Status: active at merge'
-  ask: 'E1b on wp/E1b (b117808): CI 7/7 PASS on the review fixes (2251 passed, 0 failed); independent review: 3 medium + 7 low, fixed test-first or stated (specs/E1b/design.md); mutation: 333 mutants, 271 caught, 25 gaps now caught by a separate test author, 12 equivalent and 1 harness-only explained (specs/E1b/mutation.md). A final CI on b117808 is running. To merge, S19''s first lines change from "Status: pending(E1 extractor and LLM modes)" to "Status: active" (protected file, one line). When CI is green I will post the exact commands, as for T9d: you create .phrone-dev/owner-approval, I change the line, you commit the squash with the trailer, then remove the file.'
-  blocks: [E1b]
-  since: '2026-12-23 20:53'
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
   ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
@@ -99,16 +88,6 @@ items:
   - D3
   status: needs_you
   note: 'Needs the owner to record payloads in Antigravity. Prompt only via lastUserInput (repeated per model call: de-duplicate); reply only in an undocumented transcript, so owner_only.'
-- id: E1b
-  wp: WP3
-  title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
-  spec: decisions 014, 060 §2
-  depends:
-  - E1a
-  status: in_progress
-  note: 'New dependency (HTTP client) decided in its spec. Decision 062 §3: whichever item adds the automatic extraction trigger (decision 060 §4) lets a later owner-approved candidate supersede an assistant_only one for the same item (a reply after the 30-minute cut is lost today). E1a review round 2, finding 3: a store whose index cannot be read is re-read once per session of a run; with an automatic trigger, remember the failure for the run.'
-  answer2: 'Owner answered Y45 on 2026-12-23 (A): sandbox.network.allowLocalBinding on. Checked: TCP bind on 127.0.0.1 works in the sandbox; Unix-socket bind is still refused (bind tests over Unix sockets stay owner-run). Add a test that every E1b test server binds 127.0.0.1 only (owner asked about network exposure).'
-  answer: 'Owner answered Y37 on 2026-12-21 (all A): decision 071. Hand-written loopback HTTP client, OpenAI-compatible endpoint, daemon connects (one no_tcp exception, 127.0.0.1 / ::1 only), the model only proposes, --mode local per run, 120 s per call and 15 min per run, fake runtime in tests, owner-recorded cassettes reported until reviewed. Scope questions on wp/E1b. At merge, S19 Status needs the owner unlock.'
 - id: E1c
   wp: WP3
   title: 'Extractor LLM mode cloud (Claude API, Batch API, cost preview, monthly cap)'
@@ -397,6 +376,10 @@ done:
   title: 'Load-sensitive tests skipped by name in nested and mutation runs (decision 072)'
   commit: 3770f6b
   when: 2026-12-23 12:14
+- id: E1b
+  title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
+  commit: 32ac4cd
+  when: 2026-12-24 01:12
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -592,9 +575,10 @@ log:
 - '2026-12-23 12:23 owner confirmed the BIP-39 list hash (Y31 part 1); format review still open'
 - '2026-12-23 12:25 C2c format review (independent): one high (H1 recovery public key unprotected in keys.db), four medium; Y31 approval not recommended yet'
 - '2026-12-23 20:53 E1b: review (3 medium, 7 low) fixed test-first or stated; mutation 333: 271 caught, 25 gaps closed by a test author, 13 explained; serde_json 1.0.157 on main (6b5303e, RUSTSEC-2026-0649/0650/0659); Y48 asks the S19 unlock for merge'
+- '2026-12-24 01:12 E1b: merged 32ac4cd (owner squash with trailer after Y48 unlock; S19 Status active, its two harness tests assert active); guard PASS on the squash, tree identical to the head with CI 7/7 (2269 passed, 0 failed, 28 ignored)'
 health:
-  tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
+  tests: 'E1b (main 32ac4cd): branch CI fmt, clippy, test (2269 passed, 0 failed, 28 ignored), deny, guard, coverage, harness 7/7 PASS on eaa4392; S19 flip: steps_e1a, steps_e1b, scenarios PASS; guard PASS on the owner''s squash'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'V1b store stored_range + daemon writer slices (58 in-diff): 47 caught, 7 unviable, 0 missed, 4 timeouts explained (specs/V1b/mutation.md); V1d cli Deadlined settle (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'E1b core model/quote + daemon local/writer + cli extract (333): 271 caught, 22 unviable, 25 gaps closed by a test author, 12 equivalent and 1 harness-caught explained, 1 endless loop detected (specs/E1b/mutation.md); V1b store stored_range + daemon writer slices (58 in-diff): 47 caught, 7 unviable, 0 missed, 4 timeouts explained (specs/V1b/mutation.md); V1d cli Deadlined settle (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-23 12:14
+  last_run: 2026-12-24 01:12

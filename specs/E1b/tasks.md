@@ -9,5 +9,5 @@
 - [x] scripts/ci.sh green
 - [x] Mutation (full run before merge): specs/E1b/mutation.md
 - [x] Independent review; findings fixed test-first
-- [ ] At merge: owner unlock for S19 Status (protected) → needs_you
-- [ ] Backlog + board + PLAN
+- [x] At merge: owner unlock for S19 Status (protected) → needs_you (Y48, done 2026-12-24)
+- [x] Backlog + board + PLAN
