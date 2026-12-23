@@ -1,11 +1,16 @@
 now:
   id: E1b
   title: 'Extractor LLM mode local (Ollama / llama.cpp on loopback); S19 case 2'
-  step: implement
+  step: merge (waits Y48)
   round: 1
   since: '2026-12-23 12:24'
-  tests: '-'
+  tests: 'all gates green; final CI on b117808 running'
 needs_you:
+- id: Y48
+  title: 'E1b: unlock tests/scenarios/ once, to set S19 Status: active at merge'
+  ask: 'E1b on wp/E1b (b117808): CI 7/7 PASS on the review fixes (2251 passed, 0 failed); independent review: 3 medium + 7 low, fixed test-first or stated (specs/E1b/design.md); mutation: 333 mutants, 271 caught, 25 gaps now caught by a separate test author, 12 equivalent and 1 harness-only explained (specs/E1b/mutation.md). A final CI on b117808 is running. To merge, S19''s first lines change from "Status: pending(E1 extractor and LLM modes)" to "Status: active" (protected file, one line). When CI is green I will post the exact commands, as for T9d: you create .phrone-dev/owner-approval, I change the line, you commit the squash with the trailer, then remove the file.'
+  blocks: [E1b]
+  since: '2026-12-23 20:53'
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
   ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
@@ -586,6 +591,7 @@ log:
 - '2026-12-23 12:21 owner answered Y47 (A/A/A): decision 074; D2a ready; D2c added (after D2a, C2c)'
 - '2026-12-23 12:23 owner confirmed the BIP-39 list hash (Y31 part 1); format review still open'
 - '2026-12-23 12:25 C2c format review (independent): one high (H1 recovery public key unprotected in keys.db), four medium; Y31 approval not recommended yet'
+- '2026-12-23 20:53 E1b: review (3 medium, 7 low) fixed test-first or stated; mutation 333: 271 caught, 25 gaps closed by a test author, 13 explained; serde_json 1.0.157 on main (6b5303e, RUSTSEC-2026-0649/0650/0659); Y48 asks the S19 unlock for merge'
 health:
   tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
