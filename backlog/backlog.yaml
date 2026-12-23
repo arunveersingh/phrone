@@ -1,11 +1,5 @@
 now: null
 needs_you:
-- id: Y47
-  title: 'D2a: three questions on the anchor before tests (events, route, a stated limit)'
-  ask: 'D2a spec draft on wp/D2a (specs/D2a/design.md section 0). Decision 069 leaves three things open. Q1: write anchor.published events (decision-record 6.9) into each store after an anchor? A (recommended) no: the root log is the record; an event would move the head every 15 min forever. B yes, type file, ignored when deciding whether the head moved. Q2: phrone anchor verify needs the fingerprint at an older seq: A (recommended) one new read-only route GET /v0/anchor on the ordinary socket (state, per-store head and fingerprint, ?store&seq), added to api-v0 4.8; B health only, and the CLI opens the db read-only. Q3: the agent can replace your user-owned phrone binaries to report ok; the root log stays right and an independent check still catches a rewrite. A (recommended) record it as a stated limit in threat-model T2; B the root helper also parses the db (more root code, against 069 "append a hash, nothing else"). Answer A/A/A or what to change. Also note: the fingerprint into the backup folder (069 section 2) waits for C2c (Y31); I propose a follow-up D2c.'
-  blocks:
-  - D2a
-  since: '2026-12-23 04:35'
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
   ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
@@ -227,9 +221,18 @@ items:
   depends:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
-  status: needs_you
+  status: ready
+  answer2: 'Owner answered Y47 on 2026-12-23 (A/A/A): decision 074. No anchor.published events; read route GET /v0/anchor; replaced binaries a stated limit in T2. Spec draft on wp/D2a: drop the draft status before tests.'
   answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
 done:
+- id: D2c
+  wp: WP2
+  title: 'Head fingerprint written into the key-backup folder when it is mounted (decision 069 §2)'
+  spec: decision 069 §2; decision 074; specs/D2a out of scope
+  depends:
+  - D2a
+  - C2c
+  status: ready
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
   commit: 2e5eb6a
@@ -573,6 +576,7 @@ log:
 - '2026-12-23 04:35 idle: nothing ready (T9d waits Y44, R1a Y46, D2a Y47; the rest depend on them)'
 - '2026-12-23 12:14 T9d merged (3770f6b) with the owner''s trailer (Y44 done); guard PASS on the squash; earlier branch CI: fmt, clippy, test (2137 passed, 0 failed), deny, coverage, harness 11/11 PASS'
 - '2026-12-23 12:20 owner answered Y45 (A): local binding on; TCP 127.0.0.1 bind works, Unix bind still refused; E1b ready'
+- '2026-12-23 12:21 owner answered Y47 (A/A/A): decision 074; D2a ready; D2c added (after D2a, C2c)'
 health:
   tests: 'T9d (main 3770f6b): branch CI fmt, clippy, test (2137 passed, 0 failed, 27 ignored), deny, coverage, harness 11/11 PASS; guard PASS after the owner''s trailer'
   coverage: 56/57 covered, 1 pending
