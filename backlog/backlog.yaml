@@ -211,6 +211,7 @@ items:
   spec: decision 075; decision 069; specs/D2a design §8
   depends:
   - D2a
+  - R1a
   status: ready
   note: 'Anchor line gains a role (global, turns, or a hash of the project path), new line version; the daemon flags replaced when the newest entry for a role names another store id than the open one; phrone anchor lists anchored store ids that are not open. Clearing replaced is an owner action: that part waits for R1a''s owner route.'
 - id: D2c
@@ -582,6 +583,8 @@ log:
 - '2026-12-24 18:23 D2a: CI green at 9097a8e after fixes for the load-sensitive mutants skips, the threat-model format (T2a -> T19) and an EPIPE race in an R3 test; mutation run 1 (289): 82 survivors, 50 now caught by gap tests (4bc999a), 32 explained; confirming run paused at 220/291: the Mac is in Deep Idle sleep (pmset log, 20 s DarkWakes every 15 min) so background work cannot finish; loop paused'
 - '2026-12-28 02:44 D2a: CI green at 29c2f3a (7/7); Y49 answered A: decision 075, T2 stated limit, D2d added'
 - '2026-12-28 02:56 D2a done (5aac513): squash-merged after CI 7/7 at 29c2f3a and mutation 291 (230 caught, 32 explained); Y49 answered A (decision 075); next: nothing ready without an owner item (D2d ready; R1a waits on Y46, T6c on Y33)'
+- '2026-12-28 02:56 D2d depends on R1a too: without the owner route a legitimate replacement would stay flagged, which option A of Y49 avoided'
+- '2026-12-28 02:56 idle: nothing ready'
 health:
   tests: 'D2a (main 5aac513): branch CI fmt, clippy, test (2391 passed, 0 failed, 32 ignored), deny, guard, coverage (56/57, 1 pending), harness 7/7 PASS on 29c2f3a; docs-only commit 3a03ddc after it: threat-model
     check 83/83, guard 0 violations'
