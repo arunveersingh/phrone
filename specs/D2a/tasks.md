@@ -9,8 +9,8 @@
 - [x] phrone anchor / anchor verify
 - [x] scripts/anchor-helper.sh; specs/D2a/owner-run.md
 - [x] threat model T2/T19 (the helper row, first written as T2a) updated
-- [ ] scripts/ci.sh green (all gates)
-- [ ] Mutation testing: changed modules, no unexplained surviving mutants
-- [ ] Independent review; findings fixed with regression tests
+- [x] scripts/ci.sh green (all gates)
+- [x] Mutation testing: changed modules, no unexplained surviving mutants
+- [x] Independent review; findings fixed with regression tests
 - [ ] Owner-run checks (root, launchd, flag)
-- [ ] Backlog + board + PLAN.md Status updated
+- [x] Backlog + board + PLAN.md Status updated
