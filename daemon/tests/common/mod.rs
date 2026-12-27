@@ -414,6 +414,7 @@ impl Fx {
             peers: Box::new(self.peers.clone()),
             expected_shim: Some(self.shim_hash),
             cap: self.cap,
+            anchor: None,
         }
     }
 

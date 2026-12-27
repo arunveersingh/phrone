@@ -1,0 +1,184 @@
+//! The anchor log, read side (specs/D2a R13, R14, R16; design §1.3;
+//! decisions 069, 074). Pure: parses the root-owned log text and checks its
+//! entries against open stores. The writer side is the helper
+//! (`phrone-anchord`); the line it accepts is [`request_line`].
+
+use crate::store::Store;
+
+/// One anchor log line: `<unix-seconds> <store> <seq> <head-hex>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub time: u64,
+    pub store: String,
+    pub seq: u64,
+    pub head: [u8; 32],
+}
+
+/// An entry whose store is open but whose head does not check (R13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mismatch {
+    pub store: String,
+    pub seq: u64,
+    pub time: u64,
+}
+
+/// What [`check`] found. `checked == good + mismatches + missing +
+/// unreadable`; entries
+/// for stores that are not open are only counted in `other_stores` (R14).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Report {
+    pub checked: u64,
+    pub good: u64,
+    /// A different hash at the entry's seq, in log order.
+    pub mismatches: Vec<Mismatch>,
+    /// No event at the entry's seq (for example a truncated chain); in log
+    /// order.
+    pub missing: Vec<Mismatch>,
+    /// The event at the entry's seq could not be read (a store error, not
+    /// evidence of a rewrite; review L1); in log order.
+    pub unreadable: Vec<Mismatch>,
+    pub other_stores: u64,
+    /// The newest entry time among the entries for open stores.
+    pub last_anchor_time: Option<u64>,
+}
+
+impl Report {
+    /// Add `other`, a report on the entries that follow this one's in the
+    /// log (the check runs in slices, R15).
+    pub fn merge(&mut self, other: Report) {
+        self.checked += other.checked;
+        self.good += other.good;
+        self.mismatches.extend(other.mismatches);
+        self.missing.extend(other.missing);
+        self.unreadable.extend(other.unreadable);
+        self.other_stores += other.other_stores;
+        self.last_anchor_time = match (self.last_anchor_time, other.last_anchor_time) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+    }
+}
+
+/// `st_` + a lowercase UUID in the 8-4-4-4-12 form (R2).
+pub fn is_store_id(s: &str) -> bool {
+    let Some(u) = s.strip_prefix("st_") else {
+        return false;
+    };
+    let b = u.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, &c)| match i {
+            8 | 13 | 18 | 23 => c == b'-',
+            _ => c.is_ascii_digit() || (b'a'..=b'f').contains(&c),
+        })
+}
+
+/// A decimal seq, 1..=u64::MAX, digits only (R2).
+fn parse_seq(s: &str) -> Option<u64> {
+    if s.is_empty() || !s.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    s.parse::<u64>().ok().filter(|&n| n > 0)
+}
+
+/// 64 lowercase hex characters (R2).
+fn parse_head(s: &str) -> Option<[u8; 32]> {
+    let b = s.as_bytes();
+    if b.len() != 64 {
+        return None;
+    }
+    let nib = |c: u8| match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        _ => None,
+    };
+    let mut out = [0u8; 32];
+    for (i, o) in out.iter_mut().enumerate() {
+        *o = (nib(b[2 * i])? << 4) | nib(b[2 * i + 1])?;
+    }
+    Some(out)
+}
+
+fn parse_line(l: &str) -> Option<Entry> {
+    let mut it = l.split(' ');
+    let time = it.next()?;
+    let store = it.next()?;
+    let seq = it.next()?;
+    let head = it.next()?;
+    if it.next().is_some() || time.is_empty() || !time.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let time = time.parse::<u64>().ok()?;
+    if !is_store_id(store) {
+        return None;
+    }
+    Some(Entry {
+        time,
+        store: store.to_string(),
+        seq: parse_seq(seq)?,
+        head: parse_head(head)?,
+    })
+}
+
+/// The entries of the anchor log, and how many lines were malformed (R14).
+/// The empty string after a final newline is not a line.
+pub fn parse_log(text: &str) -> (Vec<Entry>, u64) {
+    let mut entries = Vec::new();
+    let mut bad = 0u64;
+    if text.is_empty() {
+        return (entries, 0);
+    }
+    let body = text.strip_suffix('\n').unwrap_or(text);
+    for l in body.split('\n') {
+        match parse_line(l) {
+            Some(e) => entries.push(e),
+            None => bad += 1,
+        }
+    }
+    (entries, bad)
+}
+
+/// Check each entry against the open store it names (R13, R14): good when
+/// `hash_at(seq)` equals the entry's head. One `hash_at` per entry.
+pub fn check(entries: &[Entry], stores: &[(&str, &Store)]) -> Report {
+    let mut r = Report::default();
+    for e in entries {
+        let Some((_, s)) = stores.iter().find(|(id, _)| *id == e.store) else {
+            r.other_stores += 1;
+            continue;
+        };
+        r.checked += 1;
+        r.last_anchor_time = Some(r.last_anchor_time.map_or(e.time, |t| t.max(e.time)));
+        let m = || Mismatch {
+            store: e.store.clone(),
+            seq: e.seq,
+            time: e.time,
+        };
+        match s.hash_at(e.seq) {
+            Ok(Some(h)) if h == e.head => r.good += 1,
+            Ok(Some(_)) => r.mismatches.push(m()),
+            Ok(None) => r.missing.push(m()),
+            Err(_) => r.unreadable.push(m()),
+        }
+    }
+    r
+}
+
+/// The short head fingerprint (R16, decision 069 §2): the first 8 bytes as
+/// four groups of 4 lowercase hex characters, `3f2a-91bc-0d44-e7a1`.
+pub fn fingerprint(hash: &[u8; 32]) -> String {
+    let hex: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}",
+        &hex[0..4],
+        &hex[4..8],
+        &hex[8..12],
+        &hex[12..16]
+    )
+}
+
+/// The request the daemon sends the helper (R1): `anchor v1 <store> <seq>
+/// <head-hex>\n`. The helper's `request::parse` accepts exactly this.
+pub fn request_line(store_id: &str, seq: u64, head: &[u8; 32]) -> String {
+    let hex: String = head.iter().map(|b| format!("{b:02x}")).collect();
+    format!("anchor v1 {store_id} {seq} {hex}\n")
+}

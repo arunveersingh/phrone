@@ -1005,6 +1005,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "phrone-anchor"
+version = "0.0.0"
+dependencies = [
+ "nix",
+ "phrone-core",
+ "phrone-sys",
+]
+
+[[package]]
 name = "phrone-core"
 version = "0.0.0"
 dependencies = [

@@ -581,6 +581,7 @@ impl Hooks {
             peers: Box::new(ThisUser(self.uid)),
             expected_shim: None,
             cap: phroned::limits::DEFAULT_CAP,
+            anchor: None,
         };
         let r = phroned::Daemon::start_unbound(cfg).map_err(|e| format!("start_unbound: {e}"))?;
         self.daemon = Some(Arc::new(r));

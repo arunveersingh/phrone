@@ -77,3 +77,65 @@ mod imp {
         ))
     }
 }
+
+/// Set the system append-only flag (`SF_APPEND`, `chflags sappnd`) on
+/// `path`, keeping its other flags (specs/D2a R5). Only root can set it; a
+/// non-root caller gets the OS error (EPERM). Not macOS: `Unsupported`.
+pub fn set_system_append_only(path: &std::path::Path) -> io::Result<()> {
+    flags::set_system_append_only(path)
+}
+
+/// Whether `path` has the system append-only flag (`SF_APPEND`). The user
+/// flag `uappnd` does not count. An error when `path` cannot be read.
+pub fn has_system_append_only(path: &std::path::Path) -> io::Result<bool> {
+    flags::has_system_append_only(path)
+}
+
+#[cfg(target_os = "macos")]
+mod flags {
+    use std::ffi::CString;
+    use std::io;
+    use std::os::macos::fs::MetadataExt;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    pub fn has_system_append_only(path: &Path) -> io::Result<bool> {
+        let flags = std::fs::metadata(path)?.st_flags();
+        Ok(flags & libc::SF_APPEND != 0)
+    }
+
+    pub fn set_system_append_only(path: &Path) -> io::Result<()> {
+        let flags = std::fs::metadata(path)?.st_flags();
+        let c = CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path has a NUL byte"))?;
+        // SAFETY: `c` is a valid NUL-terminated C string that outlives the
+        // call; `chflags` only reads it and keeps no pointer after returning.
+        // The flags are a plain integer: the file's current flags plus
+        // SF_APPEND.
+        let r = unsafe { libc::chflags(c.as_ptr(), flags | libc::SF_APPEND) };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod flags {
+    use std::io;
+    use std::path::Path;
+
+    pub fn has_system_append_only(path: &Path) -> io::Result<bool> {
+        std::fs::metadata(path)?;
+        Ok(false)
+    }
+
+    pub fn set_system_append_only(path: &Path) -> io::Result<()> {
+        std::fs::metadata(path)?;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "system append-only flag: macOS only for now (D2a R18)",
+        ))
+    }
+}

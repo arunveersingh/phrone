@@ -69,6 +69,12 @@ fn main() -> ExitCode {
         peers: Box::new(OsPeerSource),
         expected_shim,
         cap: phroned::limits::DEFAULT_CAP,
+        // specs/D2a: the system helper on macOS; elsewhere `unsupported`.
+        anchor: if cfg!(target_os = "macos") {
+            Some(phroned::anchor::AnchorConfig::system())
+        } else {
+            None
+        },
     };
     match Daemon::start(cfg) {
         Ok(running) => {

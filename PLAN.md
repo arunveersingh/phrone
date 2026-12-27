@@ -213,6 +213,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-21 | Load-sensitive tests skipped by name in nested and mutation runs, still run in the main test gate; no assertion changes (Y34) | [072](docs/decisions/072-load-sensitive-tests-skipped-in-nested-runs.md) |
 | 2026-12-21 | Registry: two saves per turn kept (D1c), own-store names not cached (D1d); both closed without change (Y38, Y39) | [073](docs/decisions/073-registry-saves-and-names-unchanged.md) |
 | 2026-12-23 | Anchor (D2a): no `anchor.published` events from the local helper, one read route `GET /v0/anchor`, replaced binaries a stated limit in T2 (Y47) | [074](docs/decisions/074-anchor-no-events-read-route-stated-limit.md) |
+| 2026-12-28 | Anchor (D2a): a store swapped in under a new id is a stated limit in T2; role tags, a `replaced` flag and listing not-open anchored ids follow in D2d (Y49, option A) | [075](docs/decisions/075-anchor-store-swap-stated-limit-role-tags-d2d.md) |
 
 ## Status
 

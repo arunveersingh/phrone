@@ -42,6 +42,8 @@ pub struct Health {
     pub capture: BTreeMap<String, &'static str>,
     /// specs/E1a R16.
     pub extract: ExtractHealth,
+    /// specs/D2a R12–R14.
+    pub anchor: crate::anchor::AnchorHealth,
 }
 
 /// specs/E1a R16: extraction since the daemon started.

@@ -315,6 +315,7 @@ fn start_daemon(home: &Path) -> Arc<phroned::Running> {
         peers: Box::new(ThisUser(own_uid())),
         expected_shim: None,
         cap: 200,
+        anchor: None,
     };
     Arc::new(phroned::Daemon::start_unbound(cfg).unwrap_or_else(|e| panic!("start_unbound: {e}")))
 }

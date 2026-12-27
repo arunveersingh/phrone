@@ -8,6 +8,7 @@
 //! R7, and then never silently: one stderr line and a loss mark.
 #![forbid(unsafe_code)]
 
+pub mod anchor;
 pub mod decisions;
 pub mod extract;
 pub mod fixtures;

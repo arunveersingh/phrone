@@ -35,6 +35,7 @@ fn wrong_master_refused_before_any_write() {
         peers: Box::new(fx.peers.clone()),
         expected_shim: Some(fx.shim_hash),
         cap: CAP,
+        anchor: None,
     };
     match Daemon::start_unbound(cfg) {
         Err(StartError::WrongMaster) => {}

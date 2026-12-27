@@ -1,0 +1,16 @@
+# D2a — Tasks
+- [x] Spec draft (requirements, design with Q1–Q3)
+- [x] Owner answers Y47 (Q1 events, Q2 route, Q3 limit); spec updated (decision 074; Config anchor off by default; sliced check)
+- [x] Failing tests written (separate test-author subagent, spec only)
+- [x] phrone-sys: append-only flag
+- [x] anchor/ crate: request, log, serve, plist, main
+- [x] core::anchor: parse_log, check, fingerprint, request_line
+- [x] phroned: anchor thread, writer jobs, health, GET /v0/anchor
+- [x] phrone anchor / anchor verify
+- [x] scripts/anchor-helper.sh; specs/D2a/owner-run.md
+- [x] threat model T2/T19 (the helper row, first written as T2a) updated
+- [ ] scripts/ci.sh green (all gates)
+- [ ] Mutation testing: changed modules, no unexplained surviving mutants
+- [ ] Independent review; findings fixed with regression tests
+- [ ] Owner-run checks (root, launchd, flag)
+- [ ] Backlog + board + PLAN.md Status updated

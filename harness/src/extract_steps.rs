@@ -148,6 +148,7 @@ impl ExtractWorld {
             }),
             expected_shim: Some(self.shim.1),
             cap: phroned::limits::DEFAULT_CAP,
+            anchor: None,
         };
         phroned::Daemon::start_unbound(cfg)
             .map(Arc::new)

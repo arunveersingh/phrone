@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod adapter;
+pub mod anchor;
 pub mod bound;
 pub mod extract;
 pub mod fingerprint;

@@ -150,6 +150,7 @@ Engine-proposed principles stay `proposed` and are never used by `decide` (or `p
 | `export(format, principals, include_content)` | `POST /v0/export` | `bundle` (DSSE envelopes + blobs + keys if requested) or `public` (no content, verifiable by third parties) |
 | `import(bundle)` | `POST /v0/import` | Verifies before accepting; imported events keep their original chain as a linked sub-chain |
 | `anchor.publish(target)` | `POST /v0/anchor` | `anchor.published` |
+| `anchor.state(store?, seq?)` | `GET /v0/anchor` | Read-only (decision 074 §2, specs/D2a). Without a query: the anchor state, the last acknowledged time, the log check summary, and per open store its id, head seq and fingerprint (`xxxx-xxxx-xxxx-xxxx`, the first 8 bytes of the head hash). With `?store=<id>&seq=<n>`: the fingerprint at that seq, or `fingerprint: null, result: "no-event"`; an unknown store is 404. Verified `phrone` only. |
 | `delete_all(confirm_token)` | `POST /v0/principals/{id}:delete` | Destroys every key for the principal and removes the store; the only non-append operation, owner_ui only |
 
 ### 4.8b Training datasets (decision 012, see §8)

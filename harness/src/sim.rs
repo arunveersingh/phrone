@@ -496,6 +496,7 @@ impl PhronedTarget {
             peers: Box::new(phroned::peer::OsPeerSource),
             expected_shim: None,
             cap: phroned::limits::DEFAULT_CAP,
+            anchor: None,
         };
         let running = phroned::Daemon::start(cfg).map_err(|e| e.to_string())?;
         Ok(PhronedTarget {

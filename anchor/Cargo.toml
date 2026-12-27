@@ -1,0 +1,34 @@
+[package]
+name = "phrone-anchor"
+description = "Phrone anchor helper: appends store heads to a root-owned, append-only log (specs/D2a, decision 069)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "anchor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "phrone-anchord"
+path = "src/main.rs"
+
+# specs/D2a design §1.1: no dependency new to the lock. No serde, no
+# phrone-core: the wire and log formats are plain text, parsed by hand.
+[dependencies]
+# Peer uid (socket), geteuid and chown (user), file flags (fs). MIT.
+# Already in the lock at 0.29 (decision 052).
+nix = { version = "0.29", default-features = false, features = ["socket", "user", "fs"] }
+# `set_system_append_only` (R5); the only crate allowed `unsafe`.
+phrone-sys = { path = "../sys" }
+
+# Test only: the cross-crate test that core's request line parses in the
+# helper (design §1.3). Never a runtime dependency (R4: the helper reads no
+# store).
+[dev-dependencies]
+phrone-core = { path = "../core" }

@@ -1,6 +1,6 @@
 [package]
 name = "phrone-sys"
-description = "Phrone OS calls that need unsafe: the executable path of a pid (specs/D1, decision 052)."
+description = "Phrone OS calls that need unsafe: the executable path of a pid (specs/D1, decision 052) and the system append-only flag (specs/D2a)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

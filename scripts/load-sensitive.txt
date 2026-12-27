@@ -10,3 +10,7 @@ test health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo one call over th
 test silence_spools_within_the_deadline_plus_15_ms 128 ms against 50 ms in the harness nested run (T6c CI run 2); 3/3 alone
 scenario S13 three hosts at once: no turn stored live, all spooled, in nested runs (V1b CI run 4, harness case 11)
 scenario S15 owner-only host turn spooled instead of stored in nested runs (V1b CI run 4, harness case 11)
+test d2a_r2_handle_silent_peer_times_out a 2 s read limit timed against 1.5-6 s (D2a, timing by nature)
+test d2a_r2_handle_trickling_peer_is_cut_at_two_seconds a 2 s deadline timed against 4.5 s (D2a, timing by nature)
+test d2a_r15_turns_served_while_a_large_check_runs turn latency under 2 s during a 200,000-entry check (D2a, timing by nature)
+test d2a_r15_turns_flow_while_the_helper_hangs turn latency under 4 s while the helper hangs (D2a, timing by nature)

@@ -1,10 +1,10 @@
 now:
   id: D2a
   title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
-  step: spec (to decision 074)
+  step: 'confirming mutation run: 220 of 291 tested (all survivors explained); 71 left, paused (Mac asleep); then CI; merge waits on Y49'
   round: 1
   since: '2026-12-24 01:42'
-  tests: '-'
+  tests: 'CI green at 9097a8e (7/7 gates); mutation run 1: 82 survivors -> 50 killed by gap tests, 15 equivalent, 17 root-only (specs/D2a/mutation.md)'
 needs_you:
 - id: Y46
   title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
@@ -219,9 +219,17 @@ items:
   - D2
   note: 'Where the anchor lives is an owner question when this item is specified.'
   status: in_progress
+  answer3: 'Owner answered Y49 on 2026-12-28 (option A): decision 075. Store swap under a new id is a stated limit in T2; follow-up D2d.'
   answer2: 'Owner answered Y47 on 2026-12-23 (A/A/A): decision 074. No anchor.published events; read route GET /v0/anchor; replaced binaries a stated limit in T2. Spec draft on wp/D2a: drop the draft status before tests.'
   answer: 'Owner answered Y43 on 2026-12-21: decision 069, a root-owned append-only anchor log written by a privileged helper (macOS launchd, /Library/Application Support/Phrone/anchors), with the owner-checked head fingerprint (also in the backup folder) alongside; opt-in remote later. On every daemon start and every 15 minutes while the head moved.'
-done:
+- id: D2d
+  wp: WP2
+  title: 'Anchor role tags: flag a store swapped in under a new id (review H1 of D2a)'
+  spec: decision 075; decision 069; specs/D2a design §8
+  depends:
+  - D2a
+  status: ready
+  note: 'Anchor line gains a role (global, turns, or a hash of the project path), new line version; the daemon flags replaced when the newest entry for a role names another store id than the open one; phrone anchor lists anchored store ids that are not open. Clearing replaced is an owner action: that part waits for R1a''s owner route.'
 - id: D2c
   wp: WP2
   title: 'Head fingerprint written into the key-backup folder when it is mounted (decision 069 §2)'
@@ -230,6 +238,7 @@ done:
   - D2a
   - C2c
   status: ready
+done:
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
   commit: 2e5eb6a
@@ -582,6 +591,9 @@ log:
 - '2026-12-23 12:25 C2c format review (independent): one high (H1 recovery public key unprotected in keys.db), four medium; Y31 approval not recommended yet'
 - '2026-12-23 20:53 E1b: review (3 medium, 7 low) fixed test-first or stated; mutation 333: 271 caught, 25 gaps closed by a test author, 13 explained; serde_json 1.0.157 on main (6b5303e, RUSTSEC-2026-0649/0650/0659); Y48 asks the S19 unlock for merge'
 - '2026-12-24 01:12 E1b: merged 32ac4cd (owner squash with trailer after Y48 unlock; S19 Status active, its two harness tests assert active); guard PASS on the squash, tree identical to the head with CI 7/7 (2269 passed, 0 failed, 28 ignored)'
+- '2026-12-24 03:12 D2a: implemented (e3bd829); CI run 1: test failed on daemon/tests/routes.rs SHIPS list (fixed); independent review: H1 (store replaced under a new id not flagged) to the owner as Y49, H2 M1 M2 L1 L2 L4 fixed test-first next'
+- '2026-12-24 18:23 D2a: CI green at 9097a8e after fixes for the load-sensitive mutants skips, the threat-model format (T2a -> T19) and an EPIPE race in an R3 test; mutation run 1 (289): 82 survivors, 50 now caught by gap tests (4bc999a), 32 explained; confirming run paused at 220/291: the Mac is in Deep Idle sleep (pmset log, 20 s DarkWakes every 15 min) so background work cannot finish; loop paused'
+- '2026-12-28 02:44 D2a: CI green at 29c2f3a (7/7); Y49 answered A: decision 075, T2 stated limit, D2d added'
 health:
   tests: 'E1b (main 32ac4cd): branch CI fmt, clippy, test (2269 passed, 0 failed, 28 ignored), deny, guard, coverage, harness 7/7 PASS on eaa4392; S19 flip: steps_e1a, steps_e1b, scenarios PASS; guard PASS on the owner''s squash'
   coverage: 56/57 covered, 1 pending

@@ -78,7 +78,7 @@ fn run(started: Instant) {
         Some("hook") => {
             return run_hook(started, &args[1..], phrone_home.as_deref(), home.as_deref());
         }
-        Some("fixtures") | Some("hooks") | Some("extract") | Some("decisions") => {
+        Some("fixtures") | Some("hooks") | Some("extract") | Some("decisions") | Some("anchor") => {
             let r = admin(&args, phrone_home.as_deref(), home.as_deref());
             for l in &r.out {
                 println!("{l}");
@@ -167,7 +167,7 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone anchor [--home <dir>] | phrone anchor verify <store> <seq> <fingerprint> [--home <dir>] | phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
 
 /// Flags of the admin commands: values by name, and the switches seen.
 fn flags(
@@ -260,6 +260,60 @@ fn admin(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> Repo
                 v.get("--model").map(String::as_str),
                 port,
             ),
+            Err(e) => usage(e),
+        };
+    }
+    if sub.0 == Some("anchor") {
+        // specs/D2a R16, R17.
+        let (cmd, rest) = if sub.1 == Some("verify") {
+            let mut pos: Vec<&String> = Vec::new();
+            let mut rest: Vec<String> = Vec::new();
+            let mut it = args[2..].iter();
+            while let Some(a) = it.next() {
+                if a.starts_with("--") {
+                    rest.push(a.clone());
+                    if let Some(v) = it.next() {
+                        rest.push(v.clone());
+                    }
+                } else {
+                    pos.push(a);
+                }
+            }
+            let [store, seq, fp] = pos.as_slice() else {
+                return usage("anchor verify needs <store> <seq> <fingerprint>".into());
+            };
+            if !phrone_core::anchor::is_store_id(store) {
+                return usage(format!("{store:?} is not a store id (st_ + UUID)"));
+            }
+            let Some(seq) = seq
+                .parse::<u64>()
+                .ok()
+                .filter(|n| *n > 0 && seq.bytes().all(|b| b.is_ascii_digit()))
+            else {
+                return usage(format!("seq {seq:?}: a number from 1"));
+            };
+            let Some(fp) = phrone_cli::anchor::normal_fingerprint(fp) else {
+                return usage(format!(
+                    "{fp:?}: a fingerprint looks like 3f2a-91bc-0d44-e7a1"
+                ));
+            };
+            (
+                phrone_cli::anchor::Command::Verify {
+                    store: store.to_string(),
+                    seq,
+                    fingerprint: fp,
+                },
+                rest,
+            )
+        } else {
+            (phrone_cli::anchor::Command::Show, args[1..].to_vec())
+        };
+        let (v, _) = match flags(&rest, &["--home"], &[]) {
+            Ok(x) => x,
+            Err(e) => return usage(e),
+        };
+        return match find_home(v.get("--home").cloned(), phrone_home, home) {
+            Ok(h) => phrone_cli::anchor::run(&h, &cmd),
             Err(e) => usage(e),
         };
     }

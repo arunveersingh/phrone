@@ -112,6 +112,8 @@ fn ships() -> Vec<R> {
         ("POST".into(), "/v0/extract".into()),
         // specs/V1 R1, decision 067: the read-only decisions view.
         ("GET".into(), "/v0/decisions".into()),
+        // specs/D2a, decision 074 §2: the read-only anchor state.
+        ("GET".into(), "/v0/anchor".into()),
     ]
 }
 

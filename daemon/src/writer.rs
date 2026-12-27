@@ -201,6 +201,20 @@ pub enum Job {
         query: crate::decisions::Query,
         reply: Sender<DecisionsReply>,
     },
+    /// specs/D2a R10, R11, decision 074 §2: every open store's head.
+    AnchorHeads(Sender<Vec<crate::anchor::StoreHead>>),
+    /// decision 074 §2: the hash of one event of an open store.
+    AnchorAt {
+        store: String,
+        seq: u64,
+        reply: Sender<crate::anchor::HeadAt>,
+    },
+    /// specs/D2a R13–R15: check one slice of anchor log entries against
+    /// the open stores (one `hash_at` per entry).
+    AnchorCheck {
+        entries: Vec<phrone_core::anchor::Entry>,
+        reply: Sender<phrone_core::anchor::Report>,
+    },
     Stop,
 }
 
@@ -741,6 +755,20 @@ impl Writer {
             #[cfg(feature = "testing")]
             Job::ModelLimits { call, last_start } => self.model_limits = (call, last_start),
             Job::Decisions { query, reply } => waiting.push_back((query, reply)),
+            Job::AnchorHeads(reply) => {
+                let _ = reply.send(self.anchor_heads());
+                self.note("anchor-heads");
+            }
+            Job::AnchorAt { store, seq, reply } => {
+                let _ = reply.send(self.anchor_at(&store, seq));
+            }
+            Job::AnchorCheck { entries, reply } => {
+                let stores = self.open_stores();
+                let refs: Vec<(&str, &Store)> =
+                    stores.iter().map(|(id, st)| (id.as_str(), *st)).collect();
+                let _ = reply.send(phrone_core::anchor::check(&entries, &refs));
+                self.note("anchor-check");
+            }
             Job::Stop => return Flow::Stop,
         }
         if self.halted { Flow::Stop } else { Flow::Go }
@@ -1319,6 +1347,60 @@ impl Writer {
         r.entries()
             .iter()
             .any(|e| project_dir(&e.path).is_some_and(|dir| abs(dir) == want))
+    }
+
+    /// Every open store with its id: `global.db`, `turns.db`, the open
+    /// project dbs (specs/D2a R13). A store whose id cannot be read is left
+    /// out.
+    fn open_stores(&self) -> Vec<(String, &Store)> {
+        let mut all: Vec<&Store> = Vec::new();
+        if let Some(l) = &self.global.ledger {
+            all.push(l.store());
+        }
+        if let Some(t) = &self.turns {
+            all.push(t.store());
+        }
+        all.extend(
+            self.projects
+                .iter()
+                .filter_map(|p| p.ledger.as_ref().map(Ledger::store)),
+        );
+        all.into_iter()
+            .filter_map(|s| s.store_id().ok().map(|id| (id, s)))
+            .collect()
+    }
+
+    /// specs/D2a R10, R11: `(store, last seq, its hash)` of every open
+    /// store; an empty store has seq 0 and no head.
+    fn anchor_heads(&self) -> Vec<crate::anchor::StoreHead> {
+        self.open_stores()
+            .into_iter()
+            .map(|(store, s)| {
+                let seq = s.last_seq().unwrap_or(0);
+                let head = if seq == 0 {
+                    None
+                } else {
+                    s.hash_at(seq).ok().flatten()
+                };
+                crate::anchor::StoreHead {
+                    store,
+                    seq: if head.is_some() { seq } else { 0 },
+                    head,
+                }
+            })
+            .collect()
+    }
+
+    /// decision 074 §2: the hash at `seq` of the open store `store`.
+    fn anchor_at(&self, store: &str, seq: u64) -> crate::anchor::HeadAt {
+        use crate::anchor::HeadAt;
+        match self.open_stores().into_iter().find(|(id, _)| id == store) {
+            None => HeadAt::UnknownStore,
+            Some((_, s)) => match s.hash_at(seq) {
+                Ok(Some(h)) => HeadAt::Hash(h),
+                Ok(None) | Err(_) => HeadAt::NoEvent,
+            },
+        }
     }
 
     fn health(&self) -> WriterHealth {

@@ -755,6 +755,7 @@ fn start(home: &Path, expected_shim: Option<[u8; 32]>) -> phroned::Running {
         peers: Box::new(phroned::peer::OsPeerSource),
         expected_shim,
         cap: 200,
+        anchor: None,
     };
     phroned::Daemon::start(cfg).unwrap_or_else(|e| panic!("Daemon::start: {e:?}"))
 }

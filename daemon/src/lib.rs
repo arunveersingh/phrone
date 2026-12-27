@@ -7,6 +7,7 @@
 //! `turns.db` (R6, R7).
 #![forbid(unsafe_code)]
 
+pub mod anchor;
 pub mod api;
 pub mod caller;
 pub mod decisions;
@@ -57,6 +58,9 @@ pub struct Config {
     pub expected_shim: Option<[u8; 32]>,
     /// Owner turns per `(host, session_id)` standing `human_observed` (R13).
     pub cap: u64,
+    /// specs/D2a design §1.4: `None` turns anchoring off (tests, embedded
+    /// use); `phroned`'s main sets the system helper on macOS.
+    pub anchor: Option<anchor::AnchorConfig>,
 }
 
 /// Why the daemon did not start.
@@ -129,6 +133,8 @@ struct Shared {
     hooks: Vec<HookEntry>,
     /// specs/D3d review M1: why the managed settings file was not checked.
     hooks_managed: Option<String>,
+    /// specs/D2a R12–R14: published by the anchor thread.
+    anchor: Arc<Mutex<anchor::AnchorHealth>>,
 }
 
 /// How often the running daemon scans the spool (R9).
@@ -148,6 +154,8 @@ pub struct Running {
     listening: Option<Listening>,
     /// The `phroned-spool` timer thread and its stop channel (R9).
     replayer: Option<(Sender<()>, JoinHandle<()>)>,
+    /// specs/D2a: the anchor thread (macOS with settings only).
+    anchorer: Option<anchor::Anchorer>,
     /// Held until the writer has finished (R1).
     lock: Option<File>,
 }
@@ -281,12 +289,16 @@ impl Daemon {
             home,
             replay_lock: Mutex::new(()),
             spool: Mutex::new(SpoolHealth::default()),
+            anchor: Arc::new(Mutex::new(anchor::AnchorHealth::initial(
+                cfg.anchor.is_some(),
+            ))),
         });
         let mut running = Running {
             shared,
             writer: Some(writer_thread),
             listening: None,
             replayer: None,
+            anchorer: None,
             lock: Some(lock),
         };
         // R9: once now, before any connection is served, then every 5 s.
@@ -302,6 +314,18 @@ impl Daemon {
             })
             .map_err(|e| StartError::Io(format!("spool thread: {e}")))?;
         running.replayer = Some((stop_tx, replayer));
+        // specs/D2a R10, R18: anchoring runs on macOS with settings only.
+        if let Some(a) = cfg.anchor
+            && cfg!(target_os = "macos")
+        {
+            let t = anchor::Anchorer::start(
+                a,
+                running.shared.jobs.clone(),
+                Arc::clone(&running.shared.anchor),
+            )
+            .map_err(|e| StartError::Io(format!("anchor thread: {e}")))?;
+            running.anchorer = Some(t);
+        }
         Ok(running)
     }
 }
@@ -402,6 +426,10 @@ impl Running {
         if let Some((stop, t)) = self.replayer.take() {
             let _ = stop.send(());
             let _ = t.join();
+        }
+        // The anchor thread too: it asks the writer for heads and checks.
+        if let Some(mut a) = self.anchorer.take() {
+            a.stop();
         }
         if let Some(w) = self.writer.take() {
             let _ = self.shared.jobs.send(Job::Stop);
@@ -640,6 +668,9 @@ fn handle(sh: &Shared, caller: &Caller, seq: &mut SeqCheck, req: &Request) -> Re
         Group::Ships if req.method == "GET" && path == "/v0/decisions" => {
             decisions(sh, caller, req)
         }
+        Group::Ships if req.method == "GET" && path == "/v0/anchor" => {
+            anchor_route(sh, caller, req)
+        }
         Group::Ships => turn(sh, caller, seq, req),
     }
 }
@@ -654,24 +685,28 @@ fn health_of(sh: &Shared) -> Health {
         .ok()
         .and_then(|()| rx.recv().ok());
     let refused = sh.refused.lock().map(|m| m.clone()).unwrap_or_default();
-    let mut h = Health {
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        started_at: sh.started_at.clone(),
-        stores: Vec::new(),
-        turns: TurnCounts::default(),
-        sessions_at_cap: Vec::new(),
-        refused,
-        lost_turns: 0,
-        lost_by_reason: BTreeMap::new(),
-        last_loss_at: None,
-        spool: sh.spool.lock().map(|s| s.clone()).unwrap_or_default(),
-        unregistered_project_turns: 0,
-        registry_error: Some("the writer is not running".into()),
-        hooks: sh.hooks.clone(),
-        hooks_managed: sh.hooks_managed.clone(),
-        capture: BTreeMap::new(),
-        extract: ExtractHealth::default(),
-    };
+    let mut h =
+        Health {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            started_at: sh.started_at.clone(),
+            stores: Vec::new(),
+            turns: TurnCounts::default(),
+            sessions_at_cap: Vec::new(),
+            refused,
+            lost_turns: 0,
+            lost_by_reason: BTreeMap::new(),
+            last_loss_at: None,
+            spool: sh.spool.lock().map(|s| s.clone()).unwrap_or_default(),
+            unregistered_project_turns: 0,
+            registry_error: Some("the writer is not running".into()),
+            hooks: sh.hooks.clone(),
+            hooks_managed: sh.hooks_managed.clone(),
+            capture: BTreeMap::new(),
+            extract: ExtractHealth::default(),
+            anchor: sh.anchor.lock().map(|a| a.clone()).unwrap_or_else(|_| {
+                anchor::AnchorHealth::with_state("error anchor state unavailable")
+            }),
+        };
     if let Some(w) = w {
         h.stores = w.stores;
         h.turns = w.turns;
@@ -1182,7 +1217,140 @@ fn health_json(h: &Health) -> Value {
             "model_failed": h.extract.model_failed,
             "last_mode": h.extract.last_mode,
         },
+        "anchor": anchor_json(&h.anchor),
     })
+}
+
+/// specs/D2a R12–R14: the anchor object of health and `GET /v0/anchor`.
+fn anchor_json(a: &anchor::AnchorHealth) -> Value {
+    json!({
+        "state": short(&a.state),
+        "last_ack_at": a.last_ack_at,
+        "checked": a.checked,
+        "good": a.good,
+        "mismatches": a.mismatches,
+        "missing": a.missing,
+        "other_stores": a.other_stores,
+        "bad_lines": a.bad_lines,
+        "problems": a.problems.iter().map(|p| json!({
+            "store": p.store,
+            "seq": p.seq,
+            "time": p.time,
+            "kind": p.kind,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+/// `GET /v0/anchor` (decision 074 §2): read-only, verified `phrone` only.
+/// Without a query: the anchor state and every open store's head
+/// fingerprint. With `?store=<id>&seq=<n>`: the fingerprint at that seq,
+/// or `no-event`; an unknown store is 404.
+fn anchor_route(sh: &Shared, caller: &Caller, req: &Request) -> Resp {
+    if !caller.verified {
+        return problem(
+            sh,
+            403,
+            "forbidden",
+            "only the verified phrone binary may read the anchor state",
+            None,
+        );
+    }
+    let query = req.target.split_once('?').map_or("", |(_, q)| q);
+    let mut store: Option<&str> = None;
+    let mut seq: Option<&str> = None;
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("store", v)) if store.is_none() => store = Some(v),
+            Some(("seq", v)) if seq.is_none() => seq = Some(v),
+            _ => {
+                return problem(
+                    sh,
+                    400,
+                    "invalid-field",
+                    "query takes store and seq once each",
+                    None,
+                );
+            }
+        }
+    }
+    let ask = |job: Job| sh.jobs.send(job).is_ok();
+    match (store, seq) {
+        (None, None) => {
+            let (tx, rx) = mpsc::channel();
+            let heads = if ask(Job::AnchorHeads(tx)) {
+                rx.recv().ok()
+            } else {
+                None
+            };
+            let Some(heads) = heads else {
+                return problem(sh, 503, "unavailable", "the writer is not running", None);
+            };
+            let a = sh.anchor.lock().map(|a| a.clone()).unwrap_or_else(|_| {
+                anchor::AnchorHealth::with_state("error anchor state unavailable")
+            });
+            json_resp(
+                200,
+                &json!({
+                    "anchor": anchor_json(&a),
+                    "stores": heads.iter().map(|h| json!({
+                        "store": h.store,
+                        "seq": h.seq,
+                        "fingerprint": h.head.as_ref().map(phrone_core::anchor::fingerprint),
+                    })).collect::<Vec<_>>(),
+                }),
+            )
+        }
+        (Some(store), Some(seq)) => {
+            let Some(seq) = seq
+                .parse::<u64>()
+                .ok()
+                .filter(|_| seq.bytes().all(|c| c.is_ascii_digit()))
+            else {
+                return problem(
+                    sh,
+                    400,
+                    "invalid-field",
+                    "seq must be a decimal number",
+                    None,
+                );
+            };
+            let (tx, rx) = mpsc::channel();
+            let at = if ask(Job::AnchorAt {
+                store: store.to_string(),
+                seq,
+                reply: tx,
+            }) {
+                rx.recv().ok()
+            } else {
+                None
+            };
+            match at {
+                None => problem(sh, 503, "unavailable", "the writer is not running", None),
+                Some(anchor::HeadAt::UnknownStore) => {
+                    problem(sh, 404, "not-found", "no open store with that id", None)
+                }
+                Some(anchor::HeadAt::NoEvent) => json_resp(
+                    200,
+                    &json!({"store": store, "seq": seq, "fingerprint": null, "result": "no-event"}),
+                ),
+                Some(anchor::HeadAt::Hash(h)) => json_resp(
+                    200,
+                    &json!({
+                        "store": store,
+                        "seq": seq,
+                        "fingerprint": phrone_core::anchor::fingerprint(&h),
+                    }),
+                ),
+            }
+        }
+        _ => problem(
+            sh,
+            400,
+            "invalid-field",
+            "give both store and seq, or neither",
+            None,
+        ),
+    }
 }
 
 #[cfg(test)]

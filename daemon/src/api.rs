@@ -17,6 +17,8 @@ pub const SHIPS: &[Route] = &[
     ("POST", "/v0/extract"),
     // specs/V1 R1, decision 067: read-only.
     ("GET", "/v0/decisions"),
+    // specs/D2a, decision 074 §2: read-only.
+    ("GET", "/v0/anchor"),
 ];
 
 /// Refused with `owner-only` from any caller (R6, 051 §1, design §5).
