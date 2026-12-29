@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D1s
+  title: 'phroned stops cleanly on SIGTERM'
+  step: spec
+  round: 1
+  since: '2026-12-29 19:16'
+  tests: '-'
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -210,7 +216,7 @@ items:
   tier: 1
   spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
   depends: []
-  status: ready
+  status: in_progress
   note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 done:
 - id: T1
@@ -591,6 +597,7 @@ log:
 - '2026-12-29 13:10 Y33 answered: owner confirmed the G3 draft statements; T6c ready (after D2d merges)'
 - '2026-12-29 14:48 D2d merged (8bdfe35): 52 spec tests by a test author plus 7 regression tests; review H1/H2 stated limits in T2, H2 spelling fix; mutation 102 (82 caught, 10 unviable, 10 gaps closed by tests); CI all 7 gates PASS (2538 passed)'
 - '2026-12-29 19:14 E1e to needs_you: Y51 (how mining runs: route, files, one rule per proposal, store, once); a new daemon route needs its own decision as 061, 067, 074 did'
+- '2026-12-29 19:16 D1s in progress (T6c waits for the owner''s approval file): no decision needed, nix 0.29 (already a dependency, decision 052) has a signal feature with no new crate and safe SigSet::thread_block / wait, so no unsafe'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
