@@ -293,7 +293,7 @@ fn connect(r: &Arc<phroned::Running>) -> Result<(UnixStream, std::thread::JoinHa
 }
 
 /// `POST /v0/extract <body>` as the verified binary; the answer on 200.
-fn extract(r: &Arc<phroned::Running>, body: &Value) -> Result<Value, String> {
+pub(crate) fn extract(r: &Arc<phroned::Running>, body: &Value) -> Result<Value, String> {
     let (mut s, t) = connect(r)?;
     let body = body.to_string();
     let body = body.as_bytes();
@@ -321,7 +321,7 @@ fn extract(r: &Arc<phroned::Running>, body: &Value) -> Result<Value, String> {
 
 /// `now` (RFC 3339 UTC with milliseconds, as `SystemClock` gives it) less
 /// 31 minutes.
-fn minus_31_minutes(now: &str) -> Option<String> {
+pub(crate) fn minus_31_minutes(now: &str) -> Option<String> {
     // YYYY-MM-DDTHH:MM:SS.mmmZ
     let b = now.as_bytes();
     if b.len() != 24 || b[23] != b'Z' {

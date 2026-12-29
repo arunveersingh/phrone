@@ -18,7 +18,10 @@ name = "phroned"
 path = "src/main.rs"
 
 # No `testing` feature here: `cargo build --release -p phroned` must not
-# reach `keys::testing` (R20).
+# reach `keys::testing` (R20). Build the shipped daemon with `-p phroned`
+# only: a workspace-wide build unifies features, and `phrone-harness` turns
+# `testing` on, which also leaves the owner route off ("testing build: no
+# presence check", specs/R1a R22; review finding 7: it fails closed).
 [dependencies]
 phrone-core = { path = "../core" }
 # Workspace crate, the only one allowed `unsafe` (decision 052).

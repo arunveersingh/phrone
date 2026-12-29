@@ -1,0 +1,12 @@
+# R1a — Tasks
+- [ ] Tests first (separate test author, spec only): core review, once-index, owner route (fake presence), CLI, S14 steps
+- [ ] core/src/review.rs
+- [ ] R8 once fingerprint in extraction and the index
+- [ ] sys/src/presence.rs (objc2 crates; fetch the three uncached crates once)
+- [ ] daemon/src/owner.rs + writer Owner jobs (R16 wait for reads)
+- [ ] CLI review / forget
+- [ ] S14 steps; owner-run.md
+- [ ] scripts/ci.sh green; mutation (full run before merge)
+- [ ] Independent review; findings fixed test-first
+- [ ] Owner-run checks (R23) and S14 Status unlock → needs_you at merge
+- [ ] Backlog + board + PLAN

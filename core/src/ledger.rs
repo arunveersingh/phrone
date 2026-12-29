@@ -26,6 +26,14 @@ pub enum Write {
         content: Value,
         origin: String,
     },
+    /// `decision.proposed` with `once` in clear in the body (specs/R1a R8,
+    /// decision 062 §2): the extractor's keyed fingerprint of its item, so
+    /// the once-index survives a forgotten candidate. Same event kind (043).
+    DecisionProposedOnce {
+        content: Value,
+        origin: String,
+        once: String,
+    },
     DecisionConfirmed {
         id: String,
     },
@@ -192,6 +200,16 @@ fn plan(w: Write, provenance: &str) -> Plan {
         Write::DecisionProposed { content, origin } => {
             let mut p = creation("decision.proposed", 1, K::Decision, Some(content));
             p.extra.push(("origin", json!(origin)));
+            p
+        }
+        Write::DecisionProposedOnce {
+            content,
+            origin,
+            once,
+        } => {
+            let mut p = creation("decision.proposed", 1, K::Decision, Some(content));
+            p.extra.push(("origin", json!(origin)));
+            p.extra.push(("once", json!(once)));
             p
         }
         Write::DecisionConfirmed { id } => step("decision.confirmed", 2, id),
@@ -507,6 +525,11 @@ impl Ledger {
             .map(|f| json!([f.decision, f.cause, f.seq, f.path]))
             .collect();
         Sha256::digest(canonical(&json!([rows, flags]))).into()
+    }
+
+    /// specs/R1a R8: a keyed fingerprint of this ledger's store.
+    pub fn fingerprint(&mut self, field: &str, value: &[u8]) -> Result<String, StoreError> {
+        self.store.fingerprint(field, value)
     }
 
     pub fn store(&self) -> &Store {

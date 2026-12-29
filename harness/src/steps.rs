@@ -100,6 +100,12 @@ pub fn registry() -> Registry {
     r.register("LLM mode is", e::llm_mode);
     r.register("a whole simulated week runs", e::simulated_week);
     r.register("zero network calls are made", e::zero_network_calls);
+    // S14 (specs/R1a R21)
+    use crate::review_steps as rv;
+    r.register("a Claude Code session answers", rv::session_answers);
+    r.register("a Kiro session answers", rv::session_answers);
+    r.register("you are asked to choose", rv::asked_to_choose);
+    r.register("neither answer wins silently", rv::neither_wins_silently);
     r
 }
 

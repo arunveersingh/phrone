@@ -1,6 +1,6 @@
 [package]
 name = "phrone-sys"
-description = "Phrone OS calls that need unsafe: the executable path of a pid (specs/D1, decision 052) and the system append-only flag (specs/D2a)."
+description = "Phrone OS calls that need unsafe: the executable path of a pid (specs/D1, decision 052), the presence check (specs/R1a; decisions 066, 068) and the system append-only flag (specs/D2a)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,3 +21,10 @@ undocumented_unsafe_blocks = "deny"
 # `proc_pidpath`. Linux reads `/proc/<pid>/exe` with std.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+# specs/R1a R9 (decisions 066, 068): LocalAuthentication through the objc2
+# crates, macOS only, used only here (052). Licences MIT (objc2 family);
+# checked by cargo-deny.
+objc2 = "0.6.5"
+block2 = "0.6.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSString"] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "block2", "LAContext", "LAError"] }

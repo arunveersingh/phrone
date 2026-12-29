@@ -15,6 +15,7 @@ pub mod health;
 pub mod http;
 pub mod limits;
 pub mod local;
+pub mod owner;
 pub mod peer;
 mod spool;
 pub mod writer;
@@ -111,6 +112,20 @@ impl std::fmt::Display for StartError {
 /// Starts the daemon.
 pub struct Daemon;
 
+/// The presence check of a real start (R9): LocalAuthentication. A
+/// `testing` build has none unless a test passes a fake (R22: no test
+/// touches LocalAuthentication; a release build has no `testing`, R20).
+fn default_check() -> Arc<dyn owner::Check> {
+    #[cfg(feature = "testing")]
+    {
+        Arc::new(owner::NoCheck("testing build: no presence check"))
+    }
+    #[cfg(not(feature = "testing"))]
+    {
+        Arc::new(owner::RealCheck)
+    }
+}
+
 /// What every connection thread shares.
 struct Shared {
     jobs: Sender<Job>,
@@ -133,6 +148,8 @@ struct Shared {
     hooks: Vec<HookEntry>,
     /// specs/D3d review M1: why the managed settings file was not checked.
     hooks_managed: Option<String>,
+    /// specs/R1a R11-R15: the owner route.
+    owner: owner::Route,
     /// specs/D2a R12–R14: published by the anchor thread.
     anchor: Arc<Mutex<anchor::AnchorHealth>>,
 }
@@ -152,6 +169,8 @@ pub struct Running {
     shared: Arc<Shared>,
     writer: Option<JoinHandle<()>>,
     listening: Option<Listening>,
+    /// specs/R1a R11: the owner socket, when the route is on.
+    owner_listening: Option<Listening>,
     /// The `phroned-spool` timer thread and its stop channel (R9).
     replayer: Option<(Sender<()>, JoinHandle<()>)>,
     /// specs/D2a: the anchor thread (macOS with settings only).
@@ -174,8 +193,32 @@ fn io_err(what: &str, path: &Path, e: std::io::Error) -> StartError {
 impl Daemon {
     /// Lock, open and check the stores, bind the socket, run the accept loop.
     pub fn start(cfg: Config) -> Result<Running, StartError> {
+        Daemon::start_with_check(cfg, default_check())
+    }
+
+    /// specs/R1a R22: `start` with a fake presence check (no test touches
+    /// LocalAuthentication).
+    #[cfg(feature = "testing")]
+    pub fn start_with_presence(
+        cfg: Config,
+        p: owner::testing::FakePresence,
+    ) -> Result<Running, StartError> {
+        Daemon::start_with_check(cfg, Arc::new(p))
+    }
+
+    /// specs/R1a R22: `start_unbound` with a fake presence check.
+    #[cfg(feature = "testing")]
+    pub fn start_unbound_with_presence(
+        cfg: Config,
+        p: owner::testing::FakePresence,
+    ) -> Result<Running, StartError> {
+        Daemon::start_unbound_with_check(cfg, Arc::new(p))
+    }
+
+    fn start_with_check(cfg: Config, check: Arc<dyn owner::Check>) -> Result<Running, StartError> {
         let sock = cfg.home.join("run").join("phrone.sock");
-        let mut running = Daemon::start_unbound(cfg)?;
+        let owner_sock = cfg.home.join("run").join("owner.sock");
+        let mut running = Daemon::start_unbound_with_check(cfg, check)?;
         // R1: under the lock, a socket file left by a dead daemon is stale.
         match std::fs::symlink_metadata(&sock) {
             Ok(_) => std::fs::remove_file(&sock).map_err(|e| io_err("remove stale", &sock, e))?,
@@ -208,6 +251,42 @@ impl Daemon {
             stop,
             thread: Some(thread),
         });
+        // specs/R1a R11: the owner socket exists only while the route is on.
+        match std::fs::symlink_metadata(&owner_sock) {
+            Ok(_) => std::fs::remove_file(&owner_sock)
+                .map_err(|e| io_err("remove stale", &owner_sock, e))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err("stat", &owner_sock, e)),
+        }
+        if running.shared.owner.is_on() {
+            let listener =
+                UnixListener::bind(&owner_sock).map_err(|e| io_err("bind", &owner_sock, e))?;
+            std::fs::set_permissions(&owner_sock, std::fs::Permissions::from_mode(0o600))
+                .map_err(|e| io_err("chmod", &owner_sock, e))?;
+            let stop = Arc::new(AtomicBool::new(false));
+            let shared = Arc::clone(&running.shared);
+            let stop_flag = Arc::clone(&stop);
+            let thread = std::thread::Builder::new()
+                .name("phroned-owner-accept".into())
+                .spawn(move || {
+                    for conn in listener.incoming() {
+                        if stop_flag.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        let Ok(s) = conn else { continue };
+                        let sh = Arc::clone(&shared);
+                        let _ = std::thread::Builder::new()
+                            .name("phroned-owner".into())
+                            .spawn(move || serve_owner(&sh, s));
+                    }
+                })
+                .map_err(|e| StartError::Io(format!("owner accept thread: {e}")))?;
+            running.owner_listening = Some(Listening {
+                path: owner_sock,
+                stop,
+                thread: Some(thread),
+            });
+        }
         Ok(running)
     }
 
@@ -216,6 +295,13 @@ impl Daemon {
     /// `Running::serve_stream`. For tests in a sandbox that refuses
     /// `UnixListener::bind` (design §10, Q11).
     pub fn start_unbound(cfg: Config) -> Result<Running, StartError> {
+        Daemon::start_unbound_with_check(cfg, default_check())
+    }
+
+    fn start_unbound_with_check(
+        cfg: Config,
+        check: Arc<dyn owner::Check>,
+    ) -> Result<Running, StartError> {
         let home = cfg.home.clone();
         let run = home.join("run");
         let sock = run.join("phrone.sock");
@@ -286,6 +372,7 @@ impl Daemon {
             hooks_managed: phrone_core::hookcfg::managed_problem(
                 phrone_core::hookcfg::managed_path().as_deref(),
             ),
+            owner: owner::Route::new(check),
             home,
             replay_lock: Mutex::new(()),
             spool: Mutex::new(SpoolHealth::default()),
@@ -297,6 +384,7 @@ impl Daemon {
             shared,
             writer: Some(writer_thread),
             listening: None,
+            owner_listening: None,
             replayer: None,
             anchorer: None,
             lock: Some(lock),
@@ -361,6 +449,25 @@ impl Running {
         serve(&self.shared, s);
     }
 
+    /// specs/R1a R12-R15: serve one owner-route connection until it
+    /// closes. When the route is off it closes `s` without reading.
+    pub fn serve_owner_stream(&self, s: UnixStream) {
+        serve_owner(&self.shared, s);
+    }
+
+    /// specs/R1a R14 test seam: limits for sessions opened afterwards.
+    #[cfg(feature = "testing")]
+    pub fn set_owner_limits(&self, l: owner::Limits) {
+        self.shared.owner.set_limits(l);
+    }
+
+    /// specs/R1a test seam (gap-test review finding 3): connections now
+    /// counted open, on both sockets.
+    #[cfg(feature = "testing")]
+    pub fn open_connections(&self) -> usize {
+        self.shared.open_conns.load(Ordering::SeqCst)
+    }
+
     /// The health report (R19).
     pub fn health(&self) -> Health {
         health_of(&self.shared)
@@ -400,26 +507,11 @@ impl Running {
     }
 
     fn shutdown(&mut self) {
-        if let Some(mut l) = self.listening.take() {
-            l.stop.store(true, Ordering::SeqCst);
-            // Wake the blocking accept so it sees the flag. Review L6: if
-            // the socket file is gone, nothing can reach the listener to
-            // wake it; the accept thread is then left behind (detached), no
-            // new connection can arrive, and stop still returns.
-            let woke = UnixStream::connect(&l.path).is_ok();
-            if let Some(t) = l.thread.take() {
-                if woke {
-                    let _ = t.join();
-                } else {
-                    eprintln!(
-                        "phroned: {} is gone; the accept thread is left behind",
-                        l.path.display()
-                    );
-                }
-            }
-            if woke {
-                let _ = std::fs::remove_file(&l.path);
-            }
+        for l in [self.owner_listening.take(), self.listening.take()]
+            .into_iter()
+            .flatten()
+        {
+            stop_listening(l);
         }
         // The timer stops before the writer, so no scan waits on a writer
         // that is gone.
@@ -437,6 +529,29 @@ impl Running {
         }
         // The lock goes last: no second daemon while this writer runs.
         self.lock.take();
+    }
+}
+
+/// Stop one accept loop and remove its socket file.
+fn stop_listening(mut l: Listening) {
+    l.stop.store(true, Ordering::SeqCst);
+    // Wake the blocking accept so it sees the flag. Review L6: if the
+    // socket file is gone, nothing can reach the listener to wake it; the
+    // accept thread is then left behind (detached), no new connection can
+    // arrive, and stop still returns.
+    let woke = UnixStream::connect(&l.path).is_ok();
+    if let Some(t) = l.thread.take() {
+        if woke {
+            let _ = t.join();
+        } else {
+            eprintln!(
+                "phroned: {} is gone; the accept thread is left behind",
+                l.path.display()
+            );
+        }
+    }
+    if woke {
+        let _ = std::fs::remove_file(&l.path);
     }
 }
 
@@ -540,6 +655,22 @@ fn linger(s: &UnixStream) {
             Ok(n) => total += n,
         }
     }
+}
+
+/// specs/R1a R11 (review finding 2): the API socket's checks first: the
+/// caller's uid must be this user's, and open connections are capped (one
+/// count shared with the API socket). A refused connection is closed
+/// without reading or answering.
+fn serve_owner(sh: &Shared, s: UnixStream) {
+    let peer = sh.peers.peer(&s);
+    let open = sh.open_conns.fetch_add(1, Ordering::SeqCst) + 1;
+    let _slot = ConnSlot(&sh.open_conns);
+    let allowed = open <= MAX_CONNECTIONS && matches!(peer, Ok(p) if p.uid == sh.own_uid);
+    if !allowed {
+        let _ = s.shutdown(std::net::Shutdown::Both);
+        return;
+    }
+    owner::serve(&sh.owner, &sh.jobs, s);
 }
 
 fn serve(sh: &Shared, s: UnixStream) {
@@ -706,12 +837,15 @@ fn health_of(sh: &Shared) -> Health {
             anchor: sh.anchor.lock().map(|a| a.clone()).unwrap_or_else(|_| {
                 anchor::AnchorHealth::with_state("error anchor state unavailable")
             }),
+            owner_route: sh.owner.health(),
+            review_waiting: 0,
         };
     if let Some(w) = w {
         h.stores = w.stores;
         h.turns = w.turns;
         h.sessions_at_cap = w.sessions_at_cap;
         h.unregistered_project_turns = w.unregistered_project_turns;
+        h.review_waiting = w.review_waiting;
         h.registry_error = w.registry_error;
         h.extract = w.extract;
         // specs/D3 R16, decision 049: computed from the hosts, never stored.
@@ -1217,6 +1351,8 @@ fn health_json(h: &Health) -> Value {
             "model_failed": h.extract.model_failed,
             "last_mode": h.extract.last_mode,
         },
+        "owner_route": h.owner_route,
+        "review_waiting": h.review_waiting,
         "anchor": anchor_json(&h.anchor),
     })
 }

@@ -20,6 +20,7 @@ use phrone_core::extract;
 use phrone_core::keys::{KeyError, KeyRing, MasterKey};
 use phrone_core::ledger::{Ledger, Write};
 use phrone_core::registry::{Registry, StoreCheck};
+use phrone_core::review;
 use phrone_core::store::{Clock, Store, SystemClock, UuidV7Ids};
 use phrone_core::turnlog::{NewTurn, Standing, StoredTurn, TurnLog, TurnLogError};
 
@@ -81,6 +82,8 @@ pub struct WriterHealth {
     pub hosts: Vec<String>,
     /// specs/E1a R16.
     pub extract: ExtractHealth,
+    /// specs/R1a R18: Proposed decisions in the open stores (a count only).
+    pub review_waiting: u64,
 }
 
 /// Which sessions an extract job reads (specs/E1a R11).
@@ -201,6 +204,12 @@ pub enum Job {
         query: crate::decisions::Query,
         reply: Sender<DecisionsReply>,
     },
+    /// specs/R1a R15, R16: one owner-route request; the reply is the R15
+    /// answer (`{"ok": ..}` or `{"error": ..}`).
+    Owner {
+        op: OwnerOp,
+        reply: Sender<serde_json::Value>,
+    },
     /// specs/D2a R10, R11, decision 074 §2: every open store's head.
     AnchorHeads(Sender<Vec<crate::anchor::StoreHead>>),
     /// decision 074 §2: the hash of one event of an open store.
@@ -216,6 +225,56 @@ pub enum Job {
         reply: Sender<phrone_core::anchor::Report>,
     },
     Stop,
+}
+
+/// An owner-route operation (specs/R1a R3–R7, R15) run on the writer.
+#[derive(Clone, Debug)]
+pub enum OwnerOp {
+    Queue,
+    Questions {
+        store: String,
+    },
+    Confirm {
+        id: String,
+        question: review::QuestionChoice,
+    },
+    Resolve {
+        id: String,
+        choice: review::Choice,
+        against: String,
+        question: review::QuestionChoice,
+    },
+    Reject {
+        ids: Vec<String>,
+    },
+    Edit {
+        id: String,
+        statement: String,
+        question: review::QuestionChoice,
+    },
+    /// Read-only: the decision's statement, for the forget reason (R12).
+    Statement {
+        id: String,
+    },
+    Preview {
+        id: String,
+    },
+    Forget {
+        id: String,
+    },
+}
+
+impl OwnerOp {
+    /// R16: whether the operation writes (then it waits for an open read).
+    pub fn writes(&self) -> bool {
+        !matches!(
+            self,
+            OwnerOp::Queue
+                | OwnerOp::Questions { .. }
+                | OwnerOp::Statement { .. }
+                | OwnerOp::Preview { .. }
+        )
+    }
 }
 
 /// The answer to a decisions job (specs/V1 R5).
@@ -241,9 +300,9 @@ struct Slot {
     /// The class found at start; kept for a store that is not open.
     start_check: Option<StoreCheck>,
     store_id: Option<String>,
-    /// R13: `(proposal_turn, item)` of every rules candidate in the store,
-    /// built from the store at the first extraction.
-    proposed: Option<BTreeSet<(String, u64)>>,
+    /// R13: the once-fingerprint (specs/R1a R8) of every rules candidate
+    /// in the store, built from the store at the first extraction.
+    proposed: Option<BTreeSet<String>>,
     /// specs/E1b R11: the proposal turns that have a model candidate in
     /// the store, built at the first local run.
     model_proposed: Option<BTreeSet<String>>,
@@ -658,8 +717,16 @@ impl Writer {
         let mut waiting: VecDeque<(crate::decisions::Query, Sender<DecisionsReply>)> =
             VecDeque::new();
         let mut open = true;
+        // specs/R1a R16: owner writes that came during a read.
+        let mut deferred: VecDeque<(OwnerOp, Sender<serde_json::Value>)> = VecDeque::new();
         loop {
             if current.is_none() {
+                while let Some((op, reply)) = deferred.pop_front() {
+                    self.owner_job(op, &reply);
+                    if self.halted {
+                        return;
+                    }
+                }
                 if let Some((query, reply)) = waiting.pop_front() {
                     current = Some(self.start_read(query, reply));
                 } else if !open {
@@ -668,7 +735,7 @@ impl Writer {
                     let Ok(job) = jobs.recv() else {
                         return;
                     };
-                    if self.serve(job, &mut waiting) == Flow::Stop {
+                    if self.serve(job, &mut waiting, &mut deferred, false) == Flow::Stop {
                         return;
                     }
                     continue;
@@ -687,7 +754,8 @@ impl Writer {
                 for _ in 0..BETWEEN_SLICES {
                     match jobs.try_recv() {
                         Ok(job) => {
-                            if self.serve(job, &mut waiting) == Flow::Stop {
+                            let reading = current.is_some();
+                            if self.serve(job, &mut waiting, &mut deferred, reading) == Flow::Stop {
                                 return;
                             }
                         }
@@ -708,6 +776,8 @@ impl Writer {
         &mut self,
         job: Job,
         waiting: &mut VecDeque<(crate::decisions::Query, Sender<DecisionsReply>)>,
+        deferred: &mut VecDeque<(OwnerOp, Sender<serde_json::Value>)>,
+        reading: bool,
     ) -> Flow {
         match job {
             Job::Turn(t, reply) => {
@@ -755,6 +825,16 @@ impl Writer {
             #[cfg(feature = "testing")]
             Job::ModelLimits { call, last_start } => self.model_limits = (call, last_start),
             Job::Decisions { query, reply } => waiting.push_back((query, reply)),
+            // R16: an owner write waits until the open read has answered.
+            // With a read only waiting, it waits too, and runs before that
+            // read starts (deferred writes are drained first).
+            Job::Owner { op, reply } => {
+                if op.writes() && (reading || !waiting.is_empty()) {
+                    deferred.push_back((op, reply));
+                } else {
+                    self.owner_job(op, &reply);
+                }
+            }
             Job::AnchorHeads(reply) => {
                 let _ = reply.send(self.anchor_heads());
                 self.note("anchor-heads");
@@ -1112,7 +1192,13 @@ impl Writer {
                 ));
             }
             for c in x.candidates {
-                let key = (c.proposal_turn.clone(), c.item as u64);
+                // specs/R1a R8: the item's keyed fingerprint, kept in clear.
+                let Some(key) = self.once_of(target, &c.proposal_turn, c.item as u64) else {
+                    log(&format!(
+                        "extract: session {host}/{sid}: no once-fingerprint; left for a later run"
+                    ));
+                    break;
+                };
                 if self.index(target).is_some_and(|i| i.contains(&key)) {
                     n.already += 1;
                     continue;
@@ -1122,9 +1208,10 @@ impl Writer {
                     src.insert("host".into(), host.clone().into());
                     src.insert("session_id".into(), sid.clone().into());
                 }
-                let w = Write::DecisionProposed {
+                let w = Write::DecisionProposedOnce {
                     content,
                     origin: c.origin.as_str().to_string(),
+                    once: key.clone(),
                 };
                 if let Err(e) = self.write_ledger(target, w) {
                     if self.halted {
@@ -1167,7 +1254,15 @@ impl Writer {
             return a;
         };
         for c in candidates {
-            if before.contains(&c.proposal_turn) {
+            // specs/R1a R8: keyed, so a forgotten candidate keeps it.
+            let Some(key) = self.model_once_of(t, &c.proposal_turn) else {
+                log(&format!(
+                    "extract: model candidates of {}/{}: no once-fingerprint; left for a later run",
+                    s.host, s.session_id
+                ));
+                break;
+            };
+            if before.contains(&key) {
                 a.already += 1;
                 continue;
             }
@@ -1179,9 +1274,10 @@ impl Writer {
             if let Some(o) = content.as_object_mut() {
                 o.insert("model".into(), model.into());
             }
-            let w = Write::DecisionProposed {
+            let w = Write::DecisionProposedOnce {
                 content,
                 origin: c.origin.as_str().to_string(),
+                once: key.clone(),
             };
             if let Err(e) = self.write_ledger(t, w) {
                 log(&format!(
@@ -1191,7 +1287,7 @@ impl Writer {
                 break;
             }
             if let Some(i) = self.model_index(t) {
-                i.insert(c.proposal_turn.clone());
+                i.insert(key);
             }
             self.extract_health.candidates += 1;
             a.written += 1;
@@ -1229,14 +1325,27 @@ impl Writer {
         }
     }
 
+    /// specs/R1a R8: the once-fingerprint of `(proposal_turn, item)` in the
+    /// store of `t`; `None` when the store is closed or has no keys.
+    fn once_of(&mut self, t: Target, proposal_turn: &str, item: u64) -> Option<String> {
+        once(self.slot_mut(t).ledger.as_mut()?, proposal_turn, item)
+    }
+
+    /// specs/R1a R8 for E1b R11: the once-fingerprint of a model
+    /// candidate's `proposal_turn` in the store of `t`; `None` when the
+    /// store is closed or has no keys.
+    fn model_once_of(&mut self, t: Target, proposal_turn: &str) -> Option<String> {
+        model_once(self.slot_mut(t).ledger.as_mut()?, proposal_turn)
+    }
+
     /// R13's index of an open store, built from it on first use (design
     /// §3): the turn ids sit inside encrypted content. `None` when the
     /// store is closed or cannot be read: then nothing is written to it
     /// (review finding 2: an empty index would write every item again).
-    fn index(&mut self, t: Target) -> Option<&mut BTreeSet<(String, u64)>> {
+    fn index(&mut self, t: Target) -> Option<&mut BTreeSet<String>> {
         let slot = self.slot_mut(t);
         if slot.proposed.is_none() {
-            let built = rules_index(slot.ledger.as_ref()?.store());
+            let built = rules_index(slot.ledger.as_mut()?);
             if built.is_none() {
                 log(&format!(
                     "extract: {} not read; its sessions are skipped",
@@ -1248,14 +1357,13 @@ impl Writer {
         slot.proposed.as_mut()
     }
 
-    /// specs/E1b R11's index of an open store (proposal turns with a model
-    /// candidate), built from it on first use. `None` when the store is
-    /// closed or cannot be read.
+    /// specs/E1b R11's index of an open store (the once-fingerprints of
+    /// proposal turns with a model candidate, specs/R1a R8), built from it
+    /// on first use. `None` when the store is closed or cannot be read.
     fn model_index(&mut self, t: Target) -> Option<&mut BTreeSet<String>> {
         let slot = self.slot_mut(t);
         if slot.model_proposed.is_none() {
-            let built = proposed_by(slot.ledger.as_ref()?.store(), phrone_core::model::EXTRACTOR)
-                .map(|v| v.into_iter().map(|(turn, _)| turn).collect());
+            let built = model_index_of(slot.ledger.as_mut()?);
             if built.is_none() {
                 log(&format!(
                     "extract: {} not read; its sessions are skipped",
@@ -1271,6 +1379,19 @@ impl Writer {
     /// the registry head moved over exactly this append, as for `turns.db`
     /// (D1 R17).
     fn write_ledger(&mut self, t: Target, w: Write) -> Result<(), String> {
+        let actor = phrone_actor();
+        self.write_ledger_as(t, w, actor, "engine").map(|_| ())
+    }
+
+    /// One ledger write with the registry head moved over exactly this
+    /// append (D1 R17); the owner route writes through it too (R1a R17).
+    fn write_ledger_as(
+        &mut self,
+        t: Target,
+        w: Write,
+        actor: serde_json::Value,
+        provenance: &str,
+    ) -> Result<phrone_core::ledger::Written, String> {
         let path = self.slot(t).path.clone();
         let Some(store) = self.slot(t).ledger.as_ref().map(Ledger::store) else {
             return Err("the store is closed".into());
@@ -1288,12 +1409,11 @@ impl Writer {
                 )),
             }
         }
-        let actor = serde_json::json!({
-            "type": "service",
-            "id": format!("phroned@{}", phrone_core::version()),
-        });
         let written = match self.slot_mut(t).ledger.as_mut() {
-            Some(l) => l.write(w, actor, "engine").map_err(|e| format!("{e:?}")),
+            Some(l) => l.write(w, actor, provenance).map_err(|e| match e {
+                phrone_core::ledger::LedgerError::Refused(r) => r,
+                other => format!("{other:?}"),
+            }),
             None => Err("the store is closed".into()),
         };
         let written = match written {
@@ -1333,7 +1453,7 @@ impl Writer {
                 )),
             }
         }
-        Ok(())
+        Ok(written)
     }
 
     /// A project is registered when the turn's `project` is the directory
@@ -1463,6 +1583,7 @@ impl Writer {
                 .unwrap_or_default(),
             unregistered_project_turns: self.unregistered,
             extract: self.extract_health.clone(),
+            review_waiting: self.review_waiting(),
             registry_error: match (&self.registry_problem, &self.save_error) {
                 (Some(p), Some(s)) => Some(format!("{p}; {s}")),
                 (p, s) => p.clone().or_else(|| s.clone()),
@@ -1593,21 +1714,21 @@ fn rule_turn(t: StoredTurn) -> extract::Turn {
 /// R13: `(proposal_turn, item)` of every `decision.proposed` whose content
 /// says `extractor: rules-v1` (forgotten content is skipped). `None` when
 /// the store cannot be read.
-fn rules_index(store: &Store) -> Option<BTreeSet<(String, u64)>> {
-    Some(
-        proposed_by(store, extract::EXTRACTOR)?
-            .into_iter()
-            .filter_map(|(t, i)| Some((t, i?)))
-            .collect(),
-    )
+/// specs/R1a R8: `HMAC(store secret, "extract-once" 0x00 proposal_turn 0x00 item)`.
+fn once(l: &mut Ledger, proposal_turn: &str, item: u64) -> Option<String> {
+    let mut v = proposal_turn.as_bytes().to_vec();
+    v.push(0);
+    v.extend_from_slice(item.to_string().as_bytes());
+    l.fingerprint("extract-once", &v).ok()
 }
 
-/// `(proposal_turn, item)` of every `decision.proposed` whose content says
-/// `extractor: <extractor>` (forgotten content is skipped). `None` when the
-/// store cannot be read.
-fn proposed_by(store: &Store, extractor: &str) -> Option<Vec<(String, Option<u64>)>> {
-    let mut out = Vec::new();
-    let rows = store.stored().ok()?;
+/// R13's index (specs/R1a R8): the `once` of each rules candidate, read in
+/// clear; for a candidate written before R1a (no `once`), computed from its
+/// decrypted source. A forgotten candidate keeps its `once`.
+fn rules_index(l: &mut Ledger) -> Option<BTreeSet<String>> {
+    let mut set = BTreeSet::new();
+    let rows = l.store().stored().ok()?;
+    let mut older = Vec::new();
     for (seq, bytes) in rows {
         let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
             continue;
@@ -1615,17 +1736,70 @@ fn proposed_by(store: &Store, extractor: &str) -> Option<Vec<(String, Option<u64
         if v["predicate"]["header"]["kind"] != "decision.proposed" {
             continue;
         }
-        let Ok(Some(c)) = store.content(seq) else {
+        if let Some(o) = v["predicate"]["body"]["once"].as_str() {
+            set.insert(o.to_string());
+            continue;
+        }
+        let Ok(Some(c)) = l.store().content(seq) else {
             continue;
         };
-        if c["extractor"] != extractor {
+        if c["extractor"] != extract::EXTRACTOR {
+            continue;
+        }
+        if let (Some(t), Some(i)) = (
+            c["source"]["proposal_turn"].as_str(),
+            c["source"]["item"].as_u64(),
+        ) {
+            older.push((t.to_string(), i));
+        }
+    }
+    for (t, i) in older {
+        set.insert(once(l, &t, i)?);
+    }
+    Some(set)
+}
+
+/// specs/R1a R8 for E1b R11: `HMAC(store secret, "extract-once-model"
+/// 0x00 proposal_turn)`. Its own field, so it never equals a rules
+/// candidate's `once`.
+fn model_once(l: &mut Ledger, proposal_turn: &str) -> Option<String> {
+    l.fingerprint("extract-once-model", proposal_turn.as_bytes())
+        .ok()
+}
+
+/// E1b R11's index (specs/R1a R8): every `once` in clear (the rules' keys
+/// cannot collide with the model's, so they may share the set); for a
+/// model candidate written before R1a (no `once`), computed from its
+/// decrypted source. A forgotten candidate keeps its `once`.
+fn model_index_of(l: &mut Ledger) -> Option<BTreeSet<String>> {
+    let mut set = BTreeSet::new();
+    let rows = l.store().stored().ok()?;
+    let mut older = Vec::new();
+    for (seq, bytes) in rows {
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if v["predicate"]["header"]["kind"] != "decision.proposed" {
+            continue;
+        }
+        if let Some(o) = v["predicate"]["body"]["once"].as_str() {
+            set.insert(o.to_string());
+            continue;
+        }
+        let Ok(Some(c)) = l.store().content(seq) else {
+            continue;
+        };
+        if c["extractor"] != phrone_core::model::EXTRACTOR {
             continue;
         }
         if let Some(t) = c["source"]["proposal_turn"].as_str() {
-            out.push((t.to_string(), c["source"]["item"].as_u64()));
+            older.push(t.to_string());
         }
     }
-    Some(out)
+    for t in older {
+        set.insert(model_once(l, &t)?);
+    }
+    Some(set)
 }
 
 /// specs/E1b R4, R5, R8: the model part of a local run, on its own thread.
@@ -1795,5 +1969,310 @@ fn report(path: &Path, check: Option<&StoreCheck>) {
             "store check {}: {c:?} (reported in health; nothing is blocked)",
             path.display()
         )),
+    }
+}
+
+/// Actor Phrone for the daemon's own writes (E1a R10, R1a §1 Terms).
+fn phrone_actor() -> serde_json::Value {
+    serde_json::json!({
+        "type": "service",
+        "id": format!("phroned@{}", phrone_core::version()),
+    })
+}
+
+/// Actor owner for the owner route's writes of yours (R1a §1 Terms).
+fn owner_actor() -> serde_json::Value {
+    serde_json::json!({"type": "human", "id": "owner"})
+}
+
+/// R1a R17: review writes into one store, each moving the registry head as
+/// the daemon's other writes do (D1 R17).
+struct Booked<'a> {
+    w: &'a mut Writer,
+    t: Target,
+}
+
+impl review::Sink for Booked<'_> {
+    fn ledger(&self) -> &Ledger {
+        // `with_store` builds a `Booked` only for an open store, and the
+        // writer thread is the only one that closes stores.
+        #[allow(clippy::expect_used)]
+        self.w
+            .slot(self.t)
+            .ledger
+            .as_ref()
+            .expect("owner jobs run on open stores only")
+    }
+
+    fn put(
+        &mut self,
+        w: Write,
+        actor: serde_json::Value,
+        provenance: &str,
+    ) -> Result<phrone_core::ledger::Written, phrone_core::ledger::LedgerError> {
+        self.w
+            .write_ledger_as(self.t, w, actor, provenance)
+            .map_err(phrone_core::ledger::LedgerError::Refused)
+    }
+}
+
+fn ok(v: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"ok": v})
+}
+
+fn err(kind: &str, detail: &str) -> serde_json::Value {
+    serde_json::json!({"error": {"type": kind, "detail": detail}})
+}
+
+impl Writer {
+    /// The open stores with their labels (`global`, or the project
+    /// directory), as the decisions read names them.
+    fn open_targets(&self) -> Vec<(String, Target)> {
+        let mut out = Vec::new();
+        if self.global.ledger.is_some() {
+            out.push(("global".to_string(), Target::Global));
+        }
+        for (i, s) in self.projects.iter().enumerate() {
+            if s.ledger.is_some()
+                && let Some(dir) = project_dir(&s.path)
+            {
+                out.push((dir.display().to_string(), Target::Project(i)));
+            }
+        }
+        out
+    }
+
+    /// R18: Proposed decisions in the open stores, as the queue counts them.
+    fn review_waiting(&self) -> u64 {
+        self.open_targets()
+            .iter()
+            .filter_map(|(_, t)| self.slot(*t).ledger.as_ref())
+            .map(|l| {
+                l.objects()
+                    .iter()
+                    .filter(|o| {
+                        o.kind == phrone_core::objects::ObjectKind::Decision
+                            && o.state == "Proposed"
+                    })
+                    .count() as u64
+            })
+            .sum()
+    }
+
+    /// The open store that holds decision `id` (review finding 5: only a
+    /// decision; a question or link id is not found).
+    fn target_of_object(&self, id: &str) -> Option<(String, Target)> {
+        self.open_targets().into_iter().find(|(_, t)| {
+            self.slot(*t).ledger.as_ref().is_some_and(|l| {
+                l.object(id)
+                    .is_some_and(|o| o.kind == phrone_core::objects::ObjectKind::Decision)
+            })
+        })
+    }
+
+    /// specs/R1a R15, R16: run one owner operation and answer it.
+    fn owner_job(&mut self, op: OwnerOp, reply: &Sender<serde_json::Value>) {
+        let answer = self.owner_answer(op);
+        let _ = reply.send(answer);
+        self.note("owner");
+    }
+
+    fn owner_answer(&mut self, op: OwnerOp) -> serde_json::Value {
+        use serde_json::json;
+        let actors = review::Actors {
+            owner: owner_actor(),
+            phrone: phrone_actor(),
+        };
+        match op {
+            OwnerOp::Queue => {
+                let mut all = Vec::new();
+                for (label, t) in self.open_targets() {
+                    if let Some(l) = self.slot(t).ledger.as_ref() {
+                        for i in review::queue(l, &label) {
+                            all.push(json!({
+                                "id": i.id,
+                                "store": i.store,
+                                "origin": i.origin,
+                                "statement": i.statement,
+                                "content": match i.content {
+                                    review::ItemContent::Readable => "readable",
+                                    review::ItemContent::Forgotten => "forgotten",
+                                    review::ItemContent::Unreadable => "unreadable",
+                                },
+                                "approval": i.approval,
+                                "source": i.source,
+                                "recorded_at": i.recorded_at,
+                            }));
+                        }
+                    }
+                }
+                ok(json!(all))
+            }
+            OwnerOp::Questions { store } => {
+                let Some((_, t)) = self.open_targets().into_iter().find(|(l, _)| *l == store)
+                else {
+                    return err("unknown-store", &format!("no open store {store:?}"));
+                };
+                let Some(l) = self.slot(t).ledger.as_ref() else {
+                    return err("unknown-store", &format!("no open store {store:?}"));
+                };
+                let qs: Vec<serde_json::Value> = review::questions(l)
+                    .into_iter()
+                    .map(|q| {
+                        json!({
+                            "id": q.id,
+                            "state": q.state,
+                            "text": q.text,
+                            "answer": q.answer.map(|a| json!({"id": a.id, "statement": a.statement})),
+                        })
+                    })
+                    .collect();
+                ok(json!(qs))
+            }
+            OwnerOp::Statement { id } => match self.decision_store(&id) {
+                Ok((_, t)) => {
+                    let l = self.slot(t).ledger.as_ref();
+                    let st = l
+                        .and_then(|l| review::forget_preview(l, &id).ok())
+                        .and_then(|p| p.statement);
+                    ok(json!({"statement": st}))
+                }
+                Err(e) => e,
+            },
+            OwnerOp::Preview { id } => match self.decision_store(&id) {
+                Ok((_, t)) => {
+                    let Some(l) = self.slot(t).ledger.as_ref() else {
+                        return err("store-closed", "the store is closed");
+                    };
+                    match review::forget_preview(l, &id) {
+                        Ok(p) => ok(json!({
+                            "id": p.id,
+                            "kind": format!("{:?}", p.kind),
+                            "state": p.state,
+                            "statement": p.statement,
+                            "links": p.links,
+                            "question_reopens": p.question_reopens,
+                        })),
+                        Err(e) => review_err(&e, "", None),
+                    }
+                }
+                Err(e) => e,
+            },
+            OwnerOp::Confirm { id, question } => self.with_store(&id, |b, label| {
+                match review::confirm(b, &id, question, &actors) {
+                    Ok(c) => ok(json!({"question": c.question, "seqs": c.seqs})),
+                    Err(e) => review_err(&e, label, None),
+                }
+            }),
+            OwnerOp::Resolve {
+                id,
+                choice,
+                against,
+                question,
+            } => self.with_store(&id, |b, label| {
+                match review::resolve(b, &id, choice, &against, question, &actors) {
+                    Ok(seqs) => ok(json!({"seqs": seqs})),
+                    Err(e) => review_err(&e, label, None),
+                }
+            }),
+            OwnerOp::Edit {
+                id,
+                statement,
+                question,
+            } => self.with_store(&id, |b, label| {
+                let known: BTreeSet<String> = review::Sink::ledger(b)
+                    .objects()
+                    .into_iter()
+                    .map(|o| o.id)
+                    .collect();
+                match review::edit(b, &id, &statement, question, &actors) {
+                    Ok(e) => ok(json!({"id": e.id, "question": e.question, "seqs": e.seqs})),
+                    Err(e) => {
+                        // R6: on a conflict the edited proposal exists; name it
+                        // so the client can resolve on it.
+                        let edited = review::Sink::ledger(b)
+                            .objects()
+                            .into_iter()
+                            .map(|o| o.id)
+                            .find(|o| !known.contains(o));
+                        review_err(&e, label, edited)
+                    }
+                }
+            }),
+            OwnerOp::Reject { ids } => {
+                let mut out = Vec::new();
+                for id in ids {
+                    let one = self.with_store(&id, |b, label| {
+                        match review::reject(b, std::slice::from_ref(&id), &actors).pop() {
+                            Some(Ok(seq)) => ok(json!(seq)),
+                            Some(Err(e)) => review_err(&e, label, None),
+                            None => err("refused", "nothing rejected"),
+                        }
+                    });
+                    out.push(json!({"id": id, "result": one}));
+                }
+                ok(json!(out))
+            }
+            OwnerOp::Forget { id } => {
+                self.with_store(&id, |b, label| match review::forget(b, &id, &actors) {
+                    Ok(seq) => ok(json!({"seq": seq})),
+                    Err(e) => review_err(&e, label, None),
+                })
+            }
+        }
+    }
+
+    /// The open store of decision `id`, or the error answer.
+    fn decision_store(&self, id: &str) -> Result<(String, Target), serde_json::Value> {
+        self.target_of_object(id)
+            .ok_or_else(|| err("not-found", &format!("no decision {id} in an open store")))
+    }
+
+    /// Run `f` with a booked sink on the store of `id`.
+    fn with_store(
+        &mut self,
+        id: &str,
+        f: impl FnOnce(&mut Booked<'_>, &str) -> serde_json::Value,
+    ) -> serde_json::Value {
+        let (label, t) = match self.decision_store(id) {
+            Ok(x) => x,
+            Err(e) => return e,
+        };
+        let mut b = Booked { w: self, t };
+        f(&mut b, &label)
+    }
+}
+
+/// An R15 error answer for a review error; a conflict names the active
+/// answer (R4) with its store label, and an edit's proposal when known.
+fn review_err(e: &review::ReviewError, label: &str, edited: Option<String>) -> serde_json::Value {
+    use serde_json::json;
+    match e {
+        review::ReviewError::Conflict { active } => json!({"error": {
+            "type": "conflict",
+            "detail": format!(
+                "the question already has an active answer: {} ({})",
+                active.statement.as_deref().unwrap_or("[no text]"),
+                active.id
+            ),
+            "active": {
+                "id": active.id,
+                "statement": active.statement,
+                "store": label,
+                "host": active.host,
+            },
+            "edited": edited,
+        }}),
+        review::ReviewError::NotProposed => err("not-proposed", "the decision is not proposed"),
+        review::ReviewError::OtherStore => err(
+            "other-store",
+            "the question is not in this decision's store",
+        ),
+        review::ReviewError::Refused { written, reason } => json!({"error": {
+            "type": "refused",
+            "detail": reason,
+            "written": written,
+        }}),
+        review::ReviewError::Invalid(why) => err("invalid", why),
     }
 }

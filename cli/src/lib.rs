@@ -14,6 +14,7 @@ pub mod extract;
 pub mod fixtures;
 pub mod hook;
 pub mod hooks;
+pub mod review;
 
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};

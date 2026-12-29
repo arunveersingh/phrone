@@ -4,6 +4,8 @@
 //! (enforced by clippy's `undocumented_unsafe_blocks`).
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod presence;
+
 use std::io;
 use std::path::PathBuf;
 

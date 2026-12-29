@@ -609,6 +609,15 @@ impl Store {
         })
     }
 
+    /// Keyed fingerprint (specs/C2d R2) of `value` under `field`, for this
+    /// store's own principal `store:<store id>` (specs/R1a R8, decision 062
+    /// §2: the extraction once-index).
+    pub fn fingerprint(&mut self, field: &str, value: &[u8]) -> Result<String, StoreError> {
+        let principal = format!("store:{}", self.store_id()?);
+        let keys = self.keys.as_mut().ok_or_else(no_keys)?;
+        keys.fingerprint(&principal, field, value).map_err(key_err)
+    }
+
     /// The store's id, `st_` + UUIDv7, kept in `meta.store_id`: created once
     /// with the schema (or at the first open of an older file) and the same
     /// after every reopen (specs/D1 R18).

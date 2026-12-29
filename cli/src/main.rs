@@ -78,6 +78,10 @@ fn run(started: Instant) {
         Some("hook") => {
             return run_hook(started, &args[1..], phrone_home.as_deref(), home.as_deref());
         }
+        Some("review") | Some("forget") => {
+            // specs/R1a R18, R19: interactive, so not through `admin`.
+            std::process::exit(owner_cmd(&args, phrone_home.as_deref(), home.as_deref()));
+        }
         Some("fixtures") | Some("hooks") | Some("extract") | Some("decisions") | Some("anchor") => {
             let r = admin(&args, phrone_home.as_deref(), home.as_deref());
             for l in &r.out {
@@ -167,7 +171,41 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone anchor [--home <dir>] | phrone anchor verify <store> <seq> <fingerprint> [--home <dir>] | phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone anchor [--home <dir>] | phrone anchor verify <store> <seq> <fingerprint> [--home <dir>] | phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>] | phrone review [--home <dir>] | phrone forget <id> [--home <dir>]";
+
+/// specs/R1a R18–R20: `phrone review [--home <dir>]`, `phrone forget <id>
+/// [--home <dir>]`. 0 done, 1 refused or failed, 2 usage.
+fn owner_cmd(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> i32 {
+    let usage = |e: String| {
+        say(&format!("phrone: usage: {}; {ADMIN_USAGE}", clean(&e)));
+        2
+    };
+    let forget = args.first().map(String::as_str) == Some("forget");
+    let rest = &args[1..];
+    let (id, flag_args) = if forget {
+        match rest.first() {
+            Some(a) if !a.starts_with("--") => (Some(a.clone()), &rest[1..]),
+            _ => return usage("forget needs a decision id".into()),
+        }
+    } else {
+        (None, rest)
+    };
+    let (v, _) = match flags(flag_args, &["--home"], &[]) {
+        Ok(x) => x,
+        Err(e) => return usage(e),
+    };
+    let h = match find_home(v.get("--home").cloned(), phrone_home, home) {
+        Ok(h) => h,
+        Err(e) => return usage(e),
+    };
+    let mut connect = phrone_cli::review::connect_home(&h);
+    let mut input = phrone_cli::review::Stdin;
+    let mut out = std::io::stdout();
+    match id {
+        Some(id) => phrone_cli::review::forget_via(&mut connect, &id, &mut input, &mut out),
+        None => phrone_cli::review::review_via(&mut connect, &mut input, &mut out),
+    }
+}
 
 /// Flags of the admin commands: values by name, and the switches seen.
 fn flags(

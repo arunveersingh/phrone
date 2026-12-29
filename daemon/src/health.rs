@@ -42,6 +42,10 @@ pub struct Health {
     pub capture: BTreeMap<String, &'static str>,
     /// specs/E1a R16.
     pub extract: ExtractHealth,
+    /// specs/R1a R11: `on`, or `off (<reason>)`.
+    pub owner_route: String,
+    /// specs/R1a R18: Proposed decisions waiting for review (a count).
+    pub review_waiting: u64,
     /// specs/D2a R12–R14.
     pub anchor: crate::anchor::AnchorHealth,
 }

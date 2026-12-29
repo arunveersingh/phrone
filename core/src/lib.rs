@@ -15,6 +15,7 @@ pub mod objects;
 pub mod provider;
 pub mod quote;
 pub mod registry;
+pub mod review;
 pub mod spool;
 pub mod store;
 pub mod turnlog;
