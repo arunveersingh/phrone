@@ -1,4 +1,10 @@
-now: null
+now:
+  id: E1e
+  title: 'Rules-file miner (decision 013)'
+  step: spec
+  round: 1
+  since: '2026-12-29 11:57'
+  tests: '-'
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -96,7 +102,7 @@ items:
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
   - R1a
-  status: ready
+  status: in_progress
 - id: E1d
   wp: WP3
   title: 'Linker: same_as and assumes links, with G3'
