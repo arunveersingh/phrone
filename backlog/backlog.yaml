@@ -117,7 +117,8 @@ items:
   spec: decisions 065, 051 §2
   depends:
   - R1a
-  status: ready
+  status: blocked
+  blocked_by: 'its title: after daily use (the owner is not using Phrone daily yet); the UI choice (Tauri: new dependency tree) is the owner''s'
   note: 'Tauri versus terminal UI decided in its spec (PLAN Phase 1); new dependency tree needs a cargo-deny review.'
 - id: P1
   wp: WP5
@@ -125,6 +126,7 @@ items:
   spec: decision 036
   depends:
   - R1a
+  - K1
   status: ready
   note: 'Decision 057 §1 (moved by 065 §7): a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in L1, whichever first accepts principles).'
 - id: K1
@@ -589,6 +591,7 @@ log:
 - '2026-12-28 02:56 idle: nothing ready'
 - '2026-12-29 11:56 R1a done (55c8159): owner-run passed on the owner''s Mac (steps 2-4, 6; 7 with a corrected expectation; 5 not run); merged over main as one commit (the guard reads a merge against its first parent); R8 gap for E1b model candidates found and fixed test-first; Y46 closed; D1s added'
 - '2026-12-29 11:58 E1e: spec step needs a decision (Y50: how the author of a rules file is found); to needs_you; next: R1b'
+- '2026-12-29 11:59 R1b blocked: after daily use (its title); P1 depends on K1 too: S4, S21, S22 all start from asking a question, which needs recall (K1); next: K1'
 health:
   tests: 'R1a (main 55c8159): CI fmt, clippy, test (2480 passed, 0 failed, 34 ignored), deny, coverage, harness PASS on the merged tree 4662cc2; guard PASS on the one-commit branch; after: r1a_once_model
     (4 tests, 20/20 runs), fmt, clippy, guard PASS'
