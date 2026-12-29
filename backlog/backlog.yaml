@@ -21,6 +21,11 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
+- id: Y51
+  title: 'E1e (rules-file miner): how mining runs (route, files, one rule per proposal, store, once)'
+  ask: 'Decisions 013, 057 §1, 062 §5 and 076 fix what is mined and the author label; these five points fix how. Each new daemon route so far had its own decision (061, 067, 074). (1) Route: A (recommended) new POST /v0/mine, verified phrone only (061 §1), on the writer thread; CLI phrone mine [--project <dir> | --user] [--home <dir>], no argument mines every registered project and the user-level files; B fold into POST /v0/extract with --source rules. (2) Files: A (recommended) per project in projects.toml its CLAUDE.md, AGENTS.md, .github/copilot-instructions.md, .cursor/rules/*.mdc|*.md, .kiro/steering/*.md; user level ~/.claude/CLAUDE.md, ~/.kiro/steering/*.md; regular files only, no symlink leaving the root, at most 256 KiB each, UTF-8; B only paths given on the command line. (3) One rule: A (recommended) each markdown list item, or paragraph outside a list, is one candidate with its heading path as context; code blocks, front matter, HTML comments and lines over 2000 characters skipped; B one candidate per file. (4) Store: A (recommended) repo rules to that project''s store, user-level rules to global.db (061 §2); decision.proposed, actor Phrone, provenance mined (zero weight until confirmed, 009/013), label (076 §3) and author fingerprint; never auto-accepted. (5) Once: A (recommended) a rule whose keyed fingerprint (path relative to its root + normalised text) already has a candidate in that store is not proposed again; an edited rule is a new proposal; a removed rule is left (no automatic retract); no source.scanned event in E1e; B add source.scanned (spec 6.20) now.'
+  blocks:
+  - E1e
 items:
 - id: T6c
   wp: WP-T
@@ -93,7 +98,7 @@ items:
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
   - R1a
-  status: ready
+  status: needs_you
   answer: 'Y50 option A (decision 076): author from a hardened read-only git log; owner identities = git user.email plus phrone identity add'
 - id: E1d
   wp: WP3
@@ -585,6 +590,7 @@ log:
 - '2026-12-29 13:07 Y50 answered A (decision 076); E1e ready again'
 - '2026-12-29 13:10 Y33 answered: owner confirmed the G3 draft statements; T6c ready (after D2d merges)'
 - '2026-12-29 14:48 D2d merged (8bdfe35): 52 spec tests by a test author plus 7 regression tests; review H1/H2 stated limits in T2, H2 spelling fix; mutation 102 (82 caught, 10 unviable, 10 gaps closed by tests); CI all 7 gates PASS (2538 passed)'
+- '2026-12-29 19:14 E1e to needs_you: Y51 (how mining runs: route, files, one rule per proposal, store, once); a new daemon route needs its own decision as 061, 067, 074 did'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
