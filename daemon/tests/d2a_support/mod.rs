@@ -101,14 +101,29 @@ impl FakeHelper {
     }
 }
 
-/// `anchor v1 <store> <seq> <head>\n` → its fields (the R1 form).
+/// `anchor v1 <store> <seq> <head>\n` → its fields (the R1 form); also
+/// `anchor v2 <role> <store> <seq> <head>\n` (specs/D2d R2, R4), the role
+/// left out.
 pub fn parse_request(line: &str) -> Option<(String, u64, String)> {
+    parse_request_role(line).map(|(_, s, q, h)| (s, q, h))
+}
+
+/// specs/D2d R2: the request's role (`None` for v1) and fields.
+pub fn parse_request_role(line: &str) -> Option<(Option<String>, String, u64, String)> {
     let body = line.strip_suffix('\n')?;
     let f: Vec<&str> = body.split(' ').collect();
-    if f.len() != 5 || f[0] != "anchor" || f[1] != "v1" {
-        return None;
+    match (f.first(), f.get(1), f.len()) {
+        (Some(&"anchor"), Some(&"v1"), 5) => {
+            Some((None, f[2].to_string(), f[3].parse().ok()?, f[4].to_string()))
+        }
+        (Some(&"anchor"), Some(&"v2"), 6) => Some((
+            Some(f[2].to_string()),
+            f[3].to_string(),
+            f[4].parse().ok()?,
+            f[5].to_string(),
+        )),
+        _ => None,
     }
-    Some((f[2].to_string(), f[3].parse().ok()?, f[4].to_string()))
 }
 
 fn now_secs() -> u64 {
@@ -129,10 +144,15 @@ impl AnchorLink for FakeHelper {
         let mode = self.0.mode.lock().expect("lock").clone();
         match mode {
             Mode::Ok => {
-                let Some((store, seq, head)) = parse_request(line) else {
+                let Some((role, store, seq, head)) = parse_request_role(line) else {
                     return Err(LinkError::Refused("malformed".into()));
                 };
-                append_log(&self.0.log, &[entry(now_secs(), &store, seq, &head)]);
+                // As the helper writes it (specs/D2d R2).
+                let line = match role {
+                    Some(r) => format!("{} {r} {store} {seq} {head}\n", now_secs()),
+                    None => entry(now_secs(), &store, seq, &head),
+                };
+                append_log(&self.0.log, &[line]);
                 Ok(())
             }
             Mode::OkNoLog => Ok(()),

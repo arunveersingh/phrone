@@ -82,8 +82,17 @@ fn d2a_r10_start_anchors_every_nonempty_store() {
     std::thread::sleep(Duration::from_millis(300));
     let lines = a.helper.lines();
     assert_eq!(lines.len(), 2, "one line per non-empty store: {lines:?}");
-    let want_t = format!("anchor v1 {tid} {tseq} {}\n", hex(&thead));
-    let want_p = format!("anchor v1 {pid} {pseq} {}\n", hex(&phead));
+    // specs/D2d R2, R4: v2, with the store's role.
+    let reg = phrone_core::registry::Registry::load(&a.fx.path("projects.toml")).expect("registry");
+    let prole = phrone_core::anchor::role_of_project(
+        reg.entry(&proj)
+            .expect("p1 registered")
+            .path
+            .to_str()
+            .expect("utf-8"),
+    );
+    let want_t = format!("anchor v2 turns {tid} {tseq} {}\n", hex(&thead));
+    let want_p = format!("anchor v2 {prole} {pid} {pseq} {}\n", hex(&phead));
     assert!(lines.contains(&want_t), "{lines:?} lacks {want_t:?}");
     assert!(lines.contains(&want_p), "{lines:?} lacks {want_p:?}");
     assert!(

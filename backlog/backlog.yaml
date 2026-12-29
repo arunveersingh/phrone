@@ -6,12 +6,6 @@ now:
   since: '2026-12-29 12:00'
   tests: '-'
 needs_you:
-- id: Y50
-  title: 'E1e: how does Phrone know who wrote a rules file (decision 057 §1 "labelled with their author")?'
-  ask: "E1e mines CLAUDE.md / AGENTS.md / .cursor/rules / .kiro/steering / copilot-instructions as proposals (provenance mined, zero weight until you confirm). 057 §1 says rules from files you did not write carry their author; nothing defines how the author is found or what your identities are. A (recommended): the daemon reads authorship from git with a hardened, read-only call (git log --no-pager --format=%ae -- <file>, no diff, no hooks, system config off), compares HMAC'd author emails (source.author_hash) with your identities: by default your git user.email, more with `phrone identity add <email>`. The label says 'written by you', 'written by others (n)', or 'author not known (no git history)'. New surface: the daemon runs git in repositories you point it at (threat model gains a row). B: no git: user-level files (~/.claude/CLAUDE.md, ~/.kiro/steering) are labelled yours, every repository file 'author not checked: confirm only if you wrote it'. Simpler and no git call, but only partly meets 057's 'labelled with their author'; git authorship becomes a follow-up. C: file owner uid: weak (a cloned repo is owned by you), not recommended."
-  blocks:
-  - E1e
-  since: '2026-12-29 11:58'
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
   ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
@@ -24,10 +18,6 @@ needs_you:
   title: 'D2b: unlock bench/** to write the two hook benches (spec on wp/D2b)'
   ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched.'
   blocks: [D2b]
-- id: Y33
-  title: 'T6c: review the G3 golden-set draft, then the approval file to move it into evals/golden/'
-  ask: 'Branch wp/T6c (a25ffb7), all 7 CI gates green. Review specs/T6c/G3.draft.json against specs/T6c/design.md sections 6 and 7: the 18 decision quotes written from the transcript (D1, D8, D10, D13, D14, D16-D18, D23, D40, D41, D49-D55), the wordings of Q59, Q60, Q62, Q63 (red-team findings in S2-41), the facts E1, E2, E2b, the 17 doubts in section 6 of the raw Exp Q1 file, and the compound questions whose wording contains their parts (Q13/Q13c, Q36/Q36a, Q71/Q71a,b). Then create .phrone-dev/owner-approval; the loop moves the draft to evals/golden/G3.json with the trailer and merges.'
-  blocks: [T6c]
 - id: Y31
   title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
   answer: 'Owner confirmed the BIP-39 list hash on 2026-12-23 (curl: matches 2f5eed53...24dbda). Independent format review done 2026-12-23 (specs/C2c/format-review-2026-12-23.md on main): cipher and 81-byte header sound; H1 the recovery public key in keys.db is unprotected (A1 can swap it and get every later backup sealed to itself); M1-M4, L1-L6. Recommended: do not approve format 1 yet; the loop revises the C2c spec for H1 and M1-M4 and brings it back.'
@@ -44,7 +34,8 @@ items:
   spec: spec/test-harness-v0.md §5; decision 044
   depends:
   - T6
-  status: needs_you
+  status: ready
+  answer: 'Y33 (2026-12-29): the owner confirmed all 18 decision statements written from the transcript and the proposals (Q59-Q63 wordings, compound questions kept, E1 statement to about 3-5 a week); next: rebuild over main, CI, then the owner''s approval file to move the draft into evals/golden/G3.json'
   note: 'Owner answered Y17 on 2026-11-22 (all recommendations A): (1) merge precision per group, as Exp Q1 counted it (an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question); (2) assumes precision: a link with both ends paired is correct only when the golden set has the same direct link; chain-only links count wrong and are listed; links with an unpaired end are listed, never scored; (3) G3 holds the 9 part_of trees; the runner reports part_of precision without a bar; (4) G3 holds everything in the raw Exp Q1 file (93 question rows, 21 multi-wording questions) and the harness spec line is corrected to the real counts. Still for owner review before merge (not choices): quotes taken from G1/G2 or written from the transcript; Q59, Q60, Q62, Q63 need quotes from S2-41; the 5 assumes links to E1, E2, E2b become fact items (decision 031); the 17 doubts in section 6 of the raw file are the owner''s to settle label by label.'
 - id: T6d
   wp: WP-T
@@ -108,7 +99,8 @@ items:
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
   - R1a
-  status: needs_you
+  status: ready
+  answer: 'Y50 option A (decision 076): author from a hardened read-only git log; owner identities = git user.email plus phrone identity add'
 - id: E1d
   wp: WP3
   title: 'Linker: same_as and assumes links, with G3'
@@ -601,6 +593,8 @@ log:
 - '2026-12-29 11:58 E1e: spec step needs a decision (Y50: how the author of a rules file is found); to needs_you; next: R1b'
 - '2026-12-29 11:59 R1b blocked: after daily use (its title); P1 depends on K1 too: S4, S21, S22 all start from asking a question, which needs recall (K1); next: K1'
 - '2026-12-29 12:00 K1 depends on E1d (recall matches canonical questions and same_as links; the linker makes them); L1 depends on K1 (L2 learns from recall prompts); next: D2d'
+- '2026-12-29 13:07 Y50 answered A (decision 076); E1e ready again'
+- '2026-12-29 13:10 Y33 answered: owner confirmed the G3 draft statements; T6c ready (after D2d merges)'
 health:
   tests: 'R1a (main 55c8159): CI fmt, clippy, test (2480 passed, 0 failed, 34 ignored), deny, coverage, harness PASS on the merged tree 4662cc2; guard PASS on the one-commit branch; after: r1a_once_model
     (4 tests, 20/20 runs), fmt, clippy, guard PASS'

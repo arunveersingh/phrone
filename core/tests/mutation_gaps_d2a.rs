@@ -26,6 +26,7 @@ fn mg_anchor_49_merge_adds_every_count() {
         unreadable: vec![],
         other_stores: 3,
         last_anchor_time: Some(10),
+        ..Default::default()
     };
     let b = Report {
         checked: 2,
@@ -35,6 +36,7 @@ fn mg_anchor_49_merge_adds_every_count() {
         unreadable: vec![mm(4)],
         other_stores: 2,
         last_anchor_time: Some(40),
+        ..Default::default()
     };
     a.merge(b);
     assert_eq!(a.checked, 5);

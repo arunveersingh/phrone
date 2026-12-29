@@ -464,6 +464,50 @@ fn reject(s: &mut Session, out: &mut dyn Write, item: &Value) -> Result<Step, St
 
 /// `phrone forget <id>` (R19): 0 forgotten, 1 refused, not confirmed or
 /// failed.
+/// specs/D2d R9: `phrone anchor accept <role>` over the owner route: 0
+/// accepted, 1 refused or failed.
+pub fn accept_via(connect: &mut Connect<'_>, role: &str, out: &mut dyn Write) -> i32 {
+    let mut s = match owner(connect, out) {
+        Ok(s) => s,
+        Err(code) => return code,
+    };
+    if let Err(code) = opened(
+        &mut s,
+        &json!({"open": "anchor-accept", "role": role}),
+        connect,
+        out,
+        true,
+    ) {
+        return code;
+    }
+    match s.ask(&json!({"op": "accept"})) {
+        Ok(a) => match a.get("ok") {
+            Some(ok) => {
+                let _ = writeln!(
+                    out,
+                    "Accepted the {} store {}: it is anchored at once, and the role reads ok after the helper's answer.",
+                    text(&ok["role"]),
+                    text(&ok["store"])
+                );
+                0
+            }
+            None => {
+                let _ = writeln!(
+                    out,
+                    "phrone: {}: {}",
+                    text(&a["error"]["type"]),
+                    text(&a["error"]["detail"])
+                );
+                1
+            }
+        },
+        Err(e) => {
+            let _ = writeln!(out, "phrone: {e}");
+            1
+        }
+    }
+}
+
 pub fn forget_via(
     connect: &mut Connect<'_>,
     id: &str,

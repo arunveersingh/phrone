@@ -18,7 +18,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use phrone_core::anchor::{Entry, Report, parse_log, request_line};
+use phrone_core::anchor::{Entry, Replaced, Report, parse_log, replaced, request_line};
 use phrone_core::store::Clock;
 
 use crate::writer::Job;
@@ -212,6 +212,51 @@ pub struct AnchorHealth {
     /// The first [`PROBLEMS_SHOWN`] mismatches and missing events, oldest
     /// entry first.
     pub problems: Vec<Problem>,
+    /// specs/D2d R5, R8: the replaced roles (latched), by role.
+    pub replaced: Vec<Replaced>,
+    /// specs/D2d design clarification 2: `(role, store)` accepted by the
+    /// owner, waiting for the helper's acknowledgement.
+    pub accepted_pending: Vec<(String, String)>,
+    /// specs/D2d R11: `(store, role, newest time)` of stores in the log
+    /// that are not open, newest first, at most [`NOT_OPEN_SHOWN`].
+    pub not_open: Vec<(String, Option<String>, u64)>,
+    pub not_open_total: u64,
+}
+
+/// specs/D2d R11: how many not-open stores health lists.
+pub const NOT_OPEN_SHOWN: usize = 50;
+
+/// specs/D2d R9, R10: the owner's acceptances of replaced roles (role ->
+/// the open store id accepted), shared by the owner route and the anchor
+/// thread. Memory only.
+#[derive(Default)]
+pub struct Accepts {
+    map: Mutex<BTreeMap<String, String>>,
+    wake: Mutex<Option<Sender<()>>>,
+}
+
+impl Accepts {
+    /// Record the acceptance and wake the anchor thread for a round now.
+    pub fn accept(&self, role: &str, store: &str) {
+        if let Ok(mut m) = self.map.lock() {
+            m.insert(role.to_string(), store.to_string());
+        }
+        if let Ok(w) = self.wake.lock()
+            && let Some(w) = w.as_ref()
+        {
+            let _ = w.send(());
+        }
+    }
+
+    fn snapshot(&self) -> BTreeMap<String, String> {
+        self.map.lock().map(|m| m.clone()).unwrap_or_default()
+    }
+
+    fn remove(&self, role: &str) {
+        if let Ok(mut m) = self.map.lock() {
+            m.remove(role);
+        }
+    }
 }
 
 impl AnchorHealth {
@@ -226,6 +271,10 @@ impl AnchorHealth {
             other_stores: 0,
             bad_lines: 0,
             problems: Vec::new(),
+            replaced: Vec::new(),
+            accepted_pending: Vec::new(),
+            not_open: Vec::new(),
+            not_open_total: 0,
         }
     }
 
@@ -246,6 +295,8 @@ impl AnchorHealth {
 /// One store's head, from the writer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoreHead {
+    /// specs/D2d R1.
+    pub role: String,
     pub store: String,
     /// 0 for an empty store.
     pub seq: u64,
@@ -281,6 +332,7 @@ fn read_log(path: &Path) -> LogRead {
 /// there yet.
 fn state_of(
     latched: bool,
+    replaced_any: bool,
     protection: &Result<(), String>,
     link: &Option<Result<(), LinkError>>,
     log: &LogRead,
@@ -289,6 +341,10 @@ fn state_of(
 ) -> String {
     if latched || !report.mismatches.is_empty() || !report.missing.is_empty() {
         return "mismatch".into();
+    }
+    // specs/D2d R8: below mismatch, above every D2a error.
+    if replaced_any {
+        return "replaced".into();
     }
     if let Err(why) = protection {
         return format!(
@@ -338,13 +394,17 @@ impl Anchorer {
         cfg: AnchorConfig,
         jobs: Sender<Job>,
         health: Arc<Mutex<AnchorHealth>>,
+        accepts: Arc<Accepts>,
     ) -> std::io::Result<Anchorer> {
         let stop = Arc::new(AtomicBool::new(false));
         let (wake, wait) = mpsc::channel();
+        if let Ok(mut w) = accepts.wake.lock() {
+            *w = Some(wake.clone());
+        }
         let st = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
             .name("phroned-anchor".into())
-            .spawn(move || run(&cfg, &jobs, &health, &st, &wait))?;
+            .spawn(move || run(&cfg, &jobs, &health, &accepts, &st, &wait))?;
         Ok(Anchorer {
             stop,
             wake,
@@ -372,6 +432,7 @@ fn run(
     cfg: &AnchorConfig,
     jobs: &Sender<Job>,
     health: &Mutex<AnchorHealth>,
+    accepts: &Accepts,
     stop: &AtomicBool,
     wait: &Receiver<()>,
 ) {
@@ -382,19 +443,24 @@ fn run(
     // R13 (review L1): the first problems found; the state stays
     // `mismatch` until the daemon restarts.
     let mut latched: Option<Vec<Problem>> = None;
+    // specs/D2d R6: the replaced roles, latched until accepted (R9).
+    let mut replaced_roles: BTreeMap<String, Replaced> = BTreeMap::new();
     loop {
         let mut st = RoundState {
             acked: &mut acked,
             link: &mut link,
             last_ack_at: &mut last_ack_at,
             latched: &mut latched,
+            replaced: &mut replaced_roles,
+            accepts,
         };
         if round(cfg, jobs, health, stop, &mut st).is_none() {
             return;
         }
+        // specs/D2d R9: a wake is a stop or an acceptance (a round now).
         match wait.recv_timeout(cfg.interval) {
-            Err(RecvTimeoutError::Timeout) => {}
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Timeout) | Ok(()) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
         }
         if stop.load(Ordering::SeqCst) {
             return;
@@ -417,6 +483,8 @@ struct RoundState<'a> {
     link: &'a mut Option<Result<(), LinkError>>,
     last_ack_at: &'a mut Option<String>,
     latched: &'a mut Option<Vec<Problem>>,
+    replaced: &'a mut BTreeMap<String, Replaced>,
+    accepts: &'a Accepts,
 }
 
 /// One round: anchor the moved heads (R10, R11), then check the log (R13,
@@ -429,19 +497,47 @@ fn round(
     st: &mut RoundState<'_>,
 ) -> Option<()> {
     let heads = ask(jobs, Job::AnchorHeads)?;
+    // specs/D2d R5–R7 (design clarification 1): before anything is sent,
+    // the newest entry per role, from the log text alone; a replaced role
+    // is latched and not anchored, so its old entry stays the newest.
+    if let LogRead::Text(t) = read_log(&cfg.log) {
+        let (entries, _) = parse_log(&t);
+        let mut newest = BTreeMap::new();
+        for e in entries {
+            if let Some(role) = e.role {
+                newest.insert(role, (e.store, e.time));
+            }
+        }
+        let open: Vec<(&str, &str)> = heads
+            .iter()
+            .map(|h| (h.role.as_str(), h.store.as_str()))
+            .collect();
+        for r in replaced(&newest, &open) {
+            st.replaced.entry(r.role.clone()).or_insert(r);
+        }
+    }
+    let accepted = st.accepts.snapshot();
+    // An acceptance counts only for the store that is open now (R9).
+    let is_accepted = |role: &str, store: &str| accepted.get(role).is_some_and(|s| s == store);
     let mut sent_any = false;
     // Review L2: the first failure of the round wins over later acks.
     let mut round_err: Option<LinkError> = None;
-    for h in heads {
+    for h in &heads {
+        let forced = st.replaced.contains_key(&h.role) && is_accepted(&h.role, &h.store);
+        if st.replaced.contains_key(&h.role) && !forced {
+            continue; // R7
+        }
         let Some(head) = h.head else { continue };
-        if st.acked.get(&h.store) == Some(&(h.seq, head)) {
+        if !forced && st.acked.get(&h.store) == Some(&(h.seq, head)) {
             continue;
         }
         if stop.load(Ordering::SeqCst) {
             return None;
         }
         sent_any = true;
-        let r = cfg.link.send(&request_line(&h.store, h.seq, &head));
+        let r = cfg
+            .link
+            .send(&request_line(&h.role, &h.store, h.seq, &head));
         let give_up = matches!(
             r,
             Err(LinkError::Missing | LinkError::Timeout | LinkError::Io(_))
@@ -450,6 +546,11 @@ fn round(
             Ok(()) => {
                 st.acked.insert(h.store.clone(), (h.seq, head));
                 *st.last_ack_at = Some(phrone_core::store::SystemClock.now());
+                if forced {
+                    // R9: the accepted store's entry is now the newest.
+                    st.replaced.remove(&h.role);
+                    st.accepts.remove(&h.role);
+                }
             }
             Err(e) => {
                 if round_err.is_none() {
@@ -511,9 +612,29 @@ fn round(
     {
         problems.clone_from(first);
     }
+    // R8 and clarification 2: an accepted role whose open store is empty
+    // (it cannot be anchored yet) is listed apart and does not raise
+    // `replaced`; any other role stays replaced until the ack (R9).
+    let empty: Vec<&str> = heads
+        .iter()
+        .filter(|h| h.head.is_none())
+        .map(|h| h.store.as_str())
+        .collect();
+    let (pending, shown): (Vec<&Replaced>, Vec<&Replaced>) = st.replaced.values().partition(|r| {
+        is_accepted(&r.role, &r.open_store) && empty.contains(&r.open_store.as_str())
+    });
+    let mut not_open: Vec<(String, Option<String>, u64)> = report
+        .not_open
+        .iter()
+        .map(|(s, (r, t))| (s.clone(), r.clone(), *t))
+        .collect();
+    not_open.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+    let not_open_total = not_open.len() as u64;
+    not_open.truncate(NOT_OPEN_SHOWN);
     let next = AnchorHealth {
         state: state_of(
             st.latched.is_some(),
+            !shown.is_empty(),
             &protection,
             st.link,
             &log,
@@ -528,6 +649,13 @@ fn round(
         other_stores: report.other_stores,
         bad_lines: bad,
         problems,
+        replaced: shown.into_iter().cloned().collect(),
+        accepted_pending: pending
+            .into_iter()
+            .map(|r| (r.role.clone(), r.open_store.clone()))
+            .collect(),
+        not_open,
+        not_open_total,
     };
     if stop.load(Ordering::SeqCst) {
         return None;

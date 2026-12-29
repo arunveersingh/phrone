@@ -57,7 +57,7 @@ ls "$PHRONE_HOME/run"
 ## Results (filled in 2026-12-28, owner's Mac)
 | Check | Result | Date |
 |---|---|---|
-| 1 bound-socket tests | not reported separately; health showed `owner_route: on` and the route served (steps 2-6) | 2026-12-28 |
+| 1 bound-socket tests | pass: `r11_bound_socket_serves`, `r11_bound_socket_only_when_available` (2 passed) | 2026-12-29 |
 | 2 pass opens | pass: the sheet showed "Phrone: review decisions"; after the check the session opened (seen in step 6) | 2026-12-28 |
 | 3 cancel refuses | pass: exit 1 | 2026-12-28 |
 | 4 timeout refuses | pass: `phrone: refused: timeout` | 2026-12-28 |

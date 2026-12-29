@@ -152,6 +152,8 @@ struct Shared {
     owner: owner::Route,
     /// specs/D2a R12–R14: published by the anchor thread.
     anchor: Arc<Mutex<anchor::AnchorHealth>>,
+    /// specs/D2d R9: acceptances from the owner route for the anchor thread.
+    accepts: Arc<anchor::Accepts>,
 }
 
 /// How often the running daemon scans the spool (R9).
@@ -379,6 +381,7 @@ impl Daemon {
             anchor: Arc::new(Mutex::new(anchor::AnchorHealth::initial(
                 cfg.anchor.is_some(),
             ))),
+            accepts: Arc::new(anchor::Accepts::default()),
         });
         let mut running = Running {
             shared,
@@ -410,6 +413,7 @@ impl Daemon {
                 a,
                 running.shared.jobs.clone(),
                 Arc::clone(&running.shared.anchor),
+                Arc::clone(&running.shared.accepts),
             )
             .map_err(|e| StartError::Io(format!("anchor thread: {e}")))?;
             running.anchorer = Some(t);
@@ -670,7 +674,7 @@ fn serve_owner(sh: &Shared, s: UnixStream) {
         let _ = s.shutdown(std::net::Shutdown::Both);
         return;
     }
-    owner::serve(&sh.owner, &sh.jobs, s);
+    owner::serve(&sh.owner, &sh.jobs, &sh.anchor, &sh.accepts, s);
 }
 
 fn serve(sh: &Shared, s: UnixStream) {
@@ -1374,6 +1378,23 @@ fn anchor_json(a: &anchor::AnchorHealth) -> Value {
             "time": p.time,
             "kind": p.kind,
         })).collect::<Vec<_>>(),
+        // specs/D2d R8, R11, design clarification 2.
+        "replaced": a.replaced.iter().map(|r| json!({
+            "role": r.role,
+            "anchored_store": r.anchored_store,
+            "open_store": r.open_store,
+            "anchored_at": phrone_core::anchor::time_rfc3339(r.anchored_at),
+        })).collect::<Vec<_>>(),
+        "accepted_pending": a.accepted_pending.iter().map(|(role, store)| json!({
+            "role": role,
+            "store": store,
+        })).collect::<Vec<_>>(),
+        "not_open": a.not_open.iter().map(|(store, role, t)| json!({
+            "store": store,
+            "role": role,
+            "last_at": phrone_core::anchor::time_rfc3339(*t),
+        })).collect::<Vec<_>>(),
+        "not_open_total": a.not_open_total,
     })
 }
 

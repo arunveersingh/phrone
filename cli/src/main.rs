@@ -82,6 +82,14 @@ fn run(started: Instant) {
             // specs/R1a R18, R19: interactive, so not through `admin`.
             std::process::exit(owner_cmd(&args, phrone_home.as_deref(), home.as_deref()));
         }
+        // specs/D2d R9: interactive (Touch ID), so not through `admin`.
+        Some("anchor") if args.get(1).map(String::as_str) == Some("accept") => {
+            std::process::exit(anchor_accept_cmd(
+                &args,
+                phrone_home.as_deref(),
+                home.as_deref(),
+            ));
+        }
         Some("fixtures") | Some("hooks") | Some("extract") | Some("decisions") | Some("anchor") => {
             let r = admin(&args, phrone_home.as_deref(), home.as_deref());
             for l in &r.out {
@@ -171,10 +179,40 @@ fn run_hook(started: Instant, args: &[String], phrone_home: Option<&str>, home: 
     }
 }
 
-const ADMIN_USAGE: &str = "phrone anchor [--home <dir>] | phrone anchor verify <store> <seq> <fingerprint> [--home <dir>] | phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>] | phrone review [--home <dir>] | phrone forget <id> [--home <dir>]";
+const ADMIN_USAGE: &str = "phrone anchor [--home <dir>] | phrone anchor verify <store> <seq> <fingerprint> [--home <dir>] | phrone anchor accept <role> [--home <dir>] | phrone extract [--host <h> [--session <id>]] [--mode none|local] [--model <name>] [--port <p>] [--home <dir>] | phrone decisions [--all] [--since <n>d|<n>h|<time>] [--project <dir>|global] [--host <h>] [--limit <1-1000>] [--json] [--home <dir>] | phrone hooks install --host claude-code [--settings <file>] [--home <dir>] [--record-fixtures] | phrone hooks check [--home <dir>] | phrone fixtures redact --host <h> --to <dir> [--home <dir>] | phrone review [--home <dir>] | phrone forget <id> [--home <dir>]";
 
 /// specs/R1a R18–R20: `phrone review [--home <dir>]`, `phrone forget <id>
 /// [--home <dir>]`. 0 done, 1 refused or failed, 2 usage.
+/// specs/D2d R9: `phrone anchor accept <role> [--home <dir>]`. 0 accepted,
+/// 1 refused or failed, 2 usage.
+fn anchor_accept_cmd(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> i32 {
+    let usage = |e: String| {
+        say(&format!("phrone: usage: {}; {ADMIN_USAGE}", clean(&e)));
+        2
+    };
+    let rest = &args[2..];
+    let role = match rest.first() {
+        Some(a) if !a.starts_with("--") => a.clone(),
+        _ => return usage("anchor accept needs a role (global, turns or p-<16 hex>)".into()),
+    };
+    if !phrone_core::anchor::is_role(&role) {
+        return usage(format!(
+            "{role:?} is not a role (global, turns or p-<16 hex>)"
+        ));
+    }
+    let (v, _) = match flags(&rest[1..], &["--home"], &[]) {
+        Ok(x) => x,
+        Err(e) => return usage(e),
+    };
+    let h = match find_home(v.get("--home").cloned(), phrone_home, home) {
+        Ok(h) => h,
+        Err(e) => return usage(e),
+    };
+    let mut connect = phrone_cli::review::connect_home(&h);
+    let mut out = std::io::stdout();
+    phrone_cli::anchor::accept_via(&mut connect, &role, &mut out)
+}
+
 fn owner_cmd(args: &[String], phrone_home: Option<&str>, home: Option<&str>) -> i32 {
     let usage = |e: String| {
         say(&format!("phrone: usage: {}; {ADMIN_USAGE}", clean(&e)));

@@ -1490,23 +1490,38 @@ impl Writer {
             .collect()
     }
 
-    /// specs/D2a R10, R11: `(store, last seq, its hash)` of every open
-    /// store; an empty store has seq 0 and no head.
+    /// specs/D2a R10, R11, specs/D2d R1: `(role, store, last seq, its
+    /// hash)` of every open store; an empty store has seq 0 and no head.
     fn anchor_heads(&self) -> Vec<crate::anchor::StoreHead> {
-        self.open_stores()
-            .into_iter()
-            .map(|(store, s)| {
+        let mut all: Vec<(String, &Store)> = Vec::new();
+        if let Some(l) = &self.global.ledger {
+            all.push(("global".into(), l.store()));
+        }
+        if let Some(t) = &self.turns {
+            all.push(("turns".into(), t.store()));
+        }
+        for p in &self.projects {
+            if let Some(l) = &p.ledger {
+                // Review H2: another spelling of the same path keeps the role.
+                let role = phrone_core::anchor::project_role(&p.path);
+                all.push((role, l.store()));
+            }
+        }
+        all.into_iter()
+            .filter_map(|(role, s)| {
+                let store = s.store_id().ok()?;
                 let seq = s.last_seq().unwrap_or(0);
                 let head = if seq == 0 {
                     None
                 } else {
                     s.hash_at(seq).ok().flatten()
                 };
-                crate::anchor::StoreHead {
+                Some(crate::anchor::StoreHead {
+                    role,
                     store,
                     seq: if head.is_some() { seq } else { 0 },
                     head,
-                }
+                })
             })
             .collect()
     }

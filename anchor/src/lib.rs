@@ -5,7 +5,8 @@
 //! call (R4).
 
 pub mod request {
-    //! The wire request (R1, R2): `anchor v1 <store> <seq> <head-hex>\n`.
+    //! The wire request (R1, R2): `anchor v1 <store> <seq> <head-hex>\n`,
+    //! or (specs/D2d R2) `anchor v2 <role> <store> <seq> <head-hex>\n`.
 
     /// The longest accepted request line, newline included (R2).
     pub const MAX_LINE: usize = 160;
@@ -13,6 +14,8 @@ pub mod request {
     /// A well-formed request.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct Request {
+        /// specs/D2d R2: `None` for a v1 request.
+        pub role: Option<String>,
         pub store: String,
         pub seq: u64,
         pub head: [u8; 32],
@@ -24,6 +27,18 @@ pub mod request {
 
     fn refuse(r: &str) -> Refusal {
         Refusal(r.to_string())
+    }
+
+    /// specs/D2d R1: `global`, `turns`, or `p-` and 16 lowercase hex.
+    fn is_role(s: &str) -> bool {
+        match s {
+            "global" | "turns" => true,
+            _ => s.strip_prefix("p-").is_some_and(|h| {
+                h.len() == 16
+                    && h.bytes()
+                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+            }),
+        }
     }
 
     /// `st_` + a lowercase UUID in the 8-4-4-4-12 form.
@@ -65,13 +80,26 @@ pub mod request {
             return Err(refuse("no newline"));
         };
         let body = std::str::from_utf8(body).map_err(|_| refuse("not utf-8"))?;
-        let f: Vec<&str> = body.split(' ').collect();
-        if f.len() != 5 {
-            return Err(refuse("wrong number of fields"));
-        }
-        if f[0] != "anchor" || f[1] != "v1" {
+        let all: Vec<&str> = body.split(' ').collect();
+        if all.first() != Some(&"anchor") {
             return Err(refuse("unknown verb or version"));
         }
+        // specs/D2d R2: v2 carries a role before the store.
+        let (role, f) = match (all.get(1), all.len()) {
+            (Some(&"v1"), 5) => (None, all),
+            (Some(&"v2"), 6) => {
+                if !is_role(all[2]) {
+                    return Err(refuse("bad role"));
+                }
+                let mut f = all.clone();
+                let r = f.remove(2);
+                (Some(r.to_string()), f)
+            }
+            (Some(&"v1"), _) | (Some(&"v2"), _) => {
+                return Err(refuse("wrong number of fields"));
+            }
+            _ => return Err(refuse("unknown verb or version")),
+        };
         if !is_store_id(f[2]) {
             return Err(refuse("bad store"));
         }
@@ -85,6 +113,7 @@ pub mod request {
         };
         let head = parse_head(f[4]).ok_or_else(|| refuse("bad head"))?;
         Ok(Request {
+            role,
             store: f[2].to_string(),
             seq,
             head,
@@ -103,11 +132,15 @@ pub mod log {
 
     use crate::request::Request;
 
-    /// `<unix-seconds> <store> <seq> <head-hex>\n`; the time is the
-    /// helper's own (R1).
+    /// `<unix-seconds> <store> <seq> <head-hex>\n` for a v1 request,
+    /// `<unix-seconds> <role> <store> <seq> <head-hex>\n` for v2 (specs/D2d
+    /// R2); the time is the helper's own (R1).
     pub fn entry_line(now_unix: u64, r: &Request) -> String {
         let hex: String = r.head.iter().map(|b| format!("{b:02x}")).collect();
-        format!("{now_unix} {} {} {hex}\n", r.store, r.seq)
+        match &r.role {
+            Some(role) => format!("{now_unix} {role} {} {} {hex}\n", r.store, r.seq),
+            None => format!("{now_unix} {} {} {hex}\n", r.store, r.seq),
+        }
     }
 
     /// Open (creating it) the log for appending only, mode 0644; see

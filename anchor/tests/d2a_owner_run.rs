@@ -72,7 +72,10 @@ fn d2a_r9_owner_run_installed_files_and_modes() {
 fn d2a_r1_owner_run_real_helper_appends_and_owner_cannot_rewrite() {
     let before = std::fs::read_to_string(LOG).expect("the log is world-readable");
     let head = [0x5au8; 32];
-    let line = phrone_core::anchor::request_line(TEST_STORE, 1, &head);
+    // specs/D2d: a project role no real project has, so the owner's daemon
+    // never reads this test entry as a replaced `global` or `turns`.
+    let role = phrone_core::anchor::role_of_project("/phrone-owner-run-test/.phrone/phrone.db");
+    let line = phrone_core::anchor::request_line(&role, TEST_STORE, 1, &head);
     let mut c = UnixStream::connect(SOCKET).expect("connect to the helper");
     c.set_read_timeout(Some(Duration::from_secs(5)))
         .expect("timeout");
@@ -93,12 +96,14 @@ fn d2a_r1_owner_run_real_helper_appends_and_owner_cannot_rewrite() {
         1,
         "exactly one line: {added:?}"
     );
-    assert_eq!(fields.len(), 4, "{added:?}");
+    // specs/D2d R2: a v2 request is written as a 5-field line.
+    assert_eq!(fields.len(), 5, "{added:?}");
     let t: u64 = fields[0].parse().expect("unix seconds");
     assert!(t + 5 >= t0 && t <= t0 + 60, "helper time {t}, now {t0}");
-    assert_eq!(fields[1], TEST_STORE);
-    assert_eq!(fields[2], "1");
-    assert_eq!(fields[3], "5a".repeat(32));
+    assert_eq!(fields[1], role);
+    assert_eq!(fields[2], TEST_STORE);
+    assert_eq!(fields[3], "1");
+    assert_eq!(fields[4], "5a".repeat(32));
 
     // The owner (and so a same-user agent) cannot change the log.
     assert!(

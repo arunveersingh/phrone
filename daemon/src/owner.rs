@@ -126,7 +126,13 @@ impl Route {
 /// A session's purpose (R12, R13).
 enum Purpose {
     Review,
-    Forget { id: String },
+    Forget {
+        id: String,
+    },
+    /// specs/D2d R9.
+    AnchorAccept {
+        role: String,
+    },
 }
 
 /// One connection, line in and line out.
@@ -242,7 +248,13 @@ fn first60(s: &str) -> String {
 }
 
 /// Serve one owner connection until it closes (R12–R15).
-pub(crate) fn serve(route: &Route, jobs: &Sender<Job>, s: UnixStream) {
+pub(crate) fn serve(
+    route: &Route,
+    jobs: &Sender<Job>,
+    anchor: &Mutex<crate::anchor::AnchorHealth>,
+    accepts: &crate::anchor::Accepts,
+    s: UnixStream,
+) {
     if !route.is_on() {
         // R11: no route; nothing is read.
         let _ = s.shutdown(std::net::Shutdown::Both);
@@ -282,6 +294,14 @@ pub(crate) fn serve(route: &Route, jobs: &Sender<Job>, s: UnixStream) {
             }
             None => return,
         },
+        // specs/D2d R9: refused before any check when not replaced.
+        Purpose::AnchorAccept { role } => {
+            if replaced_store(anchor, role).is_none() {
+                c.send(&json!({"open": false, "why": format!("not replaced: {role}")}));
+                return;
+            }
+            format!("Phrone: accept the replaced {role} store")
+        }
     };
     // R12: one check at a time; a second opening is refused at once.
     let Some(asking) = Asking::take(&route.asking) else {
@@ -291,7 +311,7 @@ pub(crate) fn serve(route: &Route, jobs: &Sender<Job>, s: UnixStream) {
     // Review finding 1 (R12 corrected): the client is told what is asked
     // without the decision's text; only the system sheet shows it.
     let told = match &purpose {
-        Purpose::Review => reason.clone(),
+        Purpose::Review | Purpose::AnchorAccept { .. } => reason.clone(),
         Purpose::Forget { .. } => "Phrone: forget decision".to_string(),
     };
     let answer = if c.send(&json!({"asking": told})) {
@@ -334,6 +354,7 @@ pub(crate) fn serve(route: &Route, jobs: &Sender<Job>, s: UnixStream) {
             Ok(v) if v.is_object() => match &purpose {
                 Purpose::Review => review_request(jobs, &v),
                 Purpose::Forget { id } => forget_request(jobs, &v, id, &mut tokens, limits.token),
+                Purpose::AnchorAccept { role } => Some(accept_request(anchor, accepts, &v, role)),
             },
             _ => Some(error("bad-request", "a request is one JSON object")),
         };
@@ -348,6 +369,39 @@ pub(crate) fn serve(route: &Route, jobs: &Sender<Job>, s: UnixStream) {
     }
 }
 
+/// specs/D2d R9: the open store id of a replaced role, from the anchor
+/// thread's last published health.
+fn replaced_store(anchor: &Mutex<crate::anchor::AnchorHealth>, role: &str) -> Option<String> {
+    let h = anchor.lock().ok()?;
+    h.replaced
+        .iter()
+        .find(|r| r.role == role)
+        .map(|r| r.open_store.clone())
+}
+
+/// specs/D2d R9: `{"op": "accept"}` in an anchor-accept session.
+fn accept_request(
+    anchor: &Mutex<crate::anchor::AnchorHealth>,
+    accepts: &crate::anchor::Accepts,
+    v: &Value,
+    role: &str,
+) -> Value {
+    match v.get("op").and_then(Value::as_str) {
+        Some("accept") => match replaced_store(anchor, role) {
+            Some(store) => {
+                accepts.accept(role, &store);
+                json!({"ok": {"role": role, "store": store}})
+            }
+            None => error("not-replaced", &format!("not replaced: {role}")),
+        },
+        Some(_) => error(
+            "wrong-session",
+            "an anchor-accept session takes only accept",
+        ),
+        None => error("bad-request", "op must be a string"),
+    }
+}
+
 fn purpose_of(first: &str) -> Option<Purpose> {
     let v: Value = serde_json::from_str(first).ok()?;
     match v.get("open")?.as_str()? {
@@ -355,6 +409,13 @@ fn purpose_of(first: &str) -> Option<Purpose> {
         "forget" => Some(Purpose::Forget {
             id: v.get("id")?.as_str()?.to_string(),
         }),
+        // specs/D2d R9: a role that is not a role gets no check.
+        "anchor-accept" => {
+            let role = v.get("role")?.as_str()?;
+            phrone_core::anchor::is_role(role).then(|| Purpose::AnchorAccept {
+                role: role.to_string(),
+            })
+        }
         _ => None,
     }
 }

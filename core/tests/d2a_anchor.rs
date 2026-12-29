@@ -261,8 +261,9 @@ fn d2a_r16_fingerprint_uses_only_the_first_8_bytes() {
 fn d2a_r1_request_line_exact_form() {
     let h = sha256(b"head");
     assert_eq!(
-        request_line(OTHER, 42, &h),
-        format!("anchor v1 {OTHER} 42 {}\n", hex(&h))
+        // specs/D2d R2, R4: the daemon's request is v2 and names a role.
+        request_line("global", OTHER, 42, &h),
+        format!("anchor v2 global {OTHER} 42 {}\n", hex(&h))
     );
 }
 

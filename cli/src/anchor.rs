@@ -11,6 +11,9 @@ use serde_json::Value;
 use crate::decisions::{DEADLINE, call_on};
 use crate::fixtures::Report;
 
+/// specs/D2d R9.
+pub use crate::review::accept_via;
+
 /// Where the helper keeps the log (decision 069 §1).
 pub const LOG_PATH: &str = "/Library/Application Support/Phrone/anchors/anchors.log";
 
@@ -123,6 +126,43 @@ fn show(v: &Value) -> Report {
             text(&p["time"]),
             text(&p["kind"]),
         ));
+    }
+    // specs/D2d R12.
+    for r in a["replaced"].as_array().into_iter().flatten() {
+        out.push(format!(
+            "replaced: role {} was anchored as {} (at {}), but {} is open; if you replaced it yourself: phrone anchor accept {}",
+            text(&r["role"]),
+            text(&r["anchored_store"]),
+            text(&r["anchored_at"]),
+            text(&r["open_store"]),
+            text(&r["role"]),
+        ));
+    }
+    for p in a["accepted_pending"].as_array().into_iter().flatten() {
+        out.push(format!(
+            "accepted: role {} store {}, waiting for its first event",
+            text(&p["role"]),
+            text(&p["store"]),
+        ));
+    }
+    let not_open = a["not_open"].as_array().map_or(0, Vec::len);
+    if not_open > 0 {
+        out.push(format!(
+            "anchored stores that are not open ({} of {}):",
+            not_open,
+            text(&a["not_open_total"])
+        ));
+        for n in a["not_open"].as_array().into_iter().flatten() {
+            let role = match &n["role"] {
+                Value::Null => "no role".to_string(),
+                r => format!("role {}", text(r)),
+            };
+            out.push(format!(
+                "  {}  {role}  last anchored {}",
+                text(&n["store"]),
+                text(&n["last_at"]),
+            ));
+        }
     }
     out.push("store  seq  fingerprint".into());
     for s in v["stores"].as_array().into_iter().flatten() {

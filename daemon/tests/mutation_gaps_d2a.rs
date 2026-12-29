@@ -277,7 +277,8 @@ fn gated_anchorer(dir: &Path) -> (Anchorer, Receiver<Job>, Receiver<()>, Sender<
     };
     let (jobs_tx, jobs) = mpsc::channel();
     let health = Arc::new(Mutex::new(AnchorHealth::with_state("test")));
-    let a = Anchorer::start(cfg, jobs_tx, health).expect("start");
+    // specs/D2d R9: the acceptances shared with the owner route.
+    let a = Anchorer::start(cfg, jobs_tx, health, Arc::default()).expect("start");
     (a, jobs, entered, open)
 }
 
@@ -309,6 +310,7 @@ fn mg_anchor_355_drop_waits_for_the_thread() {
     answer_heads(
         &jobs,
         vec![StoreHead {
+            role: "global".into(),
             store: STORE.into(),
             seq: 1,
             head: Some([7u8; 32]),

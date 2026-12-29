@@ -343,13 +343,16 @@ struct OkLink {
 impl phroned::anchor::AnchorLink for OkLink {
     fn send(&self, line: &str) -> Result<(), phroned::anchor::LinkError> {
         let f: Vec<&str> = line.trim_end().split(' ').collect();
-        if f.len() == 5 {
+        // `anchor v1 <store> <seq> <head>` or, since specs/D2d R2,
+        // `anchor v2 <role> <store> <seq> <head>`: the log line drops the
+        // verb and version, as the helper writes it.
+        if f.len() == 5 || f.len() == 6 {
             let mut o = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(&self.log)
                 .map_err(|e| phroned::anchor::LinkError::Io(e.to_string()))?;
-            let _ = writeln!(o, "{} {} {} {}", 1_766_000_000u64, f[2], f[3], f[4]);
+            let _ = writeln!(o, "{} {}", 1_766_000_000u64, f[2..].join(" "));
         }
         Ok(())
     }
