@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D2d
+  title: 'Anchor role tags (decision 075)'
+  step: spec
+  round: 1
+  since: '2026-12-29 12:00'
+  tests: '-'
 needs_you:
 - id: Y50
   title: 'E1e: how does Phrone know who wrote a rules file (decision 057 §1 "labelled with their author")?'
@@ -136,6 +142,7 @@ items:
   depends:
   - R1a
   - T8
+  - E1d
   status: ready
   note: 'Decision 065 §8 (was 058 §5 with R1): the Claude Code permission flow (api-v0 §6, decide / resolve) comes wholly with K1.'
 - id: L1
@@ -145,6 +152,7 @@ items:
   depends:
   - R1a
   - T9
+  - K1
   status: ready
   note: 'Decision 057 §1 (moved by 065 §7): typed confirmation for friction-lowering principles, never batched (here or in P1, whichever first accepts principles). Decision 055: tau = 0.7 (S16 as written); I9 inputs include digest-seen auto-confirms. Adding tau to evals/thresholds.toml needs the owner trailer.'
 - id: M1
@@ -204,7 +212,7 @@ items:
   depends:
   - D2a
   - R1a
-  status: ready
+  status: in_progress
   note: 'Anchor line gains a role (global, turns, or a hash of the project path), new line version; the daemon flags replaced when the newest entry for a role names another store id than the open one; phrone anchor lists anchored store ids that are not open. Clearing replaced is an owner action: that part waits for R1a''s owner route.'
 - id: D2c
   wp: WP2
@@ -592,6 +600,7 @@ log:
 - '2026-12-29 11:56 R1a done (55c8159): owner-run passed on the owner''s Mac (steps 2-4, 6; 7 with a corrected expectation; 5 not run); merged over main as one commit (the guard reads a merge against its first parent); R8 gap for E1b model candidates found and fixed test-first; Y46 closed; D1s added'
 - '2026-12-29 11:58 E1e: spec step needs a decision (Y50: how the author of a rules file is found); to needs_you; next: R1b'
 - '2026-12-29 11:59 R1b blocked: after daily use (its title); P1 depends on K1 too: S4, S21, S22 all start from asking a question, which needs recall (K1); next: K1'
+- '2026-12-29 12:00 K1 depends on E1d (recall matches canonical questions and same_as links; the linker makes them); L1 depends on K1 (L2 learns from recall prompts); next: D2d'
 health:
   tests: 'R1a (main 55c8159): CI fmt, clippy, test (2480 passed, 0 failed, 34 ignored), deny, coverage, harness PASS on the merged tree 4662cc2; guard PASS on the one-commit branch; after: r1a_once_model
     (4 tests, 20/20 runs), fmt, clippy, guard PASS'
