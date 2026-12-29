@@ -1,11 +1,11 @@
-now:
-  id: E1e
-  title: 'Rules-file miner (decision 013)'
-  step: spec
-  round: 1
-  since: '2026-12-29 11:57'
-  tests: '-'
+now: null
 needs_you:
+- id: Y50
+  title: 'E1e: how does Phrone know who wrote a rules file (decision 057 §1 "labelled with their author")?'
+  ask: "E1e mines CLAUDE.md / AGENTS.md / .cursor/rules / .kiro/steering / copilot-instructions as proposals (provenance mined, zero weight until you confirm). 057 §1 says rules from files you did not write carry their author; nothing defines how the author is found or what your identities are. A (recommended): the daemon reads authorship from git with a hardened, read-only call (git log --no-pager --format=%ae -- <file>, no diff, no hooks, system config off), compares HMAC'd author emails (source.author_hash) with your identities: by default your git user.email, more with `phrone identity add <email>`. The label says 'written by you', 'written by others (n)', or 'author not known (no git history)'. New surface: the daemon runs git in repositories you point it at (threat model gains a row). B: no git: user-level files (~/.claude/CLAUDE.md, ~/.kiro/steering) are labelled yours, every repository file 'author not checked: confirm only if you wrote it'. Simpler and no git call, but only partly meets 057's 'labelled with their author'; git authorship becomes a follow-up. C: file owner uid: weak (a cloned repo is owned by you), not recommended."
+  blocks:
+  - E1e
+  since: '2026-12-29 11:58'
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
   ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
@@ -102,7 +102,7 @@ items:
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
   - R1a
-  status: in_progress
+  status: needs_you
 - id: E1d
   wp: WP3
   title: 'Linker: same_as and assumes links, with G3'
@@ -588,6 +588,7 @@ log:
 - '2026-12-28 02:56 D2d depends on R1a too: without the owner route a legitimate replacement would stay flagged, which option A of Y49 avoided'
 - '2026-12-28 02:56 idle: nothing ready'
 - '2026-12-29 11:56 R1a done (55c8159): owner-run passed on the owner''s Mac (steps 2-4, 6; 7 with a corrected expectation; 5 not run); merged over main as one commit (the guard reads a merge against its first parent); R8 gap for E1b model candidates found and fixed test-first; Y46 closed; D1s added'
+- '2026-12-29 11:58 E1e: spec step needs a decision (Y50: how the author of a rules file is found); to needs_you; next: R1b'
 health:
   tests: 'R1a (main 55c8159): CI fmt, clippy, test (2480 passed, 0 failed, 34 ignored), deny, coverage, harness PASS on the merged tree 4662cc2; guard PASS on the one-commit branch; after: r1a_once_model
     (4 tests, 20/20 runs), fmt, clippy, guard PASS'
