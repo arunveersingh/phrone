@@ -1,11 +1,5 @@
 now: null
 needs_you:
-- id: Y46
-  title: 'R1a: your owner-run checks (Touch ID, bound sockets, locked screen)'
-  ask: 'R1a is done on wp/R1a except what only your Mac can check. CI on the branch: all 7 gates PASS (2219 passed, 0 failed, 29 ignored), then gap-test review fixes (46717a8, tests and docs only). Independent review: 8 findings fixed with regression tests first (one, R12, with your OK). Mutation: 34 gaps found and now caught, 2 endless loops, 12 survivors explained (specs/R1a/mutation.md). Please run specs/R1a/owner-run.md steps 1-7 on your machine outside the sandbox (bound-socket tests, Touch ID pass/cancel/timeout, the forget sheet, the locked-screen question 068 §3, stop) and fill in its results table. If step 6 shows an unlock answering the waiting request without the reason shown, stop: that needs a decision before merge. Then I re-run CI and merge.'
-  blocks:
-  - R1a
-  since: '2026-12-23 03:31'
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
   ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
@@ -111,16 +105,6 @@ items:
   - E1b
   - T6c
   status: ready
-- id: R1a
-  wp: WP4
-  title: 'Review queue, CLI: review operations in the core, owner route with the presence check in phroned, phrone review, forget; S14'
-  spec: decisions 009, 034, 043, 065, 062 §2
-  depends:
-  - R1s
-  status: needs_you
-  note: 'Decision 065: question required at confirm (§4); S14 keep/replace/later (§5); edit = owner_edited proposal (§6); decisions only, confirm one at a time, reject may batch (§7); forget with preview and confirm token (§9). Decision 062 §2: the E1a once-index must survive a forgotten candidate: store a keyed fingerprint (C2d) of (proposal_turn, item) in clear in the decision.proposed body and use it for R13, with a test (forget a candidate, restart, extract: not proposed again). A second connection that has not passed the check is refused (065 consequences).'
-  answer: 'Owner answered Y41 on 2026-12-21 (A): decision 068, LocalAuthentication (deviceOwnerAuthentication) replaces the keychain item of 065 §1. Owner-run tests include the locked-screen question (R1s findings Q2a, Q5).'
-  note2: 'From V1b R3 (decision 070): a decisions read is sliced and pinned at its start; a writer job that changes a decision''s state must not run between its slices (wait it until the read answers, as a second read waits), or the answer''s state field would be newer than its pin.'
 - id: R1b
   wp: WP4
   title: Minimal review UI on the owner route (decision 065 §3); after daily use
@@ -222,6 +206,14 @@ items:
   - D2a
   - C2c
   status: ready
+- id: D1s
+  wp: WP2
+  title: 'phroned stops cleanly on SIGTERM: sockets removed, writer finished, lock released'
+  tier: 1
+  spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
+  depends: []
+  status: ready
+  note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 done:
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
@@ -383,6 +375,10 @@ done:
   title: 'Anchoring: head hash written periodically where the agent cannot rewrite it unnoticed (T2)'
   commit: 5aac513
   when: '2026-12-28 02:56'
+- id: R1a
+  title: 'Review queue, CLI: review operations in the core, owner route with the presence check in phroned, phrone review, forget; S14'
+  commit: 55c8159
+  when: '2026-12-29 11:56'
 log:
 - 2026-11-09 00:42 owner unlocked tests/scenarios/ for T3 (Y1 done)
 - 2026-11-09 00:45 T1 started
@@ -585,19 +581,20 @@ log:
 - '2026-12-28 02:56 D2a done (5aac513): squash-merged after CI 7/7 at 29c2f3a and mutation 291 (230 caught, 32 explained); Y49 answered A (decision 075); next: nothing ready without an owner item (D2d ready; R1a waits on Y46, T6c on Y33)'
 - '2026-12-28 02:56 D2d depends on R1a too: without the owner route a legitimate replacement would stay flagged, which option A of Y49 avoided'
 - '2026-12-28 02:56 idle: nothing ready'
+- '2026-12-29 11:56 R1a done (55c8159): owner-run passed on the owner''s Mac (steps 2-4, 6; 7 with a corrected expectation; 5 not run); merged over main as one commit (the guard reads a merge against its first parent); R8 gap for E1b model candidates found and fixed test-first; Y46 closed; D1s added'
 health:
-  tests: 'D2a (main 5aac513): branch CI fmt, clippy, test (2391 passed, 0 failed, 32 ignored), deny, guard, coverage (56/57, 1 pending), harness 7/7 PASS on 29c2f3a; docs-only commit 3a03ddc after it: threat-model
-    check 83/83, guard 0 violations'
+  tests: 'R1a (main 55c8159): CI fmt, clippy, test (2480 passed, 0 failed, 34 ignored), deny, coverage, harness PASS on the merged tree 4662cc2; guard PASS on the one-commit branch; after: r1a_once_model
+    (4 tests, 20/20 runs), fmt, clippy, guard PASS'
   coverage: 56/57 covered, 1 pending
-  mutants_caught: 'D2a anchor+core anchor+daemon anchor/lib/writer+sys flags (291, two runs): 230 caught, 29 unviable, 50 gaps closed by a test author, 16 equivalent and 16 root-only explained, 0 timeouts
-    (specs/D2a/mutation.md); E1b core model/quote + daemon local/writer + cli extract (333): 271 caught, 22 unviable, 25 gaps closed by a test author, 12 equivalent and 1 harness-caught explained, 1 endless
-    loop detected (specs/E1b/mutation.md); V1b store stored_range + daemon writer slices (58 in-diff): 47 caught, 7 unviable, 0 missed, 4 timeouts explained (specs/V1b/mutation.md); V1d cli Deadlined settle
-    (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff): 20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on
-    (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md);
-    D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md); E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff,
-    runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon
-    spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable, 9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or
-    explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained; C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts,
-    8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
+  mutants_caught: 'R1a merge fix writer model once/index (29): 27 caught, 2 explained (specs/R1a/mutation.md); D2a anchor+core anchor+daemon anchor/lib/writer+sys flags (291, two runs): 230 caught, 29 unviable,
+    50 gaps closed by a test author, 16 equivalent and 16 root-only explained, 0 timeouts (specs/D2a/mutation.md); E1b core model/quote + daemon local/writer + cli extract (333): 271 caught, 22 unviable,
+    25 gaps closed by a test author, 12 equivalent and 1 harness-caught explained, 1 endless loop detected (specs/E1b/mutation.md); V1b store stored_range + daemon writer slices (58 in-diff): 47 caught, 7
+    unviable, 0 missed, 4 timeouts explained (specs/V1b/mutation.md); V1d cli Deadlined settle (8 + 4 re-run): all caught after one added test (specs/V1d/mutation.md); C4b objects.rs+ledger.rs (22 in-diff):
+    20 caught, 1 unviable, 1 known equivalent (specs/C4b/mutation.md); V1c cli Deadlined+call_on (27 in-diff): 19 caught, 6 unviable, 2 owner-run only (specs/V1c/mutation.md); V1 cli decisions+daemon decisions/writer/lib+core
+    utc_millis (244 + 129 re-run): every mutant caught or explained (specs/V1/mutation.md); D3d hookcfg+turnlog+cli hooks+daemon (66 in-diff + 8 workspace re-run): every mutant caught or explained (specs/D3d/mutation.md);
+    E1a extract+turnlog+registry+daemon extract+cli extract (341 in-diff, runs 1-5): every mutant caught or explained (specs/E1a/mutation.md); D3 adapter+hookcfg+cli hook/hooks/fixtures (259 in-diff): every
+    mutant caught or explained (specs/D3/mutation.md); D2 spool+cli+daemon spool (239 + 9 + 29): every mutant caught or explained (specs/D2/mutation.md); C4d objects.rs+bound.rs (285): 260 caught, 16 unviable,
+    9 explained, 0 timeouts; D1 core+sys+daemon (594): all caught or explained after 4 runs (specs/D1/mutation.md); C4 objects.rs+ledger.rs full run (fast suite): 260 caught, 12 loop timeouts, 9 explained;
+    C3 objects.rs+ledger.rs full run: 231 caught, 8 loop timeouts, 8 explained; T9 owner.rs 183 caught, 6 explained; earlier: gen.rs 188/198, core store.rs+keys.rs 203 caught'
   clippy: clean
-  last_run: 2026-12-28 02:56
+  last_run: 2026-12-29 11:56
