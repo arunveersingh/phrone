@@ -28,3 +28,14 @@ objc2 = "0.6.5"
 block2 = "0.6.2"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSString"] }
 objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "block2", "LAContext", "LAError"] }
+
+# specs/D1s R14 (decision 079): `sigwait` on Linux too; `libc` is already in
+# the lock (no new crate).
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# specs/D1s design §7: the only thread must block the signals first.
+[[test]]
+name = "d1s_sigwait"
+path = "tests/d1s_sigwait.rs"
+harness = false

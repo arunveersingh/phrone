@@ -17,6 +17,7 @@ pub mod limits;
 pub mod local;
 pub mod owner;
 pub mod peer;
+pub mod signals;
 mod spool;
 pub mod writer;
 
@@ -164,6 +165,31 @@ struct Listening {
     path: PathBuf,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+}
+
+/// How often `run_until` looks at the writer (specs/D1s R5: a waiting
+/// signal is seen within one interval).
+const RUN_POLL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// Why `Running::run_until` returned (specs/D1s R4).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// A stop signal arrived; the daemon stopped cleanly.
+    Signal(signals::StopSignal),
+    /// The writer thread ended on its own (design §6: it panicked).
+    WriterStopped,
+}
+
+/// Test seam (feature `testing`): see `Running::writer_stop`.
+#[cfg(feature = "testing")]
+pub struct WriterStop(Sender<Job>);
+
+#[cfg(feature = "testing")]
+impl WriterStop {
+    /// Send the writer its `Stop` job, as `Running::stop_writer` does.
+    pub fn stop(&self) {
+        let _ = self.0.send(Job::Stop);
+    }
 }
 
 /// A started daemon.
@@ -494,6 +520,49 @@ impl Running {
     /// specs/D2 design §1.3: one spool scan now (as the 5 s timer does).
     pub fn replay_now(&self) {
         replay_spool(&self.shared, false);
+    }
+
+    /// Test seam (feature `testing`; specs/D1s design §4): a handle that
+    /// sends the writer its `Stop` job later, usable while `run_until` owns
+    /// the `Running`.
+    #[cfg(feature = "testing")]
+    pub fn writer_stop(&self) -> WriterStop {
+        WriterStop(self.shared.jobs.clone())
+    }
+
+    /// specs/D1s R4-R6: block until a signal arrives on `stop` or the
+    /// writer has ended on its own, then stop cleanly (as `stop` does).
+    /// A closed `stop` channel leaves only the writer watched.
+    pub fn run_until(mut self, stop: &mpsc::Receiver<signals::StopSignal>) -> Ended {
+        let mut listening = true;
+        loop {
+            if listening {
+                match stop.recv_timeout(RUN_POLL) {
+                    // Review finding 2: a writer that has already ended
+                    // outranks the signal (exit 1, never a hidden panic).
+                    Ok(_) if self.writer_ended() => {
+                        self.shutdown();
+                        return Ended::WriterStopped;
+                    }
+                    Ok(s) => {
+                        self.shutdown();
+                        return Ended::Signal(s);
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => listening = false,
+                }
+            } else {
+                std::thread::sleep(RUN_POLL);
+            }
+            if self.writer_ended() {
+                self.shutdown();
+                return Ended::WriterStopped;
+            }
+        }
+    }
+
+    fn writer_ended(&self) -> bool {
+        self.writer.as_ref().is_none_or(|w| w.is_finished())
     }
 
     /// Stop: no new connections, finish the writer, release the lock.

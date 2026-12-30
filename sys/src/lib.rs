@@ -5,6 +5,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod presence;
+pub mod signals;
 
 use std::io;
 use std::path::PathBuf;

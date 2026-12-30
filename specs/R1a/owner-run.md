@@ -54,6 +54,8 @@ ls "$PHRONE_HOME/run"
 ```
 `phroned` has no signal handler (D1 design §6): `kill` ends it at once, so `owner.sock` and `phrone.sock` stay. Expect the new `phroned` to say `phroned: serving` at once with the same home: the lock was released, and under the lock it removes the old socket files and binds fresh ones. (`Running::shutdown` is reached only from `stop()`, in the in-process tests: mutation.md, table B.)
 
+*Since D1s:* `phroned` stops cleanly on SIGTERM and SIGINT (`phroned: stopped on SIGTERM`, exit 0): `ls` then shows no socket files, only `phroned.lock`; the new `phroned` says `phroned: serving` with nothing stale to remove. See `specs/D1s/owner-run.md`.
+
 ## Results (filled in 2026-12-28, owner's Mac)
 | Check | Result | Date |
 |---|---|---|

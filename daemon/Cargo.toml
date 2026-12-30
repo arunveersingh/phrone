@@ -28,7 +28,10 @@ phrone-core = { path = "../core" }
 phrone-sys = { path = "../sys" }
 # Decision 052 Q1: peer uid and pid (macOS LOCAL_PEERCRED / LOCAL_PEERPID,
 # Linux SO_PEERCRED). MIT. Already in the lock at 0.29.0.
-nix = { version = "0.29", default-features = false, features = ["socket", "user"] }
+# specs/D1s: `signal` (enables `process`; neither adds a crate) for the
+# safe `SigSet::thread_swap_mask` (the wait itself is in phrone-sys,
+# decision 079).
+nix = { version = "0.29", default-features = false, features = ["socket", "user", "signal"] }
 # Already direct dependencies of phrone-core (MIT OR Apache-2.0):
 # `serde_json::Value` is in phrone-core's public API (turn caller, bodies),
 # and the caller's binary is hashed with SHA-256 (R9).
@@ -50,3 +53,10 @@ sha2 = "0.11"
 rusqlite = { version = "0.41", features = ["bundled"] }
 tempfile = "3"
 proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
+
+# specs/D1s design §4: the signal tests need `main` to be the only thread
+# when it blocks SIGTERM and SIGINT, so no libtest harness.
+[[test]]
+name = "d1s_signals"
+path = "tests/d1s_signals.rs"
+harness = false

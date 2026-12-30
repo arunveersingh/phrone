@@ -13,7 +13,8 @@ use std::process::ExitCode;
 
 use phrone_core::keys::OsKeystoreMaster;
 use phroned::peer::{ExeHasher, OsPeerSource};
-use phroned::{Config, Daemon, StartError};
+use phroned::signals::{self, StopSignal};
+use phroned::{Config, Daemon, Ended, StartError};
 
 const USAGE: &str = "usage: phroned [--home <dir>] [--keystore-account <name>]";
 
@@ -48,6 +49,20 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // specs/D1s R8: before anything that may start a thread, so every
+    // thread inherits the blocked SIGTERM and SIGINT.
+    let stop = match signals::install(Box::new(|s: StopSignal| {
+        // R10: a second signal, while the clean stop runs or while the
+        // daemon is still starting (review finding 3).
+        eprintln!("phroned: second {}: exiting now", s.name());
+        std::process::exit(1)
+    })) {
+        Ok(rx) => rx,
+        Err(e) => {
+            eprintln!("phroned: cannot install the signal thread: {e}");
+            return ExitCode::from(1);
+        }
+    };
     let master = match OsKeystoreMaster::load_or_create("phrone", &account) {
         Ok(m) => m,
         Err(e) => {
@@ -79,11 +94,19 @@ fn main() -> ExitCode {
     match Daemon::start(cfg) {
         Ok(running) => {
             eprintln!("phroned: serving");
-            running.wait();
-            // The writer only ends by panicking (design §6): no half state,
-            // the next start replays.
-            eprintln!("phroned: the writer stopped");
-            ExitCode::from(1)
+            match running.run_until(&stop) {
+                // R9: a clean stop.
+                Ended::Signal(s) => {
+                    eprintln!("phroned: stopped on {}", s.name());
+                    ExitCode::SUCCESS
+                }
+                // R11: the writer only ends by panicking (D1 design §6):
+                // no half state, the next start replays.
+                Ended::WriterStopped => {
+                    eprintln!("phroned: the writer stopped");
+                    ExitCode::from(1)
+                }
+            }
         }
         Err(e) => {
             eprintln!("phroned: {e}");

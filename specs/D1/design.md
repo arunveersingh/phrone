@@ -139,6 +139,7 @@ The two lists are constants with a test that every api-v0 §4 route appears in e
 | Wrong master key | Refused at start (C2b R3); the daemon exits non-zero. |
 | Peer pid exits before its exe is read | `exe` fails → `unverified`; the turn is stored. |
 | Pid reuse or exec after connect | Identity is read at accept, before any request. A process that connects and then execs the genuine shim, or writes and then execs, can borrow its identity. Stated as a limit (§8). |
+| Stopped by SIGTERM or SIGINT (D1s) | A thread started first takes both signals with `sigwait` (no handler; every other thread has them blocked). The first one stops cleanly, as `stop()` does: accept loops off and socket files removed, spool timer and anchor thread stopped, the writer's queued jobs finished, the lock released last; exit 0. A second one during that stop exits 1 at once (sockets may stay; the next start removes them under the lock). SIGKILL still ends it at once (row above). |
 | Writer thread panics | The daemon exits non-zero (no half state; the next start replays). Connection threads see the closed channel and answer `503 unavailable`. |
 | Slow or stuck client | 5 s idle timeout; it holds only its own connection thread, never the writer. |
 | Many connections | A cap of 64 open connections; the 65th is accepted and closed with `503 busy`, counted. (Denial of service against the owner is out of the threat model's scope, §6; this only keeps threads bounded.) |
