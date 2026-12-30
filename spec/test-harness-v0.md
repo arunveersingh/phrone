@@ -81,7 +81,7 @@ Any of these changes needs the commit trailer `Test-change-approved-by: owner`. 
 |---|---|---|
 | G1 | Exp 2 (labelled conversation) | 20 decisions with origin |
 | G2 | Exp 2b (unlabelled transcript) | 8 key items; assistant-only items marked |
-| G3 | Exp Q1 (sessions 1 + 2) | 77 canonical questions, 15 same_as groups, the "not merged" pairs as negatives, 9 part_of trees, 55 decisions with `assumes` |
+| G3 | Exp Q1 (sessions 1 + 2) | 93 questions (21 with several wordings, 11 inferred; the raw file lists 18 of these as same_as groups), 10 "not merged" pairs as negatives, 9 part_of trees (30 links), 55 decisions and 3 experiment facts with 39 `assumes` links (counts corrected to the raw file, Y17 point 4) |
 | G4 | Paraphrases | new wordings of G3 questions, written by a **different model** than the extractor; a 20% sample checked by the owner |
 | G5 | Recorded host fixtures | turn logs per host from first real use, including owner_only cases |
 

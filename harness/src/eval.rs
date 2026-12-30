@@ -74,6 +74,37 @@ pub struct GoldSet {
     pub input_name: String,
     pub input_sha256: String,
     pub items: Vec<GoldItem>,
+    /// specs/T6c R1: canonical questions with their wordings.
+    pub questions: Vec<GoldQuestion>,
+    /// specs/T6c R1: pairs deliberately not merged.
+    pub not_same_as: Vec<(String, String)>,
+    /// specs/T6c R1: `from` is the child, `to` the parent (kind `part_of`).
+    pub part_of: Vec<Link>,
+    /// specs/T6c R1: links between items (`assumes`).
+    pub links: Vec<Link>,
+}
+
+/// specs/T6c R1: a canonical question; each wording is an evidence quote.
+pub struct GoldQuestion {
+    pub id: String,
+    pub statement: String,
+    pub inferred: bool,
+    pub wordings: Vec<Evidence>,
+}
+
+/// specs/T6c: a typed link between two ids of one set or cassette.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub from: String,
+    pub kind: String,
+    pub to: String,
+}
+
+/// specs/T6c R2: an extracted question; each quote names its turn (decision 077).
+pub struct CassetteQuestion {
+    pub id: String,
+    pub statement: String,
+    pub quotes: Vec<Evidence>,
 }
 
 pub struct CassetteItem {
@@ -81,12 +112,19 @@ pub struct CassetteItem {
     pub statement: String,
     pub origin: Option<String>,
     pub quotes: Vec<String>,
+    /// Decision 077: the turn each quote must be located in, aligned with
+    /// `quotes`; `None` (decision items) means any turn.
+    pub turns: Vec<Option<usize>>,
 }
 
 pub struct Cassette {
     pub set: String,
     pub extractor: String,
     pub items: Vec<CassetteItem>,
+    /// specs/T6c R2.
+    pub questions: Vec<CassetteQuestion>,
+    /// specs/T6c R2: `assumes` and `part_of` links; other kinds are ignored.
+    pub links: Vec<Link>,
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> Result<&'a str, String> {
@@ -107,23 +145,137 @@ fn arr<'a>(v: &'a Value, k: &str) -> Result<&'a Vec<Value>, String> {
         .ok_or_else(|| format!("missing array field {k:?}"))
 }
 
+/// An absent key is an empty array (specs/T6c: older sets and cassettes).
+fn opt_arr<'a>(v: &'a Value, k: &str) -> Result<&'a [Value], String> {
+    match &v[k] {
+        Value::Null => Ok(&[]),
+        Value::Array(a) => Ok(a),
+        _ => Err(format!("field {k:?} must be an array")),
+    }
+}
+
+fn evidence_list(v: &Value, k: &str) -> Result<Vec<Evidence>, String> {
+    let mut evidence = Vec::new();
+    for e in arr(v, k)? {
+        let turn = e["turn"]
+            .as_u64()
+            .and_then(|t| usize::try_from(t).ok())
+            .ok_or("evidence turn must be a non-negative integer")?;
+        evidence.push(Evidence {
+            turn,
+            quote: s(e, "quote")?.to_string(),
+        });
+    }
+    Ok(evidence)
+}
+
+fn link(v: &Value, from: &str, to: &str, kind: Option<&str>) -> Result<Link, String> {
+    Ok(Link {
+        from: s(v, from)?.to_string(),
+        kind: match kind {
+            Some(k) => k.to_string(),
+            None => s(v, "kind")?.to_string(),
+        },
+        to: s(v, to)?.to_string(),
+    })
+}
+
+/// specs/T6c R1: every id named exists; part_of has no self link and no cycle.
+fn check_gold_ids(g: &GoldSet) -> Result<(), String> {
+    unique_ids(
+        g.items
+            .iter()
+            .map(|i| i.id.as_str())
+            .chain(g.questions.iter().map(|q| q.id.as_str())),
+    )?;
+    let items: BTreeSet<&str> = g.items.iter().map(|i| i.id.as_str()).collect();
+    let qs: BTreeSet<&str> = g.questions.iter().map(|q| q.id.as_str()).collect();
+    for q in &g.questions {
+        if q.wordings.is_empty() {
+            return Err(format!("question {} has no wording", q.id));
+        }
+    }
+    for (a, b) in &g.not_same_as {
+        for x in [a, b] {
+            if !qs.contains(x.as_str()) {
+                return Err(format!("not_same_as names unknown question {x:?}"));
+            }
+        }
+    }
+    for l in &g.links {
+        for x in [&l.from, &l.to] {
+            if !items.contains(x.as_str()) {
+                return Err(format!(
+                    "link {}->{} names unknown item {x:?}",
+                    l.from, l.to
+                ));
+            }
+        }
+    }
+    let mut parent: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for l in &g.part_of {
+        for x in [&l.from, &l.to] {
+            if !qs.contains(x.as_str()) {
+                return Err(format!(
+                    "part_of {}->{} names unknown question {x:?}",
+                    l.from, l.to
+                ));
+            }
+        }
+        if l.from == l.to {
+            return Err(format!("question {} is its own parent", l.from));
+        }
+        parent
+            .entry(l.from.as_str())
+            .or_default()
+            .push(l.to.as_str());
+    }
+    for start in parent.keys() {
+        if reaches(&parent, parent[start].clone(), start) {
+            return Err(format!("part_of has a cycle through {start}"));
+        }
+    }
+    Ok(())
+}
+
+/// Review L3: every id once, across items and questions.
+fn unique_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Result<(), String> {
+    let mut seen = BTreeSet::new();
+    for id in ids {
+        if !seen.insert(id) {
+            return Err(format!("id {id:?} used twice"));
+        }
+    }
+    Ok(())
+}
+
+/// Whether `target` is reachable from `frontier` along `next`.
+fn reaches<'a>(
+    next: &BTreeMap<&'a str, Vec<&'a str>>,
+    mut frontier: Vec<&'a str>,
+    target: &str,
+) -> bool {
+    let mut seen = BTreeSet::new();
+    while let Some(x) = frontier.pop() {
+        if x == target {
+            return true;
+        }
+        if seen.insert(x)
+            && let Some(n) = next.get(x)
+        {
+            frontier.extend(n.iter().copied());
+        }
+    }
+    false
+}
+
 /// Parse a golden set (R2).
 pub fn load_gold(json: &str) -> Result<GoldSet, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("gold JSON: {e}"))?;
     let input = &v["input"];
     let mut items = Vec::new();
     for it in arr(&v, "items")? {
-        let mut evidence = Vec::new();
-        for e in arr(it, "evidence")? {
-            let turn = e["turn"]
-                .as_u64()
-                .and_then(|t| usize::try_from(t).ok())
-                .ok_or("evidence turn must be a non-negative integer")?;
-            evidence.push(Evidence {
-                turn,
-                quote: s(e, "quote")?.to_string(),
-            });
-        }
+        let evidence = evidence_list(it, "evidence")?;
         items.push(GoldItem {
             id: s(it, "id")?.to_string(),
             kind: s(it, "kind")?.to_string(),
@@ -132,12 +284,52 @@ pub fn load_gold(json: &str) -> Result<GoldSet, String> {
             evidence,
         });
     }
-    Ok(GoldSet {
+    let mut questions = Vec::new();
+    for q in opt_arr(&v, "questions")? {
+        questions.push(GoldQuestion {
+            id: s(q, "id")?.to_string(),
+            statement: s(q, "statement")?.to_string(),
+            // Review L2: a non-boolean is an error, never "not inferred".
+            inferred: match &q["inferred"] {
+                Value::Null => false,
+                Value::Bool(b) => *b,
+                _ => {
+                    return Err(format!(
+                        "question {:?}: inferred must be a boolean",
+                        q["id"]
+                    ));
+                }
+            },
+            wordings: evidence_list(q, "wordings")?,
+        });
+    }
+    let mut not_same_as = Vec::new();
+    for p in opt_arr(&v, "not_same_as")? {
+        match p.as_array().map(Vec::as_slice) {
+            Some([Value::String(a), Value::String(b)]) => not_same_as.push((a.clone(), b.clone())),
+            _ => return Err("not_same_as entries must be pairs of question ids".into()),
+        }
+    }
+    let mut part_of = Vec::new();
+    for l in opt_arr(&v, "part_of")? {
+        part_of.push(link(l, "child", "parent", Some("part_of"))?);
+    }
+    let mut links = Vec::new();
+    for l in opt_arr(&v, "links")? {
+        links.push(link(l, "from", "to", None)?);
+    }
+    let g = GoldSet {
         set: s(&v, "set")?.to_string(),
         input_name: s(input, "name")?.to_string(),
         input_sha256: s(input, "sha256")?.to_string(),
         items,
-    })
+        questions,
+        not_same_as,
+        part_of,
+        links,
+    };
+    check_gold_ids(&g)?;
+    Ok(g)
 }
 
 /// Parse a cassette (R3).
@@ -157,13 +349,51 @@ pub fn load_cassette(json: &str) -> Result<Cassette, String> {
             id: s(it, "id")?.to_string(),
             statement: s(it, "statement")?.to_string(),
             origin: opt_s(it, "origin")?,
+            turns: vec![None; quotes.len()],
             quotes,
         });
+    }
+    let mut questions = Vec::new();
+    for q in opt_arr(&v, "questions")? {
+        questions.push(CassetteQuestion {
+            id: s(q, "id")?.to_string(),
+            statement: s(q, "statement")?.to_string(),
+            // Decision 077: `{turn, quote}`; a plain string is an error.
+            quotes: evidence_list(q, "quotes")?,
+        });
+    }
+    let mut links = Vec::new();
+    for l in opt_arr(&v, "links")? {
+        links.push(link(l, "from", "to", None)?);
+    }
+    unique_ids(
+        items
+            .iter()
+            .map(|i| i.id.as_str())
+            .chain(questions.iter().map(|q| q.id.as_str())),
+    )?;
+    // specs/T6c design §1: a link names ids the cassette has.
+    let known: BTreeSet<&str> = items
+        .iter()
+        .map(|i| i.id.as_str())
+        .chain(questions.iter().map(|q| q.id.as_str()))
+        .collect();
+    for l in &links {
+        for x in [&l.from, &l.to] {
+            if !known.contains(x.as_str()) {
+                return Err(format!(
+                    "cassette link {}->{} names unknown id {x:?}",
+                    l.from, l.to
+                ));
+            }
+        }
     }
     Ok(Cassette {
         set: s(&v, "set")?.to_string(),
         extractor: s(&v, "extractor")?.to_string(),
         items,
+        questions,
+        links,
     })
 }
 
@@ -230,6 +460,24 @@ const OWNER_ORIGINS: &[&str] = &["owner_initiated", "owner_approved_proposal"];
 
 /// Score a cassette against a golden set (R4, R5).
 pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report {
+    score_inner(gold, cassette, transcript).0
+}
+
+/// One quote contains the other, and the shorter covers min(3, longer)
+/// words (review finding 2); both are fragment lists.
+fn quotes_match(ef: &[String], gf: &[String]) -> bool {
+    let (we, wg) = (word_count(ef), word_count(gf));
+    (in_order(&quote_hay(gf), ef) && we >= wg.min(3))
+        || (in_order(&quote_hay(ef), gf) && wg >= we.min(3))
+}
+
+/// `score`, plus the `(gold id, extracted id)` of every pair that is not
+/// doubtful (specs/T6c: only these map link ends).
+fn score_inner(
+    gold: &GoldSet,
+    cassette: &Cassette,
+    transcript: &[Turn],
+) -> (Report, BTreeMap<String, String>) {
     let turn_text: Vec<(usize, String)> = transcript
         .iter()
         .map(|t| (t.n, normalize(&t.text)))
@@ -241,9 +489,14 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
         let mut located = false;
         // (fragments, turn) for every turn the quote is located in.
         let mut quote_turns: Vec<(Vec<String>, usize)> = Vec::new();
-        for q in &e.quotes {
+        for (k, q) in e.quotes.iter().enumerate() {
             let fr = fragments(q);
+            // Decision 077: a quote with a named turn is located only there.
+            let only = e.turns.get(k).copied().flatten();
             for (n, text) in &turn_text {
+                if only.is_some_and(|t| t != *n) {
+                    continue;
+                }
                 if in_order(text, &fr) {
                     located = true;
                     quote_turns.push((fr.clone(), *n));
@@ -258,13 +511,9 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
         for (gi, g) in gold.items.iter().enumerate() {
             let hit = g.evidence.iter().any(|ev| {
                 let gf = fragments(&ev.quote);
-                quote_turns.iter().any(|(ef, n)| {
-                    // The shorter quote must cover min(3, longer) words (review finding 2).
-                    let (we, wg) = (word_count(ef), word_count(&gf));
-                    *n == ev.turn
-                        && ((in_order(&quote_hay(&gf), ef) && we >= wg.min(3))
-                            || (in_order(&quote_hay(ef), &gf) && wg >= we.min(3)))
-                })
+                quote_turns
+                    .iter()
+                    .any(|(ef, n)| *n == ev.turn && quotes_match(ef, &gf))
             });
             if hit {
                 cands.push((jaccard(&ew, &content_words(&g.statement)), gi, ei));
@@ -399,7 +648,12 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
                 && origin_of_extracted(&p.extracted).is_some_and(|e| OWNER_ORIGINS.contains(&e))
         })
         .count();
-    Report {
+    // specs/T6c: extracted id -> gold id for every pair that is not doubtful.
+    let clean_map: BTreeMap<String, String> = clean
+        .iter()
+        .map(|p| (p.extracted.clone(), p.gold.clone()))
+        .collect();
+    let report = Report {
         // T6b R2: assistant-only gold items are negatives: never in recall,
         // and an extraction that matches one is not a correct extraction.
         recall: ratio(owner_hits, owner_gold),
@@ -412,7 +666,258 @@ pub fn score(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> Report
         unpaired_extracted,
         unlocated,
         doubtful,
+    };
+    (report, clean_map)
+}
+
+/// specs/T6c R4: a merge whose wordings belong to more than one golden question.
+#[derive(Debug)]
+pub struct WrongMerge {
+    pub question: String,
+    pub owners: Vec<String>,
+    /// Two of the owners form a `not_same_as` pair (pre-registered criterion 2).
+    pub not_same_as: bool,
+}
+
+/// specs/T6c R4.
+#[derive(Debug, Default)]
+pub struct MergeReport {
+    pub correct: Vec<String>,
+    pub wrong: Vec<WrongMerge>,
+    pub doubtful: Vec<String>,
+}
+
+/// specs/T6c R5, R6: extracted links as `from->to`.
+#[derive(Debug, Default)]
+pub struct LinkReport {
+    pub correct: Vec<String>,
+    /// Every wrong link, `chain_only` ones included.
+    pub wrong: Vec<String>,
+    pub chain_only: Vec<String>,
+    pub unscored: Vec<String>,
+}
+
+/// specs/T6c: question, merge and link results (kept apart from `Report`).
+pub struct QReport {
+    pub question_pairs: Vec<Pair>,
+    pub question_recall: Option<f64>,
+    pub question_precision: Option<f64>,
+    pub missed_inferred: Vec<String>,
+    pub merges: MergeReport,
+    pub merge_precision: Option<f64>,
+    pub assumes: LinkReport,
+    pub assumes_precision: Option<f64>,
+    pub part_of: LinkReport,
+    pub part_of_precision: Option<f64>,
+}
+
+fn ratio_opt(n: usize, d: usize) -> Option<f64> {
+    (d > 0).then(|| n as f64 / d as f64)
+}
+
+/// specs/T6c R3–R6: score a cassette's questions and links against a golden set.
+pub fn score_q(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> QReport {
+    // R3: questions are paired by the item rules, wordings as evidence.
+    let q_gold = GoldSet {
+        set: gold.set.clone(),
+        input_name: gold.input_name.clone(),
+        input_sha256: gold.input_sha256.clone(),
+        items: gold
+            .questions
+            .iter()
+            .map(|q| GoldItem {
+                id: q.id.clone(),
+                kind: "question".into(),
+                statement: q.statement.clone(),
+                origin: None,
+                evidence: q
+                    .wordings
+                    .iter()
+                    .map(|w| Evidence {
+                        turn: w.turn,
+                        quote: w.quote.clone(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        questions: Vec::new(),
+        not_same_as: Vec::new(),
+        part_of: Vec::new(),
+        links: Vec::new(),
+    };
+    let q_cass = Cassette {
+        set: cassette.set.clone(),
+        extractor: cassette.extractor.clone(),
+        items: cassette
+            .questions
+            .iter()
+            .map(|q| CassetteItem {
+                id: q.id.clone(),
+                statement: q.statement.clone(),
+                origin: None,
+                quotes: q.quotes.iter().map(|w| w.quote.clone()).collect(),
+                turns: q.quotes.iter().map(|w| Some(w.turn)).collect(),
+            })
+            .collect(),
+        questions: Vec::new(),
+        links: Vec::new(),
+    };
+    let (q_report, q_map) = score_inner(&q_gold, &q_cass, transcript);
+    let (_, item_map) = score_inner(gold, cassette, transcript);
+    let recalled: BTreeSet<&str> = q_map.values().map(String::as_str).collect();
+    let explicit: Vec<&GoldQuestion> = gold.questions.iter().filter(|q| !q.inferred).collect();
+    let question_recall = ratio_opt(
+        explicit
+            .iter()
+            .filter(|q| recalled.contains(q.id.as_str()))
+            .count(),
+        explicit.len(),
+    );
+    let question_precision = ratio_opt(q_map.len(), cassette.questions.len());
+    let missed_inferred = gold
+        .questions
+        .iter()
+        .filter(|q| q.inferred && !recalled.contains(q.id.as_str()))
+        .map(|q| q.id.clone())
+        .collect();
+
+    let merges = score_merges(gold, cassette, transcript);
+    let scored = merges.correct.len() + merges.wrong.len();
+    let merge_precision = ratio_opt(merges.correct.len(), scored);
+
+    let assumes = score_links(cassette, "assumes", &item_map, &gold.links);
+    let part_of = score_links(cassette, "part_of", &q_map, &gold.part_of);
+    let lp = |r: &LinkReport| ratio_opt(r.correct.len(), r.correct.len() + r.wrong.len());
+    QReport {
+        question_pairs: q_report.pairs,
+        question_recall,
+        question_precision,
+        missed_inferred,
+        merge_precision,
+        merges,
+        assumes_precision: lp(&assumes),
+        assumes,
+        part_of_precision: lp(&part_of),
+        part_of,
     }
+}
+
+/// specs/T6c R4 (design §2).
+fn score_merges(gold: &GoldSet, cassette: &Cassette, transcript: &[Turn]) -> MergeReport {
+    let turn_text: Vec<(usize, String)> = transcript
+        .iter()
+        .map(|t| (t.n, normalize(&t.text)))
+        .collect();
+    let mut out = MergeReport::default();
+    for q in &cassette.questions {
+        // Owners of each distinct located wording (decision 077: a wording is
+        // a `(turn, normalised quote)`, located only in its named turn).
+        let mut owner_sets: Vec<(String, BTreeSet<String>)> = Vec::new();
+        let mut seen: BTreeSet<(usize, Vec<String>)> = BTreeSet::new();
+        for w in &q.quotes {
+            let fr = fragments(&w.quote);
+            let located = turn_text
+                .iter()
+                .any(|(n, t)| *n == w.turn && in_order(t, &fr));
+            if !located || !seen.insert((w.turn, fr.clone())) {
+                continue;
+            }
+            let owners: BTreeSet<String> = gold
+                .questions
+                .iter()
+                .filter(|g| {
+                    g.wordings
+                        .iter()
+                        .any(|gw| gw.turn == w.turn && quotes_match(&fr, &fragments(&gw.quote)))
+                })
+                .map(|g| g.id.clone())
+                .collect();
+            owner_sets.push((w.quote.clone(), owners));
+        }
+        if owner_sets.len() < 2 {
+            continue;
+        }
+        if let Some((quote, owners)) = owner_sets.iter().find(|(_, o)| o.len() != 1) {
+            out.doubtful.push(format!(
+                "{}: wording {quote:?} belongs to {} golden questions",
+                q.id,
+                owners.len()
+            ));
+            continue;
+        }
+        let all: BTreeSet<String> = owner_sets
+            .into_iter()
+            .flat_map(|(_, o)| o.into_iter())
+            .collect();
+        if all.len() == 1 {
+            out.correct.push(q.id.clone());
+        } else {
+            let not_same_as = gold
+                .not_same_as
+                .iter()
+                .any(|(a, b)| all.contains(a) && all.contains(b));
+            out.wrong.push(WrongMerge {
+                question: q.id.clone(),
+                owners: all.into_iter().collect(),
+                not_same_as,
+            });
+        }
+    }
+    out
+}
+
+/// specs/T6c R5, R6 (design §3): links of `kind`, ends mapped through `map`.
+fn score_links(
+    cassette: &Cassette,
+    kind: &str,
+    map: &BTreeMap<String, String>,
+    gold_links: &[Link],
+) -> LinkReport {
+    let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut direct: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for l in gold_links.iter().filter(|l| l.kind == kind) {
+        next.entry(l.from.as_str()).or_default().push(l.to.as_str());
+        direct.insert((l.from.as_str(), l.to.as_str()));
+    }
+    let mut out = LinkReport::default();
+    for l in cassette.links.iter().filter(|l| l.kind == kind) {
+        let name = format!("{}->{}", l.from, l.to);
+        let (Some(a), Some(b)) = (map.get(&l.from), map.get(&l.to)) else {
+            out.unscored.push(name);
+            continue;
+        };
+        if direct.contains(&(a.as_str(), b.as_str())) {
+            out.correct.push(name);
+        } else {
+            if next
+                .get(a.as_str())
+                .is_some_and(|n| reaches(&next, n.clone(), b))
+            {
+                out.chain_only.push(name.clone());
+            }
+            out.wrong.push(name);
+        }
+    }
+    out
+}
+
+/// specs/T6c R7: `check`, plus the merge and `assumes` bars from `q`.
+pub fn check_q(report: &Report, q: &QReport, t: &Thresholds) -> BTreeMap<String, Verdict> {
+    let mut v = check(report, t);
+    for (k, got) in [
+        ("merge_precision_min", q.merge_precision),
+        ("assumes_precision_min", q.assumes_precision),
+    ] {
+        if let Some(&bar) = t.0.get(k) {
+            let verdict = match got {
+                None => Verdict::NotMeasured,
+                Some(g) if g >= bar => Verdict::Pass,
+                Some(g) => Verdict::Fail { got: g, bar },
+            };
+            v.insert(k.to_string(), verdict);
+        }
+    }
+    v
 }
 
 /// Owner-approved pass bars (R6), from `evals/thresholds.toml`.

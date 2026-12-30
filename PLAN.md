@@ -215,6 +215,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-23 | Anchor (D2a): no `anchor.published` events from the local helper, one read route `GET /v0/anchor`, replaced binaries a stated limit in T2 (Y47) | [074](docs/decisions/074-anchor-no-events-read-route-stated-limit.md) |
 | 2026-12-28 | Anchor (D2a): a store swapped in under a new id is a stated limit in T2; role tags, a `replaced` flag and listing not-open anchored ids follow in D2d (Y49, option A) | [075](docs/decisions/075-anchor-store-swap-stated-limit-role-tags-d2d.md) |
 | 2026-12-29 | Rules-file miner (E1e): a mined rule's author comes from a hardened, read-only git log; the owner's identities are git user.email plus `phrone identity add` (Y50, option A) | [076](docs/decisions/076-rules-file-author-from-git.md) |
+| 2026-12-09 | A cassette's question quotes name their turn; a quote is located only there; a repeated quote is one wording (T6c review H1; Y32, option A; filed as 077 when T6c was rebuilt over main) | [077](docs/decisions/077-cassette-question-quotes-name-their-turn.md) |
 
 ## Status
 

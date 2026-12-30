@@ -8,6 +8,7 @@ test r18_s15_owner_only_host_turns_are_stored_and_labelled_owner_only turn spool
 test replay_never_blocks_when_an_entry_is_swapped_for_a_fifo one call over the 5 s guard beside CI (E1a CI run 1); 5/5 alone
 test health_never_blocks_when_a_loss_mark_is_swapped_for_a_fifo one call over the 5 s guard beside CI (E1a CI run 1); 5/5 alone
 test silence_spools_within_the_deadline_plus_15_ms 128 ms against 50 ms in the harness nested run (T6c CI run 2); 3/3 alone
+test r10_s12_daemon_down_whole_session_against_phroned one capture 62 ms against 50 ms in the harness nested run (T6c CI run 3, 2026-12-29); 5/5 alone, PASS in the same run's main test gate
 scenario S13 three hosts at once: no turn stored live, all spooled, in nested runs (V1b CI run 4, harness case 11)
 scenario S15 owner-only host turn spooled instead of stored in nested runs (V1b CI run 4, harness case 11)
 test d2a_r2_handle_silent_peer_times_out a 2 s read limit timed against 1.5-6 s (D2a, timing by nature)

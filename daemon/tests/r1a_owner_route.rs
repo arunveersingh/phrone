@@ -247,7 +247,14 @@ const WAIT: Duration = Duration::from_secs(10);
 
 impl Owner {
     fn from_stream(s: UnixStream, handle: Option<JoinHandle<()>>) -> Owner {
-        s.set_read_timeout(Some(WAIT)).expect("timeout");
+        // macOS refuses a timeout on a socket whose peer already closed
+        // (EINVAL, `InvalidInput`; V1d): the daemon may refuse and close
+        // before this line, and a read then cannot block.
+        match s.set_read_timeout(Some(WAIT)) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidInput => {}
+            Err(e) => panic!("timeout: {e:?}"),
+        }
         let r = BufReader::new(s.try_clone().expect("clone"));
         Owner { w: s, r, handle }
     }
