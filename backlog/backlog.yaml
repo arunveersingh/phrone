@@ -1,10 +1,4 @@
-now:
-  id: D1s
-  title: 'phroned stops cleanly on SIGTERM'
-  step: spec
-  round: 1
-  since: '2026-12-29 19:16'
-  tests: '-'
+now: null
 needs_you:
 - id: Y37
   title: 'E1c (cloud extraction): your monthly spending cap'
@@ -32,6 +26,11 @@ needs_you:
   ask: 'Decisions 013, 057 §1, 062 §5 and 076 fix what is mined and the author label; these five points fix how. Each new daemon route so far had its own decision (061, 067, 074). (1) Route: A (recommended) new POST /v0/mine, verified phrone only (061 §1), on the writer thread; CLI phrone mine [--project <dir> | --user] [--home <dir>], no argument mines every registered project and the user-level files; B fold into POST /v0/extract with --source rules. (2) Files: A (recommended) per project in projects.toml its CLAUDE.md, AGENTS.md, .github/copilot-instructions.md, .cursor/rules/*.mdc|*.md, .kiro/steering/*.md; user level ~/.claude/CLAUDE.md, ~/.kiro/steering/*.md; regular files only, no symlink leaving the root, at most 256 KiB each, UTF-8; B only paths given on the command line. (3) One rule: A (recommended) each markdown list item, or paragraph outside a list, is one candidate with its heading path as context; code blocks, front matter, HTML comments and lines over 2000 characters skipped; B one candidate per file. (4) Store: A (recommended) repo rules to that project''s store, user-level rules to global.db (061 §2); decision.proposed, actor Phrone, provenance mined (zero weight until confirmed, 009/013), label (076 §3) and author fingerprint; never auto-accepted. (5) Once: A (recommended) a rule whose keyed fingerprint (path relative to its root + normalised text) already has a candidate in that store is not proposed again; an edited rule is a new proposal; a removed rule is left (no automatic retract); no source.scanned event in E1e; B add source.scanned (spec 6.20) now.'
   blocks:
   - E1e
+- id: Y52
+  title: 'D1s (clean stop on SIGTERM): nix 0.29 SigSet::wait is unsound on an error; how to wait for the signal'
+  ask: 'Y52 — D1s (clean stop on SIGTERM): nix 0.29''s SigSet::wait is unsound on an error. Review finding 1, confirmed in nix-0.29.0 src/sys/signal.rs:574-583: it treats only -1 as an error, but sigwait returns the error number itself (POSIX); on any non-zero return, or on macOS''s EINTR path, nix reads an uninitialised signal number (undefined behaviour): in practice a panic, after which SIGTERM and SIGINT stay blocked and only SIGKILL stops phroned, or a stop nobody sent. Linux glibc retries EINTR itself; macOS may not. Decision 052 allows unsafe only in phrone-sys, for proc_pidpath. Options: A (recommended): one more call in phrone-sys: a safe wait_stop_signal() over libc::sigwait (about 15 lines, the signal number initialised to 0, a non-zero return or a signal outside the set means "wait again"), with its own tests and mutation run; decision 052''s phrone-sys scope grows from one call to two. No new crate, no lock change; nix keeps the mask (thread_swap_mask is sound). B: move nix to a newer version, if one fixes SigSet::wait (not checked: only 0.29 is in the local registry, and I cannot browse crates.io from the sandbox); a lock change that also touches the socket and peer-credential code. C: keep nix 0.29, catch the panic and restart the wait, state the macOS limit in the spec. Still formally undefined behaviour; not recommended. Branch wp/D1s holds the rest, CI all 7 gates PASS on d0c4de2; review findings 2 and 3 fixed test-first.'
+  blocks:
+  - D1s
 items:
 - id: T6c
   wp: WP-T
@@ -216,7 +215,7 @@ items:
   tier: 1
   spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
   depends: []
-  status: in_progress
+  status: needs_you
   note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 done:
 - id: T1
@@ -598,6 +597,7 @@ log:
 - '2026-12-29 14:48 D2d merged (8bdfe35): 52 spec tests by a test author plus 7 regression tests; review H1/H2 stated limits in T2, H2 spelling fix; mutation 102 (82 caught, 10 unviable, 10 gaps closed by tests); CI all 7 gates PASS (2538 passed)'
 - '2026-12-29 19:14 E1e to needs_you: Y51 (how mining runs: route, files, one rule per proposal, store, once); a new daemon route needs its own decision as 061, 067, 074 did'
 - '2026-12-29 19:16 D1s in progress (T6c waits for the owner''s approval file): no decision needed, nix 0.29 (already a dependency, decision 052) has a signal feature with no new crate and safe SigSet::thread_block / wait, so no unsafe'
+- '2026-12-30 13:55 D1s to needs_you: Y52 (nix 0.29 SigSet::wait unsound on an error; review finding 1); built on wp/D1s: 7 spec tests + 5 signal checks by a test author, 3 owner-run binary tests; CI all 7 gates PASS on d0c4de2 (2545 passed); review findings 2, 3 fixed test-first'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
