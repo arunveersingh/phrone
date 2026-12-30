@@ -219,6 +219,8 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-30 | Rules-file miner (E1e): `POST /v0/mine` and `phrone mine`; the usual rule files of each registered project and the user level; one list item or paragraph per proposal; project or global store, provenance `mined`, never auto-accepted; proposed once by keyed fingerprint (Y51, option A) | [078](docs/decisions/078-rules-file-miner-how-it-runs.md) |
 | 2026-12-30 | D1s: the signal wait moves to `phrone-sys` (a safe wrapper over `sigwait`), because `nix` 0.29's `SigSet::wait` is unsound on an error; amends 052 §1 to two unsafe calls (Y52, option A) | [079](docs/decisions/079-signal-wait-in-phrone-sys.md) |
 | 2026-12-30 | Owner answers: C2c's key-backup format approved (BIP-39 hash checked); E1c and T6d deferred (no cloud spend for now); D3k, D3g deferred; D2b after K1; names wait; daily use first (E1d, K1) (Y31, Y35, Y36, Y37, Y2) | [080](docs/decisions/080-owner-answers-y31-y35-y36-y37-y2.md) |
+| 2026-12-30 | Velocity: the heavy harness test (`ci_gates_test.sh`) runs only when CI machinery changes; full CI once per item; flakes rerun alone; next spec drafted during CI; one question set per item (Y54) | [081](docs/decisions/081-velocity-harness-gate-on-ci-changes.md) |
+| 2026-12-30 | Linker (E1d): suggested question + `assumes` proposals, local model + exact-wording rules pass, inside `phrone extract`, never auto-confirmed, G3 reported not gating; amends 060 §3 (Y53 A, Y55 A) | [082](docs/decisions/082-linker-e1d-scope.md) |
 
 ## Status
 
