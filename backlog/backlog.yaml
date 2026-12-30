@@ -1,92 +1,19 @@
 now: null
 needs_you:
-- id: Y37
-  title: 'E1c (cloud extraction): your monthly spending cap'
-  ask: 'E1b scope answered (decision 071); E1c follows the same answers where they apply. Before any live call to the Claude API, E1c needs your monthly spending cap (a number in your currency). Nothing is spent without it.'
-  blocks: [E1c]
 - id: Y36
-  title: 'D3c, D3k, D3g: real host data only you can provide'
-  ask: '(D3c) a Claude Code transcript sample for the cross-check: copy one short session file from ~/.claude/projects/<project>/ into .private/eval-inputs/ (the sandbox cannot read ~/.claude), redacted if you wish. (D3k) Kiro and (D3g) Antigravity: run them with phrone hook --record-fixtures, redact, and put the payloads under tests/adapters/fixtures/<host>/. Not urgent; the loop works on other items meanwhile.'
-  blocks: [D3c, D3k, D3g]
+  title: 'D3c: one Claude Code session file for the cross-check'
+  ask: 'Copy one short session file from ~/.claude/projects/<project>/ into .private/eval-inputs/ (the sandbox cannot read ~/.claude), redacted if you wish. Owner 2026-12-30: D3k and D3g (Kiro, Antigravity) deferred (decision 080).'
+  blocks:
+  - D3c
 - id: Y35
   title: 'D2b: unlock bench/** to write the two hook benches (spec on wp/D2b)'
-  ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched.'
+  ask: 'Every file D2b changes is protected (bench/budgets.rs; harness/src/bench.rs only if a helper is needed). Spec: specs/D2b/requirements.md on wp/D2b. If the spec is right, create .phrone-dev/owner-approval; the loop writes the bodies with the trailer, runs them in release (owner-run if the daemon-up bench needs your machine) and records the cold first-call time. Budgets and the 35 ms deadline are not touched. Owner 2026-12-30: yes, after K1 (decision 080); the loop asks for the approval file then.'
   blocks: [D2b]
-- id: Y31
-  title: 'C2c: review the permanent key-backup file format and the recovery-key derivation before tests are written'
-  answer: 'Owner confirmed the BIP-39 list hash on 2026-12-23 (curl: matches 2f5eed53...24dbda). Independent format review done 2026-12-23 (specs/C2c/format-review-2026-12-23.md on main): cipher and 81-byte header sound; H1 the recovery public key in keys.db is unprotected (A1 can swap it and get every later backup sealed to itself); M1-M4, L1-L6. Recommended: do not approve format 1 yet; the loop revises the C2c spec for H1 and M1-M4 and brings it back.'
-  ask: 'On branch wp/C2c: specs/C2c/requirements.md R2, R3 and specs/C2c/design.md §2 (81-byte header: magic, format 1, recovery id, ephemeral X25519 key, nonce; XChaCha20-Poly1305 with the header as AAD; HKDF-SHA256 key schedule; JCS payload with keys, secrets, forgotten). Also: the BIP-39 list came from the bip39 crate 2.2.0 on crates.io (github is not reachable from the sandbox); its SHA-256 2f5eed53...24dbda matches the upstream english.txt as remembered; confirm once with the curl line in core/data/README.md. Answer: OK, or what to change.'
-  blocks: [C2c]
 - id: Y2
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
-  ask: Your action, any time. Not blocking.
+  ask: 'Your action, any time. Not blocking. Owner 2026-12-30: wait (decision 080).'
   blocks: []
 items:
-- id: T6d
-  wp: WP-T
-  title: 'Golden set G4: re-asks in new wordings, written by a model other than the extractor, 20% checked by the owner'
-  spec: spec/test-harness-v0.md §5, §6; decision 056 §3
-  depends:
-  - T6c
-  status: ready
-  note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
-- id: C2c
-  wp: WP1
-  title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
-  spec: decision 041 §1-4, §6
-  depends:
-  - C2b
-  status: needs_you
-  note: 'Owner answered Y21 on 2026-11-22 (all recommendations A): (1) public-key sealing: the 24 words give an x25519 key pair, the machine keeps only the public half, so it writes backup files but cannot open any; new dependency x25519-dalek (BSD-3-Clause) approved; the file format is permanent; (2) a new key or a forget always succeeds on the machine when the backup folder is away; the backup is marked stale, the status is shown, and the file is rewritten when the folder is back; (3) C2c sets and checks the Time Machine exclusion on keys.db on macOS, says plainly that Windows and Linux cannot promise it, and the owner runs one check on the Mac. Also: the BIP-39 English list is a data file in the repo with source and checksum noted (not a crate); the backup carries the fingerprint secret. Note: fetching the new crate needs crates.io from the sandbox; if refused, that goes back to the owner.'
-- id: D2b
-  wp: WP2
-  title: 'Hook benches: bodies for r5_hook_p99_with_daemon_down / _up (release mode, spawn the phrone binary); measure the cold first-turn hash in release'
-  spec: 'bench/budgets.rs R5; decision 037; specs/D2 design §8 (cold hash 17-31 ms in debug)'
-  depends:
-  - D2
-  status: needs_you
-  note: 'Owner (2026-11-25): split out of D2. Both benches are protected (bench/**) and stay #[ignore]; the daemon-up one needs a bound socket (owner-run). The harness package cannot get the phrone binary path from Cargo: find a release build and say how to run them.'
-- id: D3c
-  wp: WP2
-  title: 'Transcript cross-check: a spooled owner turn becomes human_observed when the host transcript the hook passed holds it'
-  spec: decisions 026, 051 §6, 058 §2
-  depends:
-  - D3
-  status: needs_you
-  note: 'Raises the cost of a forged turn; not proof (the same-user agent can write a transcript). Claude Code transcript format is not documented: parse failure keeps unverified. Also look at UserPromptSubmit on turns Claude Code starts by itself (loops, schedules): not the owner''s words.'
-- id: D3k
-  wp: WP2
-  title: Kiro mapping from real recorded payloads (owner_only unless they carry the reply)
-  spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
-  depends:
-  - D3
-  status: needs_you
-  note: 'Needs the owner to record payloads with --record-fixtures in Kiro and redact them first.'
-- id: D3g
-  wp: WP2
-  title: Antigravity mapping from real recorded payloads (no prompt-submit event; lastUserInput, owner_only)
-  spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
-  depends:
-  - D3
-  status: needs_you
-  note: 'Needs the owner to record payloads in Antigravity. Prompt only via lastUserInput (repeated per model call: de-duplicate); reply only in an undocumented transcript, so owner_only.'
-- id: E1c
-  wp: WP3
-  title: 'Extractor LLM mode cloud (Claude API, Batch API, cost preview, monthly cap)'
-  spec: decisions 014, 060
-  depends:
-  - E1a
-  status: needs_you
-  note: 'Spend: needs the owner cap before any live call.'
-- id: E1e
-  wp: WP3
-  title: 'Rules-file miner (decision 013): mine CLAUDE.md / AGENTS.md / steering files as proposals; author label for files the owner did not write (threat T6)'
-  spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
-  depends:
-  - R1a
-  status: ready
-  decision: 'Y51 option A on all five points (decision 078): POST /v0/mine and phrone mine; the usual rule files; one rule per proposal; project or global store; once by keyed fingerprint'
-  answer: 'Y50 option A (decision 076): author from a hardened read-only git log; owner identities = git user.email plus phrone identity add'
 - id: E1d
   wp: WP3
   title: 'Linker: same_as and assumes links, with G3'
@@ -95,24 +22,6 @@ items:
   - E1b
   - T6c
   status: ready
-- id: R1b
-  wp: WP4
-  title: Minimal review UI on the owner route (decision 065 §3); after daily use
-  spec: decisions 065, 051 §2
-  depends:
-  - R1a
-  status: blocked
-  blocked_by: 'its title: after daily use (the owner is not using Phrone daily yet); the UI choice (Tauri: new dependency tree) is the owner''s'
-  note: 'Tauri versus terminal UI decided in its spec (PLAN Phase 1); new dependency tree needs a cargo-deny review.'
-- id: P1
-  wp: WP5
-  title: Scopes, promote, suggest, related recall, overrides; S4, S21, S22
-  spec: decision 036
-  depends:
-  - R1a
-  - K1
-  status: ready
-  note: 'Decision 057 §1 (moved by 065 §7): a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in L1, whichever first accepts principles).'
 - id: K1
   wp: WP6
   title: 'Recall: hook + MCP phrone.recall, ≤ 150 ms; S1, S2, S3, S20'
@@ -123,6 +32,50 @@ items:
   - E1d
   status: ready
   note: 'Decision 065 §8 (was 058 §5 with R1): the Claude Code permission flow (api-v0 §6, decide / resolve) comes wholly with K1.'
+- id: D1s
+  wp: WP2
+  title: 'phroned stops cleanly on SIGTERM: sockets removed, writer finished, lock released'
+  tier: 1
+  spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
+  depends: []
+  status: ready
+  answer: 'Y52 option A (decision 079): the signal wait moves to phrone-sys (safe wrapper over sigwait); branch wp/D1s holds the rest'
+  note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
+- id: E1e
+  wp: WP3
+  title: 'Rules-file miner (decision 013): mine CLAUDE.md / AGENTS.md / steering files as proposals; author label for files the owner did not write (threat T6)'
+  spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
+  depends:
+  - R1a
+  status: ready
+  decision: 'Y51 option A on all five points (decision 078): POST /v0/mine and phrone mine; the usual rule files; one rule per proposal; project or global store; once by keyed fingerprint'
+  answer: 'Y50 option A (decision 076): author from a hardened read-only git log; owner identities = git user.email plus phrone identity add'
+- id: C2c
+  wp: WP1
+  title: 'Key backup under a recovery key, forget reaches it, forgets reapplied on restore (decision 041)'
+  spec: decision 041 §1-4, §6
+  depends:
+  - C2b
+  status: ready
+  answer: 'Y31 (2026-12-30): format and recovery-key derivation approved as designed (decision 080); BIP-39 english.txt SHA-256 2f5eed53...24dbda confirmed against upstream'
+  note: 'Owner answered Y21 on 2026-11-22 (all recommendations A): (1) public-key sealing: the 24 words give an x25519 key pair, the machine keeps only the public half, so it writes backup files but cannot open any; new dependency x25519-dalek (BSD-3-Clause) approved; the file format is permanent; (2) a new key or a forget always succeeds on the machine when the backup folder is away; the backup is marked stale, the status is shown, and the file is rewritten when the folder is back; (3) C2c sets and checks the Time Machine exclusion on keys.db on macOS, says plainly that Windows and Linux cannot promise it, and the owner runs one check on the Mac. Also: the BIP-39 English list is a data file in the repo with source and checksum noted (not a crate); the backup carries the fingerprint secret. Note: fetching the new crate needs crates.io from the sandbox; if refused, that goes back to the owner.'
+- id: D2c
+  wp: WP2
+  title: 'Head fingerprint written into the key-backup folder when it is mounted (decision 069 §2)'
+  spec: decision 069 §2; decision 074; specs/D2a out of scope
+  depends:
+  - D2a
+  - C2c
+  status: ready
+- id: P1
+  wp: WP5
+  title: Scopes, promote, suggest, related recall, overrides; S4, S21, S22
+  spec: decision 036
+  depends:
+  - R1a
+  - K1
+  status: ready
+  note: 'Decision 057 §1 (moved by 065 §7): a principle in a friction-lowering category is accepted only by typed confirmation, never in a batch (here or in L1, whichever first accepts principles).'
 - id: L1
   wp: WP9
   title: Learning loops L1–L4 + principle miner; S16; I9
@@ -159,6 +112,67 @@ items:
   - X1
   - P1
   status: ready
+- id: D2b
+  wp: WP2
+  title: 'Hook benches: bodies for r5_hook_p99_with_daemon_down / _up (release mode, spawn the phrone binary); measure the cold first-turn hash in release'
+  spec: 'bench/budgets.rs R5; decision 037; specs/D2 design §8 (cold hash 17-31 ms in debug)'
+  depends:
+  - D2
+  status: needs_you
+  note: 'Owner (2026-11-25): split out of D2. Both benches are protected (bench/**) and stay #[ignore]; the daemon-up one needs a bound socket (owner-run). The harness package cannot get the phrone binary path from Cargo: find a release build and say how to run them.'
+- id: D3c
+  wp: WP2
+  title: 'Transcript cross-check: a spooled owner turn becomes human_observed when the host transcript the hook passed holds it'
+  spec: decisions 026, 051 §6, 058 §2
+  depends:
+  - D3
+  status: needs_you
+  note: 'Raises the cost of a forged turn; not proof (the same-user agent can write a transcript). Claude Code transcript format is not documented: parse failure keeps unverified. Also look at UserPromptSubmit on turns Claude Code starts by itself (loops, schedules): not the owner''s words.'
+- id: R1b
+  wp: WP4
+  title: Minimal review UI on the owner route (decision 065 §3); after daily use
+  spec: decisions 065, 051 §2
+  depends:
+  - R1a
+  status: blocked
+  blocked_by: 'its title: after daily use (the owner is not using Phrone daily yet); the UI choice (Tauri: new dependency tree) is the owner''s'
+  note: 'Tauri versus terminal UI decided in its spec (PLAN Phase 1); new dependency tree needs a cargo-deny review.'
+- id: E1c
+  wp: WP3
+  title: 'Extractor LLM mode cloud (Claude API, Batch API, cost preview, monthly cap)'
+  spec: decisions 014, 060
+  depends:
+  - E1a
+  status: deferred
+  deferred: 'Owner 2026-12-30 (decision 080): no cloud spend for now; local extraction (E1b) first; set a cap only if local proves too weak'
+  note: 'Spend: needs the owner cap before any live call.'
+- id: T6d
+  wp: WP-T
+  title: 'Golden set G4: re-asks in new wordings, written by a model other than the extractor, 20% checked by the owner'
+  spec: spec/test-harness-v0.md §5, §6; decision 056 §3
+  depends:
+  - T6c
+  status: deferred
+  deferred: 'Needs a second (cloud) model and so the spend cap; deferred with E1c (decision 080)'
+  note: 'Needs a second model: comes back to the owner for the spend cap before any generation.'
+- id: D3k
+  wp: WP2
+  title: Kiro mapping from real recorded payloads (owner_only unless they carry the reply)
+  spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
+  depends:
+  - D3
+  status: deferred
+  deferred: 'Owner 2026-12-30 (decision 080): only if Kiro is used'
+  note: 'Needs the owner to record payloads with --record-fixtures in Kiro and redact them first.'
+- id: D3g
+  wp: WP2
+  title: Antigravity mapping from real recorded payloads (no prompt-submit event; lastUserInput, owner_only)
+  spec: decisions 033, 058 §1; docs/sources/host-hooks-2026-12-04.md
+  depends:
+  - D3
+  status: deferred
+  deferred: 'Owner 2026-12-30 (decision 080): only if Antigravity is used'
+  note: 'Needs the owner to record payloads in Antigravity. Prompt only via lastUserInput (repeated per model call: de-duplicate); reply only in an undocumented transcript, so owner_only.'
 - id: D1c
   wp: WP2
   title: 'One projects.toml save per turn (R22 p99 rose from 12 to 22 ms; review low L-C)'
@@ -183,23 +197,6 @@ items:
   note: 'D1 covers macOS and Linux only.'
   status: deferred
   answer: 'Owner answered Y42 on 2026-12-21: deferred until there is a Windows machine or CI runner to run its tests; then named pipes, with windows-sys in phrone-sys (new dependency and unsafe, noted in the spec).'
-- id: D2c
-  wp: WP2
-  title: 'Head fingerprint written into the key-backup folder when it is mounted (decision 069 §2)'
-  spec: decision 069 §2; decision 074; specs/D2a out of scope
-  depends:
-  - D2a
-  - C2c
-  status: ready
-- id: D1s
-  wp: WP2
-  title: 'phroned stops cleanly on SIGTERM: sockets removed, writer finished, lock released'
-  tier: 1
-  spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
-  depends: []
-  status: ready
-  answer: 'Y52 option A (decision 079): the signal wait moves to phrone-sys (safe wrapper over sigwait); branch wp/D1s holds the rest'
-  note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 done:
 - id: T6c
   title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
@@ -588,6 +585,7 @@ log:
 - '2026-12-30 13:55 idle: nothing ready (T6c built on wp/T6c, CI green, waits for the owner''s approval file; E1d, T6d wait on T6c; E1e waits on Y51, D1s on Y52)'
 - '2026-12-30 16:35 Y51 answered A on all five points (decision 078), E1e ready; Y52 answered A (decision 079), D1s ready; T6c staged on main for the owner''s commit (G3 in evals/golden/, approval file present)'
 - '2026-12-30 16:37 T6c merged (36b01f5) with the owner''s trailer: G3 in evals/golden/G3.json (byte-identical to the converter output, approved Y33), draft removed, G3 tests 73 + 6 + 37 pass; guard on the commit: 0 violations; CI on the rebuild: guard + harness re-run PASS after 6/7 (r10_s12 nested timing, now load-sensitive)'
+- '2026-12-30 16:42 owner answers (decision 080): Y31 approved (BIP-39 hash checked against upstream), C2c ready; Y37 deferred: E1c and T6d deferred; Y36 narrowed to D3c, D3k and D3g deferred; Y35 yes after K1; Y2 waits. Backlog reordered for daily use first: E1d, K1, then D1s, E1e, C2c, D2c'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending

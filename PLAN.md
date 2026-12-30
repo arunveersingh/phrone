@@ -218,6 +218,7 @@ See `docs/decisions/` for one file per decision. Summary:
 | 2026-12-09 | A cassette's question quotes name their turn; a quote is located only there; a repeated quote is one wording (T6c review H1; Y32, option A; filed as 077 when T6c was rebuilt over main) | [077](docs/decisions/077-cassette-question-quotes-name-their-turn.md) |
 | 2026-12-30 | Rules-file miner (E1e): `POST /v0/mine` and `phrone mine`; the usual rule files of each registered project and the user level; one list item or paragraph per proposal; project or global store, provenance `mined`, never auto-accepted; proposed once by keyed fingerprint (Y51, option A) | [078](docs/decisions/078-rules-file-miner-how-it-runs.md) |
 | 2026-12-30 | D1s: the signal wait moves to `phrone-sys` (a safe wrapper over `sigwait`), because `nix` 0.29's `SigSet::wait` is unsound on an error; amends 052 §1 to two unsafe calls (Y52, option A) | [079](docs/decisions/079-signal-wait-in-phrone-sys.md) |
+| 2026-12-30 | Owner answers: C2c's key-backup format approved (BIP-39 hash checked); E1c and T6d deferred (no cloud spend for now); D3k, D3g deferred; D2b after K1; names wait; daily use first (E1d, K1) (Y31, Y35, Y36, Y37, Y2) | [080](docs/decisions/080-owner-answers-y31-y35-y36-y37-y2.md) |
 
 ## Status
 
@@ -316,5 +317,5 @@ Later the same day: Y34, Y37, Y38, Y39 accepted as recommended: decisions 071 (E
 - **Docs:** the plan page's status section redrawn (45 of 64 merged once T6c is committed; decision tiles 065–079); `spec/api-v0.md` gains D2d's `anchor.state` fields and §2.1, the owner route.
 - **Lost time:** the Mac slept with the lid closed on battery during D1s's CI (about 13 h; `caffeinate -i` cannot stop lid sleep).
 
-**Next action:** `/loop /run-backlog`: D1s (decision 079: `wait_stop_signal` in `phrone-sys`, test first; CI, mutation; owner-run `cargo test -p phroned --test d1s_binary -- --ignored` on `wp/D1s`), then E1d → K1 (daily use), E1e, P1, L1. Owner: D2a's root steps, then D2d's. Keep the Mac on power with the lid open while the loop runs.
-**Blockers:** none for the loop. Still open with the owner: Y31 (C2c, then D2c), Y35, Y36, Y37, Y2. The τ entry in `evals/thresholds.toml` (L1) needs the owner unlock and trailer.
+**Next action:** `/loop /run-backlog`, daily use first (decision 080): E1d (linker) → K1 (recall), then D1s (decision 079 fix; owner-run on `wp/D1s`), E1e, C2c, D2c, P1, L1. Owner: D2a's root steps, then D2d's. Keep the Mac on power with the lid open while the loop runs.
+**Blockers:** none for the loop. Still open with the owner: Y36 (one Claude Code session file, D3c), Y35 (after K1), Y2 (waits); the anchor helper's root install. The τ entry in `evals/thresholds.toml` (L1) needs the owner unlock and trailer.
