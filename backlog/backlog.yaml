@@ -598,6 +598,7 @@ log:
 - '2026-12-29 19:14 E1e to needs_you: Y51 (how mining runs: route, files, one rule per proposal, store, once); a new daemon route needs its own decision as 061, 067, 074 did'
 - '2026-12-29 19:16 D1s in progress (T6c waits for the owner''s approval file): no decision needed, nix 0.29 (already a dependency, decision 052) has a signal feature with no new crate and safe SigSet::thread_block / wait, so no unsafe'
 - '2026-12-30 13:55 D1s to needs_you: Y52 (nix 0.29 SigSet::wait unsound on an error; review finding 1); built on wp/D1s: 7 spec tests + 5 signal checks by a test author, 3 owner-run binary tests; CI all 7 gates PASS on d0c4de2 (2545 passed); review findings 2, 3 fixed test-first'
+- '2026-12-30 13:55 idle: nothing ready (T6c built on wp/T6c, CI green, waits for the owner''s approval file; E1d, T6d wait on T6c; E1e waits on Y51, D1s on Y52)'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
