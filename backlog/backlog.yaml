@@ -1,4 +1,10 @@
-now: null
+now:
+  id: D1s
+  title: 'phroned stops cleanly on SIGTERM'
+  step: spec (decision 079)
+  round: 2
+  since: '2026-12-30 16:45'
+  tests: '7 + 5 + 1 pass; 3 owner-run'
 needs_you:
 - id: Y36
   title: 'D3c: one Claude Code session file for the cross-check'
@@ -44,7 +50,7 @@ items:
   tier: 1
   spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
   depends: []
-  status: ready
+  status: in_progress
   answer: 'Y52 option A (decision 079): the signal wait moves to phrone-sys (safe wrapper over sigwait); branch wp/D1s holds the rest'
   note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 - id: E1e
@@ -594,6 +600,7 @@ log:
 - '2026-12-30 16:42 owner answers (decision 080): Y31 approved (BIP-39 hash checked against upstream), C2c ready; Y37 deferred: E1c and T6d deferred; Y36 narrowed to D3c, D3k and D3g deferred; Y35 yes after K1; Y2 waits. Backlog reordered for daily use first: E1d, K1, then D1s, E1e, C2c, D2c'
 - '2026-12-30 16:44 E1d in progress (daily use first, decision 080)'
 - '2026-12-30 16:45 E1d to needs_you: Y53 (linker scope: what, how, when, where, bar); K1 waits on E1d; next: D1s'
+- '2026-12-30 16:45 D1s in progress again: decision 079 (sigwait in phrone-sys)'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
