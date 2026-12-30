@@ -1,10 +1,4 @@
-now:
-  id: E1d
-  title: 'Linker: same_as and assumes links, with G3'
-  step: spec
-  round: 1
-  since: '2026-12-30 16:44'
-  tests: '-'
+now: null
 needs_you:
 - id: Y36
   title: 'D3c: one Claude Code session file for the cross-check'
@@ -19,6 +13,12 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: 'Your action, any time. Not blocking. Owner 2026-12-30: wait (decision 080).'
   blocks: []
+- id: Y53
+  title: 'E1d (linker): what it proposes, how, when, where it goes, what bar it must pass'
+  ask: 'Decisions 030, 031 and 060 say the linker proposes same_as and assumes links, scored on G3; nothing fixes how. Today no extractor proposes questions: the owner picks or writes the question at review (R1a, decision 065). K1 (recall) builds on this. (1) What it proposes. A (recommended): for each new candidate decision, a suggested question: an existing Open or Answered question of the same store when the meaning and scope match (an answers link plus the instance wording as same_as), else a new wording marked inferred when never asked aloud; and assumes links to confirmed decisions and facts of the same store. No part_of trees and no links between two unconfirmed candidates in E1d. B: also part_of and links among candidates. (2) How. A (recommended): the local model (E1b runtime, loopback only, it only proposes), checked like E1b (every target must exist in the store, every quote located in its turn by the eval rules), plus a rules pass in mode none for an exact normalised wording match only. B: rules only (weak on paraphrases). C: model only. (3) When. A (recommended): inside phrone extract, after the candidates, on the writer thread; --no-link turns it off. B: a separate phrone link command and route. (4) Where it goes. A (recommended): proposals with the existing events (question.recorded, link.proposed with actor Phrone), never confirmed automatically; R1a review shows the suggested question first at confirm, and gains confirm and reject for a proposed assumes link (owner route, Touch ID as today). (5) Bar. A (recommended): G3 is scored in the eval report (question recall, merge precision 0.93, assumes precision 0.85, evals/thresholds.toml unchanged) on a cassette you record once with your local model; the bars are reported, not gating, until dogfooding (as mode none in E1a); a miss is listed. B: the bars gate the merge.'
+  blocks:
+  - E1d
+  - K1
 items:
 - id: E1d
   wp: WP3
@@ -27,7 +27,7 @@ items:
   depends:
   - E1b
   - T6c
-  status: in_progress
+  status: needs_you
 - id: K1
   wp: WP6
   title: 'Recall: hook + MCP phrone.recall, ≤ 150 ms; S1, S2, S3, S20'
@@ -593,6 +593,7 @@ log:
 - '2026-12-30 16:37 T6c merged (36b01f5) with the owner''s trailer: G3 in evals/golden/G3.json (byte-identical to the converter output, approved Y33), draft removed, G3 tests 73 + 6 + 37 pass; guard on the commit: 0 violations; CI on the rebuild: guard + harness re-run PASS after 6/7 (r10_s12 nested timing, now load-sensitive)'
 - '2026-12-30 16:42 owner answers (decision 080): Y31 approved (BIP-39 hash checked against upstream), C2c ready; Y37 deferred: E1c and T6d deferred; Y36 narrowed to D3c, D3k and D3g deferred; Y35 yes after K1; Y2 waits. Backlog reordered for daily use first: E1d, K1, then D1s, E1e, C2c, D2c'
 - '2026-12-30 16:44 E1d in progress (daily use first, decision 080)'
+- '2026-12-30 16:45 E1d to needs_you: Y53 (linker scope: what, how, when, where, bar); K1 waits on E1d; next: D1s'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
