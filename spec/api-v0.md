@@ -26,6 +26,9 @@ Status: **sketch for review**. This is the one public surface used by embedders,
 
 Decided in 010. Alternatives considered: gRPC (codegen toolchain, weak webview support, Protobuf must be converted to canonical JSON before hashing), JSON-RPC (loses status codes and problem+json). Revisit only if `decide` p99 misses budget in Phase 1.
 
+### 2.1 Owner route (specs/R1a, decisions 065, 068; D2d)
+A second socket, `<home>/run/owner.sock` (0600), exists only when the OS presence check is available at start. One JSON object per line each way, at most 64 KiB. The first message names the purpose: `{"open":"review"}`, `{"open":"forget","id":<decision id>}`, or `{"open":"anchor-accept","role":<global|turns|p-…>}`. `phroned` answers `{"asking":…}`, runs the presence check itself (Touch ID or the login password, LocalAuthentication), then `{"open":true}` or `{"open":false,"why":…}`. An `anchor-accept` for a role that is not replaced is refused before any check. A passed check is bound to its connection; a session closes after 5 minutes idle or 60 minutes in all. Requests: in `review`, `queue`, `questions`, `confirm`, `resolve`, `reject`, `edit`; in `forget`, `preview`, `forget {token}`; in `anchor-accept`, `accept`. Every answer is `{"ok":…}` or `{"error":{type,detail}}`. Clients: `phrone review`, `phrone forget <id>`, `phrone anchor accept <role>`.
+
 ## 3. Auth and roles
 
 Tokens are local capability tokens, issued from the UI (Connections screen) and stored in the OS keychain. Each token binds:
@@ -150,7 +153,7 @@ Engine-proposed principles stay `proposed` and are never used by `decide` (or `p
 | `export(format, principals, include_content)` | `POST /v0/export` | `bundle` (DSSE envelopes + blobs + keys if requested) or `public` (no content, verifiable by third parties) |
 | `import(bundle)` | `POST /v0/import` | Verifies before accepting; imported events keep their original chain as a linked sub-chain |
 | `anchor.publish(target)` | `POST /v0/anchor` | `anchor.published` |
-| `anchor.state(store?, seq?)` | `GET /v0/anchor` | Read-only (decision 074 §2, specs/D2a). Without a query: the anchor state, the last acknowledged time, the log check summary, and per open store its id, head seq and fingerprint (`xxxx-xxxx-xxxx-xxxx`, the first 8 bytes of the head hash). With `?store=<id>&seq=<n>`: the fingerprint at that seq, or `fingerprint: null, result: "no-event"`; an unknown store is 404. Verified `phrone` only. |
+| `anchor.state(store?, seq?)` | `GET /v0/anchor` | Read-only (decision 074 §2, specs/D2a). Without a query: the anchor state, the last acknowledged time, the log check summary, and per open store its id, head seq and fingerprint (`xxxx-xxxx-xxxx-xxxx`, the first 8 bytes of the head hash). With `?store=<id>&seq=<n>`: the fingerprint at that seq, or `fingerprint: null, result: "no-event"`; an unknown store is 404. Since D2d (decision 075 §2) also `replaced` (per role: `role`, `anchored_store`, `open_store`, `anchored_at`), `accepted_pending` (accepted roles whose store has no event yet), `not_open` (anchored store ids not open now, newest first, at most 50: `store`, `role` or null, `last_at`) and `not_open_total`; the state `replaced` ranks below `mismatch` and above the D2a errors. Verified `phrone` only. |
 | `delete_all(confirm_token)` | `POST /v0/principals/{id}:delete` | Destroys every key for the principal and removes the store; the only non-append operation, owner_ui only |
 
 ### 4.8b Training datasets (decision 012, see §8)

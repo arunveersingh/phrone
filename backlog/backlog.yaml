@@ -21,26 +21,7 @@ needs_you:
   title: Register names (crates.io / PyPI / npm `phrone`; confirm reasonfrom.com)
   ask: Your action, any time. Not blocking.
   blocks: []
-- id: Y51
-  title: 'E1e (rules-file miner): how mining runs (route, files, one rule per proposal, store, once)'
-  ask: 'Decisions 013, 057 §1, 062 §5 and 076 fix what is mined and the author label; these five points fix how. Each new daemon route so far had its own decision (061, 067, 074). (1) Route: A (recommended) new POST /v0/mine, verified phrone only (061 §1), on the writer thread; CLI phrone mine [--project <dir> | --user] [--home <dir>], no argument mines every registered project and the user-level files; B fold into POST /v0/extract with --source rules. (2) Files: A (recommended) per project in projects.toml its CLAUDE.md, AGENTS.md, .github/copilot-instructions.md, .cursor/rules/*.mdc|*.md, .kiro/steering/*.md; user level ~/.claude/CLAUDE.md, ~/.kiro/steering/*.md; regular files only, no symlink leaving the root, at most 256 KiB each, UTF-8; B only paths given on the command line. (3) One rule: A (recommended) each markdown list item, or paragraph outside a list, is one candidate with its heading path as context; code blocks, front matter, HTML comments and lines over 2000 characters skipped; B one candidate per file. (4) Store: A (recommended) repo rules to that project''s store, user-level rules to global.db (061 §2); decision.proposed, actor Phrone, provenance mined (zero weight until confirmed, 009/013), label (076 §3) and author fingerprint; never auto-accepted. (5) Once: A (recommended) a rule whose keyed fingerprint (path relative to its root + normalised text) already has a candidate in that store is not proposed again; an edited rule is a new proposal; a removed rule is left (no automatic retract); no source.scanned event in E1e; B add source.scanned (spec 6.20) now.'
-  blocks:
-  - E1e
-- id: Y52
-  title: 'D1s (clean stop on SIGTERM): nix 0.29 SigSet::wait is unsound on an error; how to wait for the signal'
-  ask: 'Y52 — D1s (clean stop on SIGTERM): nix 0.29''s SigSet::wait is unsound on an error. Review finding 1, confirmed in nix-0.29.0 src/sys/signal.rs:574-583: it treats only -1 as an error, but sigwait returns the error number itself (POSIX); on any non-zero return, or on macOS''s EINTR path, nix reads an uninitialised signal number (undefined behaviour): in practice a panic, after which SIGTERM and SIGINT stay blocked and only SIGKILL stops phroned, or a stop nobody sent. Linux glibc retries EINTR itself; macOS may not. Decision 052 allows unsafe only in phrone-sys, for proc_pidpath. Options: A (recommended): one more call in phrone-sys: a safe wait_stop_signal() over libc::sigwait (about 15 lines, the signal number initialised to 0, a non-zero return or a signal outside the set means "wait again"), with its own tests and mutation run; decision 052''s phrone-sys scope grows from one call to two. No new crate, no lock change; nix keeps the mask (thread_swap_mask is sound). B: move nix to a newer version, if one fixes SigSet::wait (not checked: only 0.29 is in the local registry, and I cannot browse crates.io from the sandbox); a lock change that also touches the socket and peer-credential code. C: keep nix 0.29, catch the panic and restart the wait, state the macOS limit in the spec. Still formally undefined behaviour; not recommended. Branch wp/D1s holds the rest, CI all 7 gates PASS on d0c4de2; review findings 2 and 3 fixed test-first.'
-  blocks:
-  - D1s
 items:
-- id: T6c
-  wp: WP-T
-  title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
-  spec: spec/test-harness-v0.md §5; decision 044
-  depends:
-  - T6
-  status: ready
-  answer: 'Y33 (2026-12-29): the owner confirmed all 18 decision statements written from the transcript and the proposals (Q59-Q63 wordings, compound questions kept, E1 statement to about 3-5 a week); next: rebuild over main, CI, then the owner''s approval file to move the draft into evals/golden/G3.json'
-  note: 'Owner answered Y17 on 2026-11-22 (all recommendations A): (1) merge precision per group, as Exp Q1 counted it (an extracted question with two or more located wordings is one merge, correct when all its wordings belong to one golden question); (2) assumes precision: a link with both ends paired is correct only when the golden set has the same direct link; chain-only links count wrong and are listed; links with an unpaired end are listed, never scored; (3) G3 holds the 9 part_of trees; the runner reports part_of precision without a bar; (4) G3 holds everything in the raw Exp Q1 file (93 question rows, 21 multi-wording questions) and the harness spec line is corrected to the real counts. Still for owner review before merge (not choices): quotes taken from G1/G2 or written from the transcript; Q59, Q60, Q62, Q63 need quotes from S2-41; the 5 assumes links to E1, E2, E2b become fact items (decision 031); the 17 doubts in section 6 of the raw file are the owner''s to settle label by label.'
 - id: T6d
   wp: WP-T
   title: 'Golden set G4: re-asks in new wordings, written by a model other than the extractor, 20% checked by the owner'
@@ -103,7 +84,8 @@ items:
   spec: decisions 013, 057 §1, 062 §5; miners-and-compilers §1
   depends:
   - R1a
-  status: needs_you
+  status: ready
+  decision: 'Y51 option A on all five points (decision 078): POST /v0/mine and phrone mine; the usual rule files; one rule per proposal; project or global store; once by keyed fingerprint'
   answer: 'Y50 option A (decision 076): author from a hardened read-only git log; owner identities = git user.email plus phrone identity add'
 - id: E1d
   wp: WP3
@@ -215,9 +197,14 @@ items:
   tier: 1
   spec: specs/R1a/owner-run.md step 7; D1 design §6; specs/R1a/design.md owner-run results
   depends: []
-  status: needs_you
+  status: ready
+  answer: 'Y52 option A (decision 079): the signal wait moves to phrone-sys (safe wrapper over sigwait); branch wp/D1s holds the rest'
   note: 'needs a decision at the spec step: signal handling needs unsafe in sys (decision 052 scope) or a new dependency'
 done:
+- id: T6c
+  title: 'Golden set G3 (Exp Q1: canonical questions, same_as groups and negatives, part_of trees, decisions with assumes)'
+  commit: 36b01f5
+  when: '2026-12-30 16:37'
 - id: T1
   title: Rust workspace + scripts/ci.sh gates (fmt, clippy -D warnings, test, deny)
   commit: 2e5eb6a
@@ -599,6 +586,8 @@ log:
 - '2026-12-29 19:16 D1s in progress (T6c waits for the owner''s approval file): no decision needed, nix 0.29 (already a dependency, decision 052) has a signal feature with no new crate and safe SigSet::thread_block / wait, so no unsafe'
 - '2026-12-30 13:55 D1s to needs_you: Y52 (nix 0.29 SigSet::wait unsound on an error; review finding 1); built on wp/D1s: 7 spec tests + 5 signal checks by a test author, 3 owner-run binary tests; CI all 7 gates PASS on d0c4de2 (2545 passed); review findings 2, 3 fixed test-first'
 - '2026-12-30 13:55 idle: nothing ready (T6c built on wp/T6c, CI green, waits for the owner''s approval file; E1d, T6d wait on T6c; E1e waits on Y51, D1s on Y52)'
+- '2026-12-30 16:35 Y51 answered A on all five points (decision 078), E1e ready; Y52 answered A (decision 079), D1s ready; T6c staged on main for the owner''s commit (G3 in evals/golden/, approval file present)'
+- '2026-12-30 16:37 T6c merged (36b01f5) with the owner''s trailer: G3 in evals/golden/G3.json (byte-identical to the converter output, approved Y33), draft removed, G3 tests 73 + 6 + 37 pass; guard on the commit: 0 violations; CI on the rebuild: guard + harness re-run PASS after 6/7 (r10_s12 nested timing, now load-sensitive)'
 health:
   tests: 'D2d (main 8bdfe35): CI fmt, clippy, test (2538 passed, 0 failed, 34 ignored), deny, guard, coverage, harness PASS on wp/D2d 3697ed7'
   coverage: 56/57 covered, 1 pending
